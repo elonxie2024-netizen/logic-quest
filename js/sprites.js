@@ -177,19 +177,21 @@ const Sprites = (() => {
 
   // ---- X in the world: a 14x14 letter with a face (16x16 with outline), feet at (8,15) ----
   function xSprite() {
-    const c = mk(16, 16), g = c.getContext('2d');
-    const m = XShape.mask(14, { thick: 0.1, thin: 0.05 });
-    const on = (x, y) => x >= 0 && y >= 0 && x < 14 && y < 14 && m[y * 14 + x];
-    for (let y = 0; y < 14; y++) {
-      for (let x = 0; x < 14; x++) {
+    const c = mk(20, 20), g = c.getContext('2d'), N = 18;
+    const m = XShape.mask(N, { thick: 0.1, thin: 0.05 });
+    const on = (x, y) => x >= 0 && y >= 0 && x < N && y < N && m[y * N + x];
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
         if (!on(x, y)) continue;
         g.fillStyle = (!on(x - 1, y) || !on(x, y - 1)) ? '#ffb066' : (!on(x + 1, y) || !on(x, y + 1)) ? '#e8702a' : '#ff8a3d';
         g.fillRect(x + 1, y + 1, 1, 1);
       }
     }
+    g.fillStyle = '#ffffff';
+    g.fillRect(8, 8, 2, 3); g.fillRect(11, 8, 2, 3);          // eyes
     g.fillStyle = '#1a1a2e';
-    g.fillRect(7, 6, 1, 1); g.fillRect(9, 6, 1, 1); // eyes
-    g.fillRect(8, 8, 1, 1);                         // mouth
+    g.fillRect(9, 9, 1, 2); g.fillRect(12, 9, 1, 2);          // pupils
+    g.fillRect(9, 12, 3, 1); g.fillRect(8, 11, 1, 1);         // smile
     return outline(c, '#1a1a2e');
   }
 

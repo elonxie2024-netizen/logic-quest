@@ -3,7 +3,8 @@ const Dialogue = (() => {
   const W = 320;
   const BOX = { x: 6, y: 106, w: 308, h: 68 };
   const TX = 70, TY = 113, TW = 236; // text area
-  const SPEED = 48;                  // characters per second
+  const SPEED = 56;                  // characters per second
+  const S = 0.75, CW = 6 * S, GH = 7 * S; // text scale, character advance, glyph height
   const SHOW_LINES = /[?&]lines\b/.test(location.search); // ?lines shows each line's number for editing
 
   let open = false, mode = 'text';
@@ -21,7 +22,7 @@ const Dialogue = (() => {
     parts.forEach((part, i) => {
       if (i % 2 === 1) {
         const det = Settings.values.eqDetail;
-        const natural = MathText.render(part, det, 9999);
+        const natural = MathText.render(part, det, 9999, { digit: 5 });
         if (natural.w > TW - 4) {
           // too wide for a sentence: show it big on a board above the box, and leave an arrow in the text
           const e = MathText.render(part, det, 292, { digit: 7, wrap: true });
@@ -29,18 +30,18 @@ const Dialogue = (() => {
           board = a;
           atoms.push(a);
         } else {
-          const e = MathText.render(part, det, TW - 4);
+          const e = MathText.render(part, det, TW - 4, { digit: 5 });
           atoms.push({ math: true, e, w: e.w + 4, count: 10 });
         }
       } else {
-        for (const m of part.matchAll(/\S+\s*/g)) atoms.push({ s: m[0], w: m[0].length * 6, count: m[0].length });
+        for (const m of part.matchAll(/\S+\s*/g)) atoms.push({ s: m[0], w: m[0].length * CW, count: m[0].length });
       }
     });
 
     const out = [];
     let cur = { atoms: [], w: 0 };
     for (const a of atoms) {
-      const need = a.math ? a.w : a.s.trimEnd().length * 6 - 1;
+      const need = a.math ? a.w : a.s.trimEnd().length * CW - S;
       if (cur.atoms.length && cur.w + need > TW) { out.push(cur); cur = { atoms: [], w: 0 }; }
       cur.atoms.push(a);
       cur.w += a.w;
@@ -49,13 +50,13 @@ const Dialogue = (() => {
 
     let count = 0;
     for (const ln of out) {
-      ln.asc = 7; ln.desc = 0;
+      ln.asc = GH; ln.desc = 0;
       for (const a of ln.atoms) {
         a.start = count;
         count += a.count;
         if (a.math) { ln.asc = Math.max(ln.asc, a.e.base); ln.desc = Math.max(ln.desc, a.e.h - a.e.base); }
       }
-      ln.h = Math.ceil(ln.asc + ln.desc) + 3;
+      ln.h = Math.ceil(ln.asc + ln.desc) + 3.25;
     }
     return { lines: out, total: count };
   }
@@ -143,7 +144,7 @@ const Dialogue = (() => {
       PixelFont.draw(g, who, 14 + 5, 104, { color: '#ffd23f' });
     }
 
-    const body = stage ? '#8fd3ff' : '#ffffff';
+    const body = '#ffffff';
     const sh = '#0a0e26';
     if (mode === 'text') {
       const rev = Math.floor(shown);
@@ -172,7 +173,7 @@ const Dialogue = (() => {
             }
           } else {
             const n = Math.max(0, Math.min(a.s.length, rev - a.start));
-            if (n > 0) PixelFont.draw(g, a.s.slice(0, n), x, base - 7, { color: body, shadow: sh, so: 1 });
+            if (n > 0) PixelFont.draw(g, a.s.slice(0, n), x, base - GH, { color: body, shadow: sh, so: S, scale: S });
           }
           x += a.w;
         }
@@ -187,14 +188,14 @@ const Dialogue = (() => {
     } else {
       rects = [];
       options.forEach((o, i) => {
-        const y = TY + 2 + i * 13;
+        const y = TY + 2 + i * 11;
         const label = (SHOW_LINES && o.n ? '[' + o.n + '] ' : '') + o.t;
         const color = i === sel ? '#ffd23f' : '#ffffff';
-        PixelFont.draw(g, label, TX + 8, y, { color, shadow: sh, so: 1 });
+        PixelFont.draw(g, label, TX + 8, y, { color, shadow: sh, so: S, scale: S });
         if (i === sel) {
           const cx = TX + (Math.floor(t * 3) % 2);
           g.fillStyle = '#ffd23f';
-          g.fillRect(cx, y + 1, 1, 5); g.fillRect(cx + 1, y + 2, 1, 3); g.fillRect(cx + 2, y + 3, 1, 1);
+          g.fillRect(cx, y + 1, 1, 4); g.fillRect(cx + 1, y + 2, 1, 2); g.fillRect(cx + 2, y + 2.5, 1, 1);
         }
         rects.push({ x: TX, y, w: TW, h: 8, idx: i });
       });

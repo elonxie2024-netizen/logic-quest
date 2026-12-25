@@ -214,7 +214,7 @@ const Game = (() => {
       } else if (o.type === 'actor') {
         const a = actors[o.id];
         g.drawImage(spr.xShadow, Math.round(a.x) - 8 - cx, Math.round(a.y) - 4 - cy);
-        img = spr.x; fx = 8; fy = 15 + (a.frame ? 1 : 0); // X bobs as it walks
+        img = spr.x; fx = 10; fy = 19 + (a.frame ? 1 : 0); // X bobs as it walks
       } else if (o.type === 'palm') {
         img = spr.palm[Math.floor(t * 2 + o.phase) % 4]; [fx, fy] = spr.feet.palm;
       } else if (o.type === 'tree') {
