@@ -14,6 +14,7 @@ const Game = (() => {
   const cam = { x: 0, y: 0 };
   let dust = [], prints = [], dustSide = 1, lastFrame = 0;
   const puzzle = { solved: false };
+  const flags = { scroll: false };
   let nearRock = null, wantLook = false;
 
   function build() {
@@ -47,7 +48,7 @@ const Game = (() => {
     p.dir = 3; p.frame = 0; p.walk = 0; p.moving = false; p.pose = null;
     for (const k of Object.keys(actors)) delete actors[k];
     keys = {}; dust = []; prints = []; lastFrame = 0;
-    puzzle.solved = false;
+    puzzle.solved = false; flags.scroll = false;
     snapCamera();
     active = true;
     Sound.setMusicLevel(0.4);
@@ -261,7 +262,7 @@ const Game = (() => {
     init, enter, leave, update, draw,
     isActive: () => active,
     clearKeys: () => { keys = {}; },
-    p, actors, puzzle, dirToward, findStand, showActor, moveActor,
+    p, actors, puzzle, flags, dirToward, findStand, showActor, moveActor,
     canStandAt: canStand,
     setPose(pose) { p.pose = pose; },
     faceActor(id, dir) { if (actors[id]) actors[id].dir = dir; },

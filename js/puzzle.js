@@ -85,10 +85,12 @@ const ShellPuzzle = (() => {
       if (n === 3 || n === 4) yield D.say(43, 'X', 'normal', "That's only one colour. Count both groups.");
       else yield D.say(44, 'X', 'worried', 'Not quite. Count each colour, then put the groups together.');
     }
-    yield D.say(45, 'X', 'happy', 'Seven. Three blue and four red make seven in total.');
+    yield D.say(45, 'X', 'happy', 'Good. Now take this scroll. It stores all your knowledge so that you can always check it.');
     yield D.hide();
     yield D.overlay(null);
-    yield D.call(() => { Game.puzzle.solved = true; });
+    yield D.call(() => { Game.puzzle.solved = true; Game.flags.scroll = true; Options.setHighlight(true); });
+    yield D.itemGet({ name: 'Scroll', lines: ['Stores all your knowledge.', 'Accessible from the options.'] });
+    yield D.overlay(null);
   };
 
   return { run, closeup };

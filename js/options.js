@@ -9,11 +9,12 @@ const Options = (() => {
   let hover = false;
   let rects = [];
   let canvas = null;
+  let highlight = false; // the corner button glows yellow until it is first opened
 
   const rootItems = () => [
     { id: 'resume', label: 'RESUME', enabled: true },
     ...(Cutscene.isActive() ? [{ id: 'skip', label: 'SKIP CUTSCENE', enabled: true }] : []),
-    { id: 'scroll', label: 'SCROLL (SOON)', enabled: false },
+    { id: 'scroll', label: Game.flags.scroll ? 'SCROLL' : 'SCROLL (SOON)', enabled: Game.flags.scroll },
     { id: 'inventory', label: 'INVENTORY (SOON)', enabled: false },
     { id: 'map', label: 'MAP (SOON)', enabled: false },
     { id: 'controls', label: 'CONTROLS', enabled: true },
@@ -37,6 +38,7 @@ const Options = (() => {
 
   function show(which) {
     open = true;
+    highlight = false;
     screen = which || 'root';
     sel = 0;
     Game.clearKeys();
@@ -64,7 +66,7 @@ const Options = (() => {
   }
 
   function activate(idx) {
-    if (screen === 'controls') { back(); return; }
+    if (screen === 'controls' || screen === 'scroll') { back(); return; }
     const it = items()[idx];
     if (!it) return;
     if (!it.enabled) { Sound.deny(); return; }
@@ -72,6 +74,7 @@ const Options = (() => {
       case 'resume': Sound.select(); close(); break;
       case 'skip': Sound.select(); close(); Cutscene.skip(); break;
       case 'controls': Sound.select(); screen = 'controls'; break;
+      case 'scroll': Sound.select(); screen = 'scroll'; break;
       case 'settings': Sound.select(); screen = 'settings'; sel = 0; break;
       case 'menu': Sound.select(); close(); App.toMenu(); break;
       case 'sound': Settings.toggleSound(); Sound.toggle(); break;
@@ -134,23 +137,31 @@ const Options = (() => {
         if (inButton(p)) { Sound.toggle(); show('root'); }
         return;
       }
-      if (screen === 'controls') { back(); return; }
+      if (screen === 'controls' || screen === 'scroll') { back(); return; }
       const r = hit(p);
       if (r) { sel = r.idx; activate(r.idx); }
     });
   }
 
-  function drawButton(g) {
-    g.globalAlpha = hover ? 1 : 0.85;
-    UI.frame(g, BTN.x, BTN.y, BTN.w, BTN.h);
-    g.fillStyle = hover ? '#ffd23f' : '#ffffff';
+  function drawButton(g, t) {
+    g.globalAlpha = hover || highlight ? 1 : 0.85;
+    const lit = highlight && Math.floor(t * 2) % 2 === 0;
+    const border = highlight ? (lit ? '#ffd23f' : '#fff3a0') : '#7d86bd';
+    g.fillStyle = 'rgba(10,14,38,0.45)';
+    g.fillRect(BTN.x + 2, BTN.y + 2, BTN.w, BTN.h);
+    g.fillStyle = border;
+    g.fillRect(BTN.x, BTN.y, BTN.w, BTN.h);
+    g.fillStyle = '#141b4a';
+    g.fillRect(BTN.x + 1, BTN.y + 1, BTN.w - 2, BTN.h - 2);
+    if (highlight) { g.fillStyle = border; g.fillRect(BTN.x + 1, BTN.y + 1, BTN.w - 2, 1); g.fillRect(BTN.x + 1, BTN.y + BTN.h - 2, BTN.w - 2, 1); g.fillRect(BTN.x + 1, BTN.y + 1, 1, BTN.h - 2); g.fillRect(BTN.x + BTN.w - 2, BTN.y + 1, 1, BTN.h - 2); } // thicker yellow border
+    g.fillStyle = hover || highlight ? '#ffd23f' : '#ffffff';
     for (let i = 0; i < 3; i++) g.fillRect(BTN.x + 3, BTN.y + 3 + i * 3, 10, 1);
     g.globalAlpha = 1;
   }
 
   function draw(g, t) {
     if (!Game.isActive()) return;
-    if (!open) { drawButton(g); return; }
+    if (!open) { drawButton(g, t); return; }
 
     g.fillStyle = 'rgba(10,14,38,0.6)';
     g.fillRect(0, 0, W, H);
@@ -170,6 +181,23 @@ const Options = (() => {
       return;
     }
 
+    if (screen === 'scroll') {
+      const x = 24, y = 10, w = 272, h = 160;
+      UI.frame(g, x, y, w, h);
+      g.drawImage(ItemGet.scrollSprite(), x + 8, y + 6);
+      PixelFont.draw(g, 'Scroll', x + 40, y + 12, { color: '#8a93c8', scale: 0.75 });
+      PixelFont.draw(g, 'ARITHMETIC', x + 12, y + 36, { color: '#ffffff', shadow: '#0a0e26', so: 1.5, scale: 1.5 });
+      g.fillStyle = '#ffd23f'; g.fillRect(x + 12, y + 50, w - 24, 1);
+      PixelFont.draw(g, 'Addition', x + 18, y + 58, { color: '#ffd23f', shadow: '#0a0e26', so: 1 });
+      const eq = MathText.render('3 + 4 = 7', Settings.values.eqDetail, 200, { digit: 8 });
+      MathText.draw(g, eq, x + 26 + 1, y + 74 + 1, '#0a0e26');
+      MathText.draw(g, eq, x + 26, y + 74, '#ffffff');
+      const note = ['Count both groups and add the numbers', 'to get the total.'];
+      note.forEach((ln, i) => PixelFont.draw(g, ln, x + 26, y + 74 + Math.ceil(eq.h) + 6 + i * 9, { color: '#c9d0f0', shadow: '#0a0e26', so: 0.75, scale: 0.75 }));
+      PixelFont.draw(g, 'Esc: back', W / 2, y + h - 12, { align: 'center', color: '#8a93c8' });
+      return;
+    }
+
     const top = screen === 'root' ? 44 : 66;
     PixelFont.draw(g, screen === 'root' ? 'Options' : 'Settings', W / 2, top - 14, { align: 'center', color: '#ffd23f', shadow: '#0a0e26', so: 1 });
     const box = UI.list(g, t, items(), sel, top);
@@ -177,5 +205,5 @@ const Options = (() => {
     PixelFont.draw(g, screen === 'root' ? 'Esc: close' : 'Left/Right changes a value', W / 2, top + box.h + 8, hint);
   }
 
-  return { init, draw, show, isOpen: () => open, inButton };
+  return { init, draw, show, isOpen: () => open, inButton, setHighlight(v) { highlight = v; } };
 })();

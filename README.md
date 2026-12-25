@@ -25,6 +25,7 @@ Or download the repo and open `index.html` in a browser. There is nothing to ins
 - A walkable island with a natural coastline, groves of trees, rocks, bushes and a beach
 - Animated water, foam, swaying trees and grass, footsteps, dust and footprints
 - The first puzzle: a rock by the shore with shells on it (look closer, count, type the total)
+- Solving it earns the scroll: an item-get animation, a glowing options button, and a Scroll screen (Arithmetic > Addition)
 - In-game options with a controls guide
 - New Game starts an opening cutscene with X (dialogue, portraits, choices, equations in proper notation). Skip it from the options menu (Esc).
 

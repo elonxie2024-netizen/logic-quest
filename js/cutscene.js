@@ -33,6 +33,10 @@ const Cutscene = (() => {
     walk: (id, x, y, speed) => ({ update(dt) { return Game.moveActor(id, x, y, speed, dt); } }),
     hide: () => ({ update() { Dialogue.hide(); return true; } }),
     overlay: (fn) => ({ update() { overlay = fn; return true; } }),
+    itemGet: (item) => ({
+      init() { ItemGet.start(item); overlay = ItemGet.draw; },
+      update(dt) { return ItemGet.update(dt); },
+    }),
     ask: (prompt) => ({
       result: null,
       init() { Dialogue.ask(prompt); },
@@ -70,7 +74,7 @@ const Cutscene = (() => {
   }
 
   function finish() {
-    active = false; gen = null; task = null; fade = 0; overlay = null;
+    active = false; gen = null; task = null; fade = 0; overlay = null; ItemGet.cancel();
     Dialogue.hide();
     Game.setPose(null);
     if (def && def.finalState) def.finalState(scene, Game);
@@ -90,7 +94,7 @@ const Cutscene = (() => {
       if (task && task.update(dt)) { const r = task.result; task = null; step(r); }
     },
     skip() { if (active) finish(); },
-    stop() { active = false; gen = null; task = null; fade = 0; overlay = null; Dialogue.hide(); },
+    stop() { active = false; gen = null; task = null; fade = 0; overlay = null; ItemGet.cancel(); Dialogue.hide(); },
     isActive: () => active,
     draw(g, t) {
       if (fade > 0) { g.fillStyle = 'rgba(0,0,0,' + fade.toFixed(3) + ')'; g.fillRect(0, 0, 320, 180); }
