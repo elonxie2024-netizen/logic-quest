@@ -34,9 +34,7 @@ const Opening = {
     let lastAnswer;
     while (!asked.every(Boolean)) {
       const opts = questions.map((q, i) => ({ ...q, done: asked[i] }));
-      if (asked.some(Boolean)) opts.push({ t: 'Never mind.' });
       const pick = yield D.choose(opts, lastAnswer);
-      if (pick === 3) break;
       asked[pick] = true;
       for (const [n, face, text] of answers[pick]) { yield D.say(n, 'X', face, text); lastAnswer = text; }
     }
