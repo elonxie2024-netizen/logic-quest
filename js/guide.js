@@ -1,7 +1,7 @@
 // X walking you through the options menu: point at something and he describes it; click it and he describes
 // it and asks "Do you want to do this?"; click it again (or say yes) to do it, say no or click away to back off.
 const Guide = (() => {
-  let active = false, armed = false, pending = null, hoverId = null;
+  let active = false, armed = false, pending = null, hoverId = null, intro = 0; // intro: how many times X has explained the menu so far (0 = done)
 
   // what X says about each menu item: on hover, on click (followed by the question), or when it can't be used yet
   const INFO = {
@@ -21,14 +21,23 @@ const Guide = (() => {
   };
 
   const speak = (n, text, face, options) => Dialogue.say({ n, who: 'X', face: face || 'normal', text, passive: true, options });
-
-  function start() {
-    active = true; armed = false; pending = null; hoverId = null;
-    speak(50, "This is the options menu. Point at anything and I'll tell you what it does. Click it and I'll walk you through it.", 'happy');
+  const INTRO = "This is the options menu. Point at anything and I'll tell you what it does. Click it and I'll walk you through it.";
+  const CONFUSED = ["I'm confused", "I'm confuzzled", "I'm perplexed", "I'm bamboozled", "I'm mystified", "I'm bewildered"];
+  // X says the same thing every time; he just frowns deeper. After the last label, "Okay" is the only choice.
+  function explain() {
+    const opts = [{ t: 'Okay' }];
+    if (intro <= CONFUSED.length) opts.push({ t: CONFUSED[intro - 1] });
+    speak(50, INTRO, intro === 1 ? 'happy' : 'frown' + (intro - 1), opts);
   }
 
+  function start() {
+    active = true; armed = false; pending = null; hoverId = null; intro = 1;
+    explain();
+  }
+
+
   function hover(id) {
-    if (!active || pending || id === hoverId) return;
+    if (!active || pending || intro || id === hoverId) return;
     hoverId = id;
     const info = INFO[id];
     if (info) speak(info.n, info.hover || info.off);
@@ -37,6 +46,7 @@ const Guide = (() => {
   // called when an item is activated; true means "I've handled it, don't do it yet"
   function intercept(id, enabled) {
     const info = INFO[id];
+    if (intro) return true;                                          // X is still explaining the menu
     if (!info) return false;
     if (!enabled) { hoverId = id; speak(info.n, info.off); return true; }
     if (pending === id) { pending = null; return false; }          // second click: do it
@@ -61,7 +71,14 @@ const Guide = (() => {
   // runs every frame while the scene waits on the guide; returns true when the menu has been closed
   function update() {
     if (!active) return true;
-    if (!Options.isOpen()) { active = false; pending = null; return true; }
+    if (!Options.isOpen()) { active = false; pending = null; intro = 0; return true; }
+    if (intro && Dialogue.picked() >= 0) {
+      const okay = Dialogue.picked() === 0;
+      Dialogue.clearPick();
+      if (okay) { intro = 0; speak(64, 'Good. Go ahead, point at something.', 'happy'); }
+      else { intro++; explain(); }
+      return false;
+    }
     if (pending && Dialogue.picked() >= 0) {
       const yes = Dialogue.picked() === 0, id = pending;
       Dialogue.clearPick();
@@ -74,9 +91,9 @@ const Guide = (() => {
   }
 
   return {
-    start, hover, intercept, cancel, onScreen, update, arm() { armed = true; }, reset() { armed = false; active = false; pending = null; },
+    start, hover, intercept, cancel, onScreen, update, arm() { armed = true; }, reset() { armed = false; active = false; pending = null; intro = 0; },
     get armed() { return armed; },
     get active() { return active; },
-    get pending() { return pending; },
+    get pending() { return pending || intro > 0; },
   };
 })();

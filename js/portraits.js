@@ -35,6 +35,21 @@ const Portraits = (() => {
       [27, 23, 1, 1], [29, 23, 1, 1], [28, 24, 1, 1], [27, 25, 1, 1], [29, 25, 1, 1],
       [24, 29, 1, 1], [25, 28, 1, 1], [26, 29, 1, 1], [27, 28, 1, 1], [28, 29, 1, 1]],
   };
+  // frown1..frown6: the same small eyes, brows that slant harder toward the middle and a mouth that sags further
+  for (let k = 1; k <= 6; k++) {
+    const f = [];
+    const eyeH = k >= 3 ? 2 : 3, eyeY = k >= 3 ? 24 : 23;
+    f.push([21, eyeY, 2, eyeH], [28, eyeY, 2, eyeH]);
+    const len = k >= 4 ? 4 : 3, slope = Math.min(k, 4) / 3, bh = k >= 5 ? 2 : 1;
+    for (let i = 0; i < len; i++) {
+      const y = 20 + Math.round(i * slope) + (k >= 2 ? 1 : 0);
+      f.push([19 + i, y, 1, bh], [32 - i - 1 + 0, y, 1, bh]);
+    }
+    f.push([24, 29, 4, 1]);                       // mouth: flat centre, corners drooping further each level
+    const drop = Math.min(1 + Math.floor(k / 2), 3);
+    for (let d = 1; d <= drop; d++) f.push([24 - d, 29 + d, 1, 1], [27 + d, 29 + d, 1, 1]);
+    FACES['frown' + k] = f;
+  }
   const COLORS = { w: WHITE, p: PINK };
 
   function build(face) {
