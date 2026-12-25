@@ -187,11 +187,9 @@ const Sprites = (() => {
         g.fillRect(x + 1, y + 1, 1, 1);
       }
     }
-    g.fillStyle = '#ffffff';
-    g.fillRect(8, 8, 2, 3); g.fillRect(11, 8, 2, 3);          // eyes
     g.fillStyle = '#1a1a2e';
-    g.fillRect(9, 9, 1, 2); g.fillRect(12, 9, 1, 2);          // pupils
-    g.fillRect(9, 12, 3, 1); g.fillRect(8, 11, 1, 1);         // smile
+    g.fillRect(8, 8, 1, 2); g.fillRect(11, 8, 1, 2);          // eyes
+    g.fillRect(9, 11, 2, 1);                                  // mouth
     return outline(c, '#1a1a2e');
   }
 
