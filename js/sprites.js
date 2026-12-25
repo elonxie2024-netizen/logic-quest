@@ -175,8 +175,54 @@ const Sprites = (() => {
     return outline(c, '#1c5a2c');
   }
 
+  // ---- X in the world: a 14x14 letter with a face (16x16 with outline), feet at (8,15) ----
+  function xSprite() {
+    const c = mk(16, 16), g = c.getContext('2d');
+    for (let r = 0; r < 14; r++) {
+      for (const [a, b] of [[r, r + 3], [10 - r, 13 - r]]) {
+        const lo = Math.max(0, a), hi = Math.min(13, b);
+        for (let x = lo; x <= hi; x++) {
+          g.fillStyle = x === lo ? '#ffb066' : x === hi ? '#e8702a' : '#ff8a3d';
+          g.fillRect(x + 1, r + 1, 1, 1);
+        }
+      }
+    }
+    g.fillStyle = '#1a1a2e';
+    g.fillRect(6, 6, 1, 1); g.fillRect(9, 6, 1, 1); // eyes
+    g.fillRect(7, 8, 2, 1);                         // mouth
+    return outline(c, '#1a1a2e');
+  }
+
+  // ---- the player lying on the sand (30x14, feet anchor 15,11) and sitting up (16x20, feet 8,18) ----
+  function lyingSprite() {
+    const c = mk(30, 14), g = c.getContext('2d');
+    const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    ellipse(g, P.skin, 7, 7, 4, 4);
+    R(3, 4, 5, 3, P.hair); R(3, 4, 2, 5, P.hair);
+    R(8, 8, 2, 1, P.eye);
+    R(11, 5, 8, 6, P.shirt); R(11, 10, 8, 1, P.shirtDk);
+    R(19, 6, 6, 5, P.pants);
+    R(25, 6, 3, 5, P.shoe);
+    return outline(c, '#1a1a2e');
+  }
+  function sitSprite() {
+    const c = mk(16, 20), g = c.getContext('2d');
+    const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    R(4, 7, 8, 7, P.skin); R(4, 6, 8, 3, P.hair); R(4, 9, 1, 3, P.hair); R(11, 9, 1, 3, P.hair);
+    R(6, 10, 1, 2, P.eye); R(9, 10, 1, 2, P.eye);
+    R(4, 14, 8, 4, P.shirt); R(2, 14, 2, 3, P.shirt); R(12, 14, 2, 3, P.shirt);
+    R(4, 18, 8, 1, P.pants);
+    R(3, 18, 3, 1, P.shoe); R(10, 18, 3, 1, P.shoe);
+    return outline(c, '#1a1a2e');
+  }
+
   function build() {
     const out = { player: [], palm: [], tree: [], playerShadow: mk(16, 5) };
+    out.x = xSprite();
+    out.xShadow = mk(16, 5);
+    ellipse(out.xShadow.getContext('2d'), SHADOW, 8, 2, 6, 2);
+    out.lying = lyingSprite();
+    out.sit = sitSprite();
     for (let d = 0; d < 4; d++) {
       out.player.push([]);
       for (let f = 0; f < 4; f++) out.player[d].push(playerFrame(d, f));

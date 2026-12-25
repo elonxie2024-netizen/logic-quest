@@ -9,7 +9,8 @@ const Game = (() => {
 
   let spr = null, built = false, active = false;
   let keys = {};
-  const p = { x: 0, y: 0, dir: 3, frame: 0, walk: 0, moving: false };
+  const p = { x: 0, y: 0, dir: 3, frame: 0, walk: 0, moving: false, pose: null };
+  const actors = {}; // other characters in the world, e.g. X: { x, y, dir, moving, t, frame }
   const cam = { x: 0, y: 0 };
   let dust = [], prints = [], dustSide = 1, lastFrame = 0;
 
@@ -41,7 +42,8 @@ const Game = (() => {
     build();
     p.x = x === undefined ? World.spawn.x : x;
     p.y = y === undefined ? World.spawn.y : y;
-    p.dir = 3; p.frame = 0; p.walk = 0; p.moving = false;
+    p.dir = 3; p.frame = 0; p.walk = 0; p.moving = false; p.pose = null;
+    for (const k of Object.keys(actors)) delete actors[k];
     keys = {}; dust = []; prints = []; lastFrame = 0;
     snapCamera();
     active = true;
@@ -49,7 +51,36 @@ const Game = (() => {
     Sound.startWaves();
   }
 
+  // ---- helpers for scripted scenes ----
+  const dirToward = (x0, y0, x1, y1) => {
+    const dx = x1 - x0, dy = y1 - y0;
+    return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+  };
+  function findStand(x, y) {
+    if (canStand(x, y)) return { x, y };
+    for (let r = 2; r <= 30; r += 2) {
+      for (let a = 0; a < 16; a++) {
+        const nx = x + Math.cos(a * Math.PI / 8) * r, ny = y + Math.sin(a * Math.PI / 8) * r;
+        if (canStand(nx, ny)) return { x: nx, y: ny };
+      }
+    }
+    return { x, y };
+  }
+  function showActor(id, x, y, dir) { actors[id] = { x, y, dir: dir || 0, moving: false, t: 0, frame: 0 }; }
+  function moveActor(id, x, y, speed, dt) {
+    const a = actors[id];
+    if (!a) return true;
+    const dx = x - a.x, dy = y - a.y, dist = Math.hypot(dx, dy);
+    if (dist <= speed * dt) { a.x = x; a.y = y; a.moving = false; return true; }
+    a.x += dx / dist * speed * dt;
+    a.y += dy / dist * speed * dt;
+    a.dir = dirToward(0, 0, dx, dy);
+    a.moving = true;
+    return false;
+  }
+
   function leave() {
+    Cutscene.stop();
     active = false;
     keys = {};
     Sound.stopWaves();
@@ -70,8 +101,14 @@ const Game = (() => {
   }
 
   function update(dt) {
-    const dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    const dy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+    if (Cutscene.isActive()) Cutscene.update(dt);
+    const locked = Cutscene.isActive(); // during a scene the player can't walk
+    for (const id in actors) {
+      const a = actors[id];
+      if (a.moving) { a.t += dt; a.frame = Math.floor(a.t * 8) % 2; } else { a.t = 0; a.frame = 0; }
+    }
+    const dx = locked ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    const dy = locked ? 0 : (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
     p.moving = dx !== 0 || dy !== 0;
     if (p.moving) {
       // Diagonals are not slowed down: whole pixels on both axes every frame keep the motion even.
@@ -163,12 +200,21 @@ const Game = (() => {
       list.push(o);
     }
     list.push({ type: 'player', x: p.x, y: p.y });
+    for (const id in actors) list.push({ type: 'actor', id, x: actors[id].x, y: actors[id].y });
     list.sort((a, b) => a.y - b.y);
     for (const o of list) {
       let img, fx, fy;
       if (o.type === 'player') {
-        g.drawImage(spr.playerShadow, Math.round(p.x) - 8 - cx, Math.round(p.y) - 3 - cy);
-        img = spr.player[p.dir][p.frame]; fx = 8; fy = 18;
+        if (p.pose === 'lying') { img = spr.lying; fx = 15; fy = 11; }
+        else {
+          g.drawImage(spr.playerShadow, Math.round(p.x) - 8 - cx, Math.round(p.y) - 3 - cy);
+          if (p.pose === 'sit') { img = spr.sit; fx = 8; fy = 18; }
+          else { img = spr.player[p.dir][p.frame]; fx = 8; fy = 18; }
+        }
+      } else if (o.type === 'actor') {
+        const a = actors[o.id];
+        g.drawImage(spr.xShadow, Math.round(a.x) - 8 - cx, Math.round(a.y) - 4 - cy);
+        img = spr.x; fx = 8; fy = 15 + (a.frame ? 1 : 0); // X bobs as it walks
       } else if (o.type === 'palm') {
         img = spr.palm[Math.floor(t * 2 + o.phase) % 4]; [fx, fy] = spr.feet.palm;
       } else if (o.type === 'tree') {
@@ -192,6 +238,11 @@ const Game = (() => {
     init, enter, leave, update, draw,
     isActive: () => active,
     clearKeys: () => { keys = {}; },
+    p, actors, dirToward, findStand, showActor, moveActor,
+    canStandAt: canStand,
+    setPose(pose) { p.pose = pose; },
+    faceActor(id, dir) { if (actors[id]) actors[id].dir = dir; },
+    facePlayer(dir) { p.dir = dir; },
     _test: { p, canStand, keys: () => keys, setKeys: (k) => { keys = k; }, build },
   };
 })();

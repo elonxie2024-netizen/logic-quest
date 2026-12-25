@@ -5,7 +5,7 @@ const Settings = (() => {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || '{}');
     if (typeof s.sound === 'boolean') values.sound = s.sound;
-    if ([2, 3, 4].includes(s.eqDetail)) values.eqDetail = s.eqDetail;
+    if ([2, 3, 4].includes(s.eqDetail)) values.eqDetail = s.eqDetail === 2 ? 2 : 4; // detail is 2X or 4X
   } catch (e) { /* no storage, use defaults */ }
   Sound.setMuted(!values.sound);
 
@@ -22,7 +22,7 @@ const Settings = (() => {
       save();
     },
     cycleEq(dir) {
-      const order = [2, 3, 4];
+      const order = [2, 4];
       const i = order.indexOf(values.eqDetail);
       values.eqDetail = order[(i + dir + order.length) % order.length];
       save();

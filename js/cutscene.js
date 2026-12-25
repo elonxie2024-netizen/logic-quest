@@ -1,0 +1,96 @@
+// Runs a scripted scene. A script is a generator function: each `yield` hands over a step
+// (say, choose, walk, wait, fade...) and the scene continues when that step finishes.
+const Cutscene = (() => {
+  let gen = null, task = null, active = false, fade = 0;
+  let def = null, scene = null;
+
+  // ---- steps a script can yield ----
+  const D = {
+    say: (n, who, face, text) => ({
+      init() { Dialogue.say({ n, who, face, text }); },
+      update() { return Dialogue.consumed(); },
+    }),
+    stage: (n, face, text) => ({
+      init() { Dialogue.say({ n, stage: true, face, text }); },
+      update() { return Dialogue.consumed(); },
+    }),
+    choose: (options) => ({
+      result: -1,
+      init() { Dialogue.choose(options); },
+      update() {
+        const p = Dialogue.picked();
+        if (p < 0) return false;
+        this.result = p;
+        return true;
+      },
+    }),
+    wait: (s) => ({ t: 0, update(dt) { this.t += dt; return this.t >= s; } }),
+    fade: (to, s) => ({
+      t: 0, from: 0,
+      init() { this.from = fade; },
+      update(dt) { this.t += dt; const k = Math.min(1, this.t / s); fade = this.from + (to - this.from) * k; return k >= 1; },
+    }),
+    walk: (id, x, y, speed) => ({ update(dt) { return Game.moveActor(id, x, y, speed, dt); } }),
+    hide: () => ({ update() { Dialogue.hide(); return true; } }),
+    call: (fn) => ({ update() { fn(); return true; } }),
+    // instant, non-yielding helpers
+    setFade(v) { fade = v; },
+    setPose: (p) => Game.setPose(p),
+    showActor: (id, x, y, dir) => Game.showActor(id, x, y, dir),
+    faceActor: (id, dir) => Game.faceActor(id, dir),
+    facePlayer: (dir) => Game.facePlayer(dir),
+  };
+
+  function sceneInfo() {
+    const px = Game.p.x, py = Game.p.y;
+    let from = null;
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1]]) {
+      const L = Math.hypot(dx, dy);
+      let ok = true;
+      for (let d = 20; d <= 96; d += 4) if (!Game.canStandAt(px + dx / L * d, py + dy / L * d)) { ok = false; break; }
+      if (ok) { from = { x: px + dx / L * 96, y: py + dy / L * 96, ux: dx / L, uy: dy / L }; break; }
+    }
+    if (!from) from = { x: px + 50, y: py - 40, ux: 0.78, uy: -0.62 };
+    const meet = Game.findStand(px + from.ux * 26, py + from.uy * 26);
+    const shore = Game.findStand(px + 30, py + 14);
+    return { player: { x: px, y: py }, from, meet, shore };
+  }
+
+  function step(v) {
+    const r = gen.next(v);
+    if (r.done) { finish(); return; }
+    task = r.value;
+    if (task.init) task.init();
+  }
+
+  function finish() {
+    active = false; gen = null; task = null; fade = 0;
+    Dialogue.hide();
+    Game.setPose(null);
+    if (def && def.finalState) def.finalState(scene, Game);
+  }
+
+  return {
+    D,
+    play(d) {
+      def = d; scene = sceneInfo(); active = true; fade = 0;
+      gen = def.run(D, scene);
+      task = null;
+      step();
+    },
+    update(dt) {
+      if (!active) return;
+      Dialogue.update(dt);
+      if (task && task.update(dt)) { const r = task.result; task = null; step(r); }
+    },
+    skip() { if (active) finish(); },
+    stop() { active = false; gen = null; task = null; fade = 0; Dialogue.hide(); },
+    isActive: () => active,
+    draw(g, t) {
+      if (fade > 0) { g.fillStyle = 'rgba(0,0,0,' + fade.toFixed(3) + ')'; g.fillRect(0, 0, 320, 180); }
+      if (!active) return;
+      Dialogue.draw(g, t);
+      PixelFont.draw(g, 'Esc: options / skip', 317, 4, { align: 'right', color: '#c4c8d2', shadow: '#0a0e26', so: 1 });
+    },
+  };
+})();

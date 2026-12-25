@@ -12,6 +12,7 @@ const Options = (() => {
 
   const rootItems = () => [
     { id: 'resume', label: 'RESUME', enabled: true },
+    ...(Cutscene.isActive() ? [{ id: 'skip', label: 'SKIP CUTSCENE', enabled: true }] : []),
     { id: 'scroll', label: 'SCROLL (SOON)', enabled: false },
     { id: 'inventory', label: 'INVENTORY (SOON)', enabled: false },
     { id: 'map', label: 'MAP (SOON)', enabled: false },
@@ -56,7 +57,7 @@ const Options = (() => {
     Sound.back();
     if (screen === 'root') close();
     else {
-      sel = screen === 'controls' ? 4 : 5;
+      sel = rootItems().findIndex((it) => it.id === screen);
       screen = 'root';
     }
   }
@@ -68,6 +69,7 @@ const Options = (() => {
     if (!it.enabled) { Sound.deny(); return; }
     switch (it.id) {
       case 'resume': Sound.select(); close(); break;
+      case 'skip': Sound.select(); close(); Cutscene.skip(); break;
       case 'controls': Sound.select(); screen = 'controls'; break;
       case 'settings': Sound.select(); screen = 'settings'; sel = 0; break;
       case 'menu': Sound.select(); close(); App.toMenu(); break;
@@ -174,5 +176,5 @@ const Options = (() => {
     PixelFont.draw(g, screen === 'root' ? 'Esc: close' : 'Left/Right changes a value', W / 2, top + box.h + 8, hint);
   }
 
-  return { init, draw, show, isOpen: () => open };
+  return { init, draw, show, isOpen: () => open, inButton };
 })();

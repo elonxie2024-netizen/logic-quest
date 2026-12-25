@@ -1,0 +1,87 @@
+// The opening scene. Line numbers (the first argument of say/stage, the n: of choices) match the draft,
+// so "replace line 20" is a one-line change. Open the game with ?lines in the address to see them on screen.
+// Math inside dialogue is written between {{ and }} in plain text and drawn as proper notation.
+const Opening = {
+  *run(D, S) {
+    D.setPose('lying');
+    D.showActor('x', S.from.x, S.from.y, 0);
+    D.setFade(1);
+
+    yield D.wait(0.9);                 // 1. black screen, the sound of waves
+    yield D.fade(0, 2.4);              // 2. you wake on the sand
+    yield D.wait(0.7);
+
+    yield D.say(3, 'X', 'normal', "You're awake. Do you feel awake? You look awake, but I'm not sure. Okay, good.");
+    yield D.hide();
+    yield D.walk('x', S.meet.x, S.meet.y, 50);                                       // 4. X walks over
+    D.faceActor('x', Game.dirToward(S.meet.x, S.meet.y, S.player.x, S.player.y));
+    yield D.wait(0.3);
+    yield D.say(5, 'X', 'normal', "You've been lying here for approximately {{((sqrt(144) - (2^3 - 5)) / 3 + (15 - 3*(4 - 1)) / 2) * (sqrt(81) - (100 / (25 * 2))^2) - (7^2 - 43)}} hours, which is about a day.");
+    yield D.hide();
+    D.setPose('sit');                                                                // 6. control passes to you
+    yield D.wait(0.5);
+
+    const first = yield D.choose([
+      { n: 7, t: 'Where am I?' },
+      { n: 8, t: 'Who are you?' },
+      { n: 9, t: 'What happened?' },
+    ]);
+    if (first === 0) {
+      yield D.say(10, 'X', 'normal', "It's an island. Well, it could be a very small continent, but it's probably not, so it's an island. Numbers are easier to work with than words, that's for sure.");
+      yield D.say(11, 'X', 'normal', "Nothing seems dangerous here. The only problem is that palm tree is 56.26 feet tall, which is just so close to the square of {{7.5^2}}.");
+    } else if (first === 1) {
+      yield D.say(12, 'X', 'happy', "I'm X. The unknown, but not really, since you know me now.");
+      yield D.say(13, 'X', 'normal', "I'm sort of a... guide? Mostly I know things. Mostly.");
+    } else {
+      yield D.say(14, 'X', 'worried', "I don't know. I thought you knew, but you would've told me already. You seem rational enough. It's the logical conclusion that you wouldn't know.");
+    }
+
+    yield D.say(15, 'X', 'normal', "That would imply that you don't remember. Do you know who you are? What you've accomplished?");
+    yield D.choose([
+      { n: 16, t: 'No. Nothing.' },
+      { n: 17, t: "A little. It's all blurry." },
+    ]);
+    yield D.say(18, 'X', 'normal', 'Hm.');
+    yield D.stage(19, 'squint', '[X squints at you for a second too long. Something clicks.]');
+    yield D.say(20, 'X', 'squint', "Do you even remember when you tripped on the rock and fell into that swamp? It was hilarious, by the way. Okay, maybe not.");
+    yield D.stage(21, 'squint', '[You squint at him.]');
+    yield D.stage(22, 'squint', '[X squints back. A short silence, and the waves.]');
+
+    const squint = yield D.choose([
+      { n: 24, t: 'Do I know you?' },
+      { n: 25, t: 'Do I know you?' },
+      { n: 26, t: 'Squint at him again, even more.' },
+    ]);
+    if (squint === 2) {
+      yield D.stage(28, 'tipped', '[You squint until your eyes are almost shut. X squints back, leans too far, and tips over.]');
+      yield D.say(28, 'X', 'tipped', '...I concede. That was an excessive amount of squinting.');
+    } else {
+      yield D.say(27, 'X', 'normal', "That's a logical question. And logically, the best answer is to let you work it out.");
+    }
+    yield D.say(29, 'X', 'normal', "It's the logical thing to do. If you can't remember the big things, start with the small ones.");
+
+    yield D.say(30, 'X', 'normal', "That's fine. That's completely fine. Not knowing is where everything starts.");
+    yield D.say(31, 'X', 'normal', "Besides, there's a world past those trees full of problems waiting to be solved, and you look like someone who solves them.");
+    yield D.choose([
+      { n: 32, t: 'Why do you say that?' },
+      { n: 32, t: "I'm not sure that's true." },
+    ]);
+    yield D.say(33, 'X', 'normal', "I can't say yet. Call it a hunch.");
+    yield D.say(34, 'X', 'happy', "Come on. Stand up. Let's see if your legs still work.");
+    yield D.hide();
+    D.setPose(null);                                                                 // you get up
+    D.facePlayer(Game.dirToward(S.player.x, S.player.y, S.meet.x, S.meet.y));
+    yield D.wait(0.6);
+    yield D.say(35, 'X', 'normal', "Walk over to the shore and I'll show you the first thing.");
+    yield D.hide();
+    yield D.walk('x', S.shore.x, S.shore.y, 50);                                     // control returns to you
+    D.faceActor('x', Game.dirToward(S.shore.x, S.shore.y, S.player.x, S.player.y));
+  },
+
+  // where everyone ends up when the scene finishes or is skipped
+  finalState(S, G) {
+    G.setPose(null);
+    G.showActor('x', S.shore.x, S.shore.y, G.dirToward(S.shore.x, S.shore.y, S.player.x, S.player.y));
+    G.facePlayer(G.dirToward(S.player.x, S.player.y, S.shore.x, S.shore.y));
+  },
+};

@@ -105,6 +105,7 @@ const Sound = (() => {
     back() { blip(440, 0.07, 0.1, 'square', 330); },
     deny() { blip(160, 0.12, 0.12, 'square'); },
     toggle() { blip(880, 0.05, 0.1); },
+    talk() { blip(330 + Math.random() * 110, 0.035, 0.05, 'square'); },
 
     // a soft noise tick; sand is duller than grass
     step(surface) {

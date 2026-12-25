@@ -52,7 +52,7 @@ const Menu = (() => {
     if (!it.enabled) { Sound.deny(); return; }
     Sound.select();
     switch (it.id) {
-      case 'new': App.startGame(); break;
+      case 'new': App.startGame(undefined, undefined, true); break;
       case 'continue': stubTitle = 'CONTINUE'; go('stub'); break;
       case 'settings': go('settings'); break;
       case 'credits': go('credits'); break;
@@ -63,8 +63,7 @@ const Menu = (() => {
         Sound.toggle();
         break;
       case 'eq':
-        settings.eqDetail = settings.eqDetail === 4 ? 2 : settings.eqDetail + 1;
-        saveSettings();
+        Settings.cycleEq(1);
         break;
       case 'back': go('menu'); sel = 2; break;
     }
@@ -75,10 +74,7 @@ const Menu = (() => {
     if (!it) return;
     if (it.id === 'sound') { activate(sel); }
     else if (it.id === 'eq') {
-      const order = [2, 3, 4];
-      const i = order.indexOf(settings.eqDetail);
-      settings.eqDetail = order[(i + dir + order.length) % order.length];
-      saveSettings();
+      Settings.cycleEq(dir);
       Sound.toggle();
     }
   }

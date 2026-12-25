@@ -1,9 +1,11 @@
 const App = {
   mode: 'menu',
-  startGame(x, y) {
+  // withIntro: play the opening cutscene (a new game). Test links skip it.
+  startGame(x, y, withIntro) {
     Menu.setActive(false);
     Game.enter(x, y);
     this.mode = 'game';
+    if (withIntro) Cutscene.play(Opening);
   },
   toMenu() {
     Game.leave();
@@ -16,9 +18,12 @@ const App = {
   const W = 320, H = 180;
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
+  // The canvas holds 4x the game's 320x180 pixels, so math can be drawn 4x finer than the world.
+  // Everything else is still drawn in 320x180 units.
+  ctx.scale(canvas.width / W, canvas.height / H);
   ctx.imageSmoothingEnabled = false;
 
-  // Whole-number scaling keeps every pixel square; below 1x it just shrinks to fit.
+  // Whole-number scaling keeps every world pixel square; below 1x it just shrinks to fit.
   function resize() {
     const s = Math.min(window.innerWidth / W, window.innerHeight / H);
     const k = s >= 1 ? Math.floor(s) : s;
@@ -31,17 +36,19 @@ const App = {
   Art.init();
   Menu.init(canvas);
   Game.init();
+  Dialogue.init(canvas); // before Options, so it sees the options panel still open when a key closes it
   Options.init(canvas);
 
   // Test links: index.html#menu / #settings / #credits skip the title prompt and intro;
-  // #game or #game:x,y starts on the island (optionally at a world position);
-  // #options / #controls start on the island with that panel open.
+  // #game or #game:x,y starts on the island (optionally at a world position) without the cutscene;
+  // #cutscene starts a new game with the opening; #options / #controls open that panel on the island.
   const hash = location.hash.slice(1);
   const gm = /^game(?::(\d+),(\d+))?$/.exec(hash);
   if (gm) App.startGame(gm[1] ? +gm[1] : undefined, gm[2] ? +gm[2] : undefined);
+  if (hash === 'cutscene') App.startGame(undefined, undefined, true);
   const panel = hash === 'options' ? 'root' : hash === 'controls' ? 'controls' : null;
   if (panel) { App.startGame(); Options.show(panel); }
-  const skip = hash.length > 0 && !gm && !panel ? 5 : 0;
+  const skip = hash.length > 0 && !gm && !panel && hash !== 'cutscene' ? 5 : 0;
 
   const start = performance.now();
   let last = start;
@@ -52,6 +59,7 @@ const App = {
     if (App.mode === 'game') {
       if (!Options.isOpen()) Game.update(dt); // options pauses the world
       Game.draw(ctx, t);
+      Cutscene.draw(ctx, t);
       Options.draw(ctx, t);
     } else {
       Menu.draw(ctx, t + skip);

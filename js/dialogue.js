@@ -1,0 +1,185 @@
+// The dialogue box: portrait, typewriter text (with inline math written as {{ ... }}), and choices.
+const Dialogue = (() => {
+  const W = 320;
+  const BOX = { x: 6, y: 106, w: 308, h: 68 };
+  const TX = 70, TY = 113, TW = 236; // text area
+  const SPEED = 48;                  // characters per second
+  const SHOW_LINES = /[?&]lines\b/.test(location.search); // ?lines shows each line's number for editing
+
+  let open = false, mode = 'text';
+  let who = '', face = 'normal', stage = false, lineNo = 0;
+  let lines = [], total = 0, shown = 0, finished = true, consumed = false;
+  let options = [], sel = 0, picked = -1, rects = [];
+  let lastTick = 0;
+
+  function layout(textStr) {
+    const parts = textStr.split(/\{\{(.+?)\}\}/);
+    const atoms = [];
+    parts.forEach((part, i) => {
+      if (i % 2 === 1) {
+        const e = MathText.render(part, Settings.values.eqDetail, TW - 4);
+        atoms.push({ math: true, e, w: e.w + 4, count: 10 });
+      } else {
+        for (const m of part.matchAll(/\S+\s*/g)) atoms.push({ s: m[0], w: m[0].length * 6, count: m[0].length });
+      }
+    });
+
+    const out = [];
+    let cur = { atoms: [], w: 0 };
+    for (const a of atoms) {
+      const need = a.math ? a.w : a.s.trimEnd().length * 6 - 1;
+      if (cur.atoms.length && cur.w + need > TW) { out.push(cur); cur = { atoms: [], w: 0 }; }
+      cur.atoms.push(a);
+      cur.w += a.w;
+    }
+    if (cur.atoms.length) out.push(cur);
+
+    let count = 0;
+    for (const ln of out) {
+      ln.asc = 7; ln.desc = 0;
+      for (const a of ln.atoms) {
+        a.start = count;
+        count += a.count;
+        if (a.math) { ln.asc = Math.max(ln.asc, a.e.base); ln.desc = Math.max(ln.desc, a.e.h - a.e.base); }
+      }
+      ln.h = Math.ceil(ln.asc + ln.desc) + 3;
+    }
+    return { lines: out, total: count };
+  }
+
+  function say(o) {
+    open = true; mode = 'text';
+    stage = !!o.stage;
+    if (o.who) who = o.who;
+    if (o.face) face = o.face;
+    lineNo = o.n || 0;
+    const L = layout(o.text);
+    lines = L.lines; total = L.total;
+    shown = 0; finished = false; consumed = false; picked = -1; lastTick = 0;
+  }
+
+  function choose(opts) {
+    open = true; mode = 'choice';
+    options = opts; sel = 0; picked = -1; consumed = false;
+  }
+
+  function advance() {
+    if (!open) return;
+    if (mode === 'choice') { picked = sel; Sound.select(); return; }
+    if (!finished) { shown = total; finished = true; return; }
+    consumed = true;
+  }
+
+  function move(dir) {
+    if (!open || mode !== 'choice') return;
+    sel = (sel + dir + options.length) % options.length;
+    Sound.move();
+  }
+
+  function update(dt) {
+    if (!open || mode !== 'text' || finished) return;
+    shown = Math.min(total, shown + SPEED * dt);
+    const rev = Math.floor(shown);
+    if (rev - lastTick >= 2) { lastTick = rev; if (!stage) Sound.talk(); }
+    if (shown >= total) finished = true;
+  }
+
+  function init(canvas) {
+    addEventListener('keydown', (e) => {
+      if (!open || Options.isOpen()) return;
+      const c = e.code;
+      if (c === 'Enter' || c === 'Space' || c === 'KeyZ') advance();
+      else if (c === 'ArrowUp' || c === 'KeyW') move(-1);
+      else if (c === 'ArrowDown' || c === 'KeyS') move(1);
+      else return;
+      e.preventDefault();
+    });
+    const toCanvas = (e) => {
+      const r = canvas.getBoundingClientRect();
+      return { x: (e.clientX - r.left) * 320 / r.width, y: (e.clientY - r.top) * 180 / r.height };
+    };
+    canvas.addEventListener('mousemove', (e) => {
+      if (!open || mode !== 'choice' || Options.isOpen()) return;
+      const p = toCanvas(e);
+      const r = rects.find((q) => p.x >= q.x && p.x < q.x + q.w && p.y >= q.y - 2 && p.y < q.y + q.h + 2);
+      if (r && sel !== r.idx) { sel = r.idx; Sound.move(); }
+    });
+    canvas.addEventListener('mousedown', (e) => {
+      if (!open || Options.isOpen()) return;
+      const p = toCanvas(e);
+      if (Options.inButton(p)) return;
+      if (mode === 'choice') {
+        const r = rects.find((q) => p.x >= q.x && p.x < q.x + q.w && p.y >= q.y - 2 && p.y < q.y + q.h + 2);
+        if (r) { sel = r.idx; advance(); }
+      } else advance();
+    });
+  }
+
+  function draw(g, t) {
+    if (!open) return;
+    UI.frame(g, BOX.x, BOX.y, BOX.w, BOX.h);
+
+    // portrait
+    UI.frame(g, 9, 112, 54, 54);
+    Portraits.draw(g, face, 10, 113);
+
+    // name tab
+    if (!stage && who) {
+      const tw = PixelFont.measure(who, 1) + 10;
+      UI.frame(g, 14, 101, tw, 11);
+      PixelFont.draw(g, who, 14 + 5, 104, { color: '#ffd23f' });
+    }
+
+    const body = stage ? '#8fd3ff' : '#ffffff';
+    const sh = '#0a0e26';
+    if (mode === 'text') {
+      const rev = Math.floor(shown);
+      let y = TY;
+      for (const ln of lines) {
+        let x = TX;
+        const base = y + ln.asc;
+        for (const a of ln.atoms) {
+          if (a.math) {
+            if (rev >= a.start) {
+              MathText.draw(g, a.e, x + 1, base - a.e.base + 1, sh);
+              MathText.draw(g, a.e, x, base - a.e.base, body);
+            }
+          } else {
+            const n = Math.max(0, Math.min(a.s.length, rev - a.start));
+            if (n > 0) PixelFont.draw(g, a.s.slice(0, n), x, base - 7, { color: body, shadow: sh, so: 1 });
+          }
+          x += a.w;
+        }
+        y += ln.h;
+      }
+      if (finished && Math.floor(t * 2.5) % 2 === 0) {
+        g.fillStyle = '#ffd23f';
+        const bx = BOX.x + BOX.w - 12, by = BOX.y + BOX.h - 10;
+        g.fillRect(bx, by, 5, 1); g.fillRect(bx + 1, by + 1, 3, 1); g.fillRect(bx + 2, by + 2, 1, 1);
+      }
+      if (SHOW_LINES && lineNo) PixelFont.draw(g, String(lineNo), BOX.x + BOX.w - 4, BOX.y + 3, { align: 'right', color: '#6f7aa8' });
+    } else {
+      rects = [];
+      options.forEach((o, i) => {
+        const y = TY + 2 + i * 13;
+        const label = (SHOW_LINES && o.n ? '[' + o.n + '] ' : '') + o.t;
+        const color = i === sel ? '#ffd23f' : '#ffffff';
+        PixelFont.draw(g, label, TX + 8, y, { color, shadow: sh, so: 1 });
+        if (i === sel) {
+          const cx = TX + (Math.floor(t * 3) % 2);
+          g.fillStyle = '#ffd23f';
+          g.fillRect(cx, y + 1, 1, 5); g.fillRect(cx + 1, y + 2, 1, 3); g.fillRect(cx + 2, y + 3, 1, 1);
+        }
+        rects.push({ x: TX, y, w: TW, h: 8, idx: i });
+      });
+    }
+  }
+
+  return {
+    init, say, choose, advance, update, draw,
+    hide() { open = false; },
+    isOpen: () => open,
+    consumed() { if (consumed) { consumed = false; return true; } return false; },
+    picked: () => picked,
+  };
+})();
