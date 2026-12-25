@@ -178,7 +178,7 @@ const Sprites = (() => {
   // ---- X in the world: a 14x14 letter with a face (16x16 with outline), feet at (8,15) ----
   function xSprite() {
     const c = mk(16, 16), g = c.getContext('2d');
-    const m = XShape.mask(14, { thick: 0.1, thin: 0.04 });
+    const m = XShape.mask(14, { thick: 0.1, thin: 0.05 });
     const on = (x, y) => x >= 0 && y >= 0 && x < 14 && y < 14 && m[y * 14 + x];
     for (let y = 0; y < 14; y++) {
       for (let x = 0; x < 14; x++) {
