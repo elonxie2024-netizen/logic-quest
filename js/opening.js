@@ -31,12 +31,13 @@ const Opening = {
     ];
     const questions = [{ n: 7, t: 'Where am I?' }, { n: 8, t: 'Who are you?' }, { n: 9, t: 'What happened?' }];
     const asked = [false, false, false];
-    let lastAnswer;
     while (!asked.every(Boolean)) {
       const opts = questions.map((q, i) => ({ ...q, done: asked[i] }));
-      const pick = yield D.choose(opts, lastAnswer);
+      if (asked.some(Boolean)) opts.push({ t: 'Never mind.' });
+      const pick = yield D.choose(opts);
+      if (pick === 3) break;
       asked[pick] = true;
-      for (const [n, face, text] of answers[pick]) { yield D.say(n, 'X', face, text); lastAnswer = text; }
+      for (const [n, face, text] of answers[pick]) yield D.say(n, 'X', face, text);
     }
 
     yield D.say(15, 'X', 'normal', "That would imply that you don't remember. Do you know who you are? What you've accomplished?");
