@@ -2,7 +2,7 @@
 // (say, choose, walk, wait, fade...) and the scene continues when that step finishes.
 const Cutscene = (() => {
   let gen = null, task = null, active = false, fade = 0;
-  let def = null, scene = null;
+  let def = null, scene = null, overlay = null;
 
   // ---- steps a script can yield ----
   const D = {
@@ -32,6 +32,12 @@ const Cutscene = (() => {
     }),
     walk: (id, x, y, speed) => ({ update(dt) { return Game.moveActor(id, x, y, speed, dt); } }),
     hide: () => ({ update() { Dialogue.hide(); return true; } }),
+    overlay: (fn) => ({ update() { overlay = fn; return true; } }),
+    ask: (prompt) => ({
+      result: null,
+      init() { Dialogue.ask(prompt); },
+      update() { const a = Dialogue.takeAnswer(); if (a === null) return false; this.result = a; return true; },
+    }),
     call: (fn) => ({ update() { fn(); return true; } }),
     // instant, non-yielding helpers
     setFade(v) { fade = v; },
@@ -64,7 +70,7 @@ const Cutscene = (() => {
   }
 
   function finish() {
-    active = false; gen = null; task = null; fade = 0;
+    active = false; gen = null; task = null; fade = 0; overlay = null;
     Dialogue.hide();
     Game.setPose(null);
     if (def && def.finalState) def.finalState(scene, Game);
@@ -84,11 +90,12 @@ const Cutscene = (() => {
       if (task && task.update(dt)) { const r = task.result; task = null; step(r); }
     },
     skip() { if (active) finish(); },
-    stop() { active = false; gen = null; task = null; fade = 0; Dialogue.hide(); },
+    stop() { active = false; gen = null; task = null; fade = 0; overlay = null; Dialogue.hide(); },
     isActive: () => active,
     draw(g, t) {
       if (fade > 0) { g.fillStyle = 'rgba(0,0,0,' + fade.toFixed(3) + ')'; g.fillRect(0, 0, 320, 180); }
       if (!active) return;
+      if (overlay) overlay(g, t);
       Dialogue.draw(g, t);
       PixelFont.draw(g, 'Esc: options / skip', 317, 4, { align: 'right', color: '#c4c8d2', shadow: '#0a0e26', so: 1 });
     },

@@ -152,6 +152,19 @@ const World = (() => {
     place('tree', 34, 15, (x, y, dw, sw) => dw > sw + 18 && rnd() < groveDensity(x, y) * 0.9);
     place('rock', 10, 26, (x, y, dw) => dw > 7);
     place('bush', 22, 20, (x, y, dw, sw) => dw > sw + 5);
+    // the shell rock, right next to where X waits on the shore
+    {
+      let done = false;
+      for (let r = 0; r <= 40 && !done; r += 2) {
+        for (let a = 0; a < 16 && !done; a++) {
+          const x = Math.round(spawn.x + 44 + Math.cos(a * Math.PI / 8) * r), y = Math.round(spawn.y + 12 + Math.sin(a * Math.PI / 8) * r);
+          if (![[0, 0], [-7, 0], [7, 0], [0, -6]].every(([ox, oy]) => api.walk(x + ox, y + oy))) continue;
+          if (objects.some((o) => Math.hypot(o.x - x, o.y - y) < 16)) continue;
+          objects.push({ type: 'rock', x, y, minD: 26, phase: 0, variant: 0, special: 'shells' });
+          done = true;
+        }
+      }
+    }
     api.objects = objects;
 
     const COL = { palm: [-3, -3, 6, 3], tree: [-3, -3, 6, 3], rock: [-6, -4, 12, 4], bush: [-5, -3, 10, 3] };

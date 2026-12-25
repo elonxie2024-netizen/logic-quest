@@ -27,6 +27,7 @@ const Options = (() => {
   ];
   const CONTROLS = [
     ['MOVE', 'ARROWS / WASD'],
+    ['LOOK CLOSER', 'E / ENTER / SPACE'],
     ['OPTIONS', 'ESC / TAB'],
     ['SELECT', 'ENTER / CLICK'],
     ['BACK', 'ESC'],

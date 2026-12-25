@@ -13,6 +13,8 @@ const Game = (() => {
   const actors = {}; // other characters in the world, e.g. X: { x, y, dir, moving, t, frame }
   const cam = { x: 0, y: 0 };
   let dust = [], prints = [], dustSide = 1, lastFrame = 0;
+  const puzzle = { solved: false };
+  let nearRock = null, wantLook = false;
 
   function build() {
     if (built) return;
@@ -45,6 +47,7 @@ const Game = (() => {
     p.dir = 3; p.frame = 0; p.walk = 0; p.moving = false; p.pose = null;
     for (const k of Object.keys(actors)) delete actors[k];
     keys = {}; dust = []; prints = []; lastFrame = 0;
+    puzzle.solved = false;
     snapCamera();
     active = true;
     Sound.setMusicLevel(0.4);
@@ -92,6 +95,7 @@ const Game = (() => {
       if (!active || Options.isOpen()) return;
       const k = KEYMAP[e.code];
       if (k) { keys[k] = true; e.preventDefault(); }
+      if ((e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') && !e.repeat && !Cutscene.isActive()) wantLook = true;
     });
     addEventListener('keyup', (e) => {
       const k = KEYMAP[e.code];
@@ -103,6 +107,11 @@ const Game = (() => {
   function update(dt) {
     if (Cutscene.isActive()) Cutscene.update(dt);
     const locked = Cutscene.isActive(); // during a scene the player can't walk
+    // the shell rock: press E when you're next to it
+    const rock = World.objects.find((o) => o.special === 'shells');
+    nearRock = rock && !locked && !puzzle.solved && Math.hypot(p.x - rock.x, p.y - rock.y) < 22 ? rock : null;
+    if (wantLook && nearRock) { Cutscene.play(ShellPuzzle); }
+    wantLook = false;
     for (const id in actors) {
       const a = actors[id];
       if (a.moving) { a.t += dt; a.frame = Math.floor(a.t * 8) % 2; } else { a.t = 0; a.frame = 0; }
@@ -223,6 +232,16 @@ const Game = (() => {
         img = spr[o.type]; [fx, fy] = spr.feet[o.type];
       }
       g.drawImage(img, Math.round(o.x) - fx - cx, Math.round(o.y) - fy - cy);
+      if (o.special === 'shells') {
+        // shells on top of the rock: three white-and-blue, four red
+        const rx = Math.round(o.x) - cx, ry = Math.round(o.y) - cy;
+        g.fillStyle = '#f4f7ff';
+        for (const [dx, dy] of [[-5, -7], [0, -9], [4, -6]]) g.fillRect(rx + dx, ry + dy, 2, 2);
+        g.fillStyle = '#3b6fe0';
+        for (const [dx, dy] of [[-5, -7], [0, -9], [4, -6]]) g.fillRect(rx + dx, ry + dy, 1, 1);
+        g.fillStyle = '#e0453d';
+        for (const [dx, dy] of [[-3, -5], [2, -7], [5, -4], [-1, -4]]) g.fillRect(rx + dx, ry + dy, 2, 2);
+      }
     }
 
     for (const d of dust) {
@@ -232,13 +251,17 @@ const Game = (() => {
       g.fillRect(Math.round(d.x) - cx, Math.round(d.y) - cy, s, s);
     }
     g.globalAlpha = 1;
+    if (nearRock) {
+      const ry = Math.round(nearRock.y) - cy - 24 + (Math.floor(t * 3) % 2);
+      PixelFont.draw(g, 'E: Look closer', Math.round(nearRock.x) - cx, ry, { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
+    }
   }
 
   return {
     init, enter, leave, update, draw,
     isActive: () => active,
     clearKeys: () => { keys = {}; },
-    p, actors, dirToward, findStand, showActor, moveActor,
+    p, actors, puzzle, dirToward, findStand, showActor, moveActor,
     canStandAt: canStand,
     setPose(pose) { p.pose = pose; },
     faceActor(id, dir) { if (actors[id]) actors[id].dir = dir; },

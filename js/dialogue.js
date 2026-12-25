@@ -14,6 +14,8 @@ const Dialogue = (() => {
   let lastTick = 0;
 
   let board = null; // a big equation shown on a panel above the box
+  let inputVal = '', answer = null, askPrompt = '';
+  function ask(prompt) { open = true; mode = 'input'; askPrompt = prompt; inputVal = ''; answer = null; consumed = false; }
 
   function layout(textStr) {
     board = null;
@@ -78,7 +80,7 @@ const Dialogue = (() => {
   }
 
   function advance() {
-    if (!open) return;
+    if (!open || mode === 'input') return;
     if (mode === 'choice') { picked = sel; Sound.select(); return; }
     if (!finished) { shown = total; finished = true; return; }
     consumed = true;
@@ -102,6 +104,14 @@ const Dialogue = (() => {
     addEventListener('keydown', (e) => {
       if (!open || Options.isOpen()) return;
       const c = e.code;
+      if (mode === 'input') {
+        if (/^[0-9]$/.test(e.key)) { if (inputVal.length < 3) { inputVal += e.key; Sound.move(); } }
+        else if (c === 'Backspace') inputVal = inputVal.slice(0, -1);
+        else if ((c === 'Enter' || c === 'NumpadEnter') && inputVal !== '') { answer = parseInt(inputVal, 10); Sound.select(); }
+        else return;
+        e.preventDefault();
+        return;
+      }
       if (c === 'Enter' || c === 'Space' || c === 'KeyZ') advance();
       else if (c === 'ArrowUp' || c === 'KeyW') move(-1);
       else if (c === 'ArrowDown' || c === 'KeyS') move(1);
@@ -185,6 +195,12 @@ const Dialogue = (() => {
         g.fillRect(bx, by, 5, 1); g.fillRect(bx + 1, by + 1, 3, 1); g.fillRect(bx + 2, by + 2, 1, 1);
       }
       if (SHOW_LINES && lineNo) PixelFont.draw(g, String(lineNo), BOX.x + BOX.w - 4, BOX.y + 3, { align: 'right', color: '#6f7aa8' });
+    } else if (mode === 'input') {
+      PixelFont.draw(g, askPrompt, TX, TY + 2, { color: body, shadow: sh, so: S, scale: S });
+      UI.frame(g, TX, TY + 16, 44, 14);
+      PixelFont.draw(g, inputVal, TX + 6, TY + 20, { color: '#ffd23f', shadow: sh, so: 1 });
+      if (Math.floor(t * 2) % 2 === 0) { g.fillStyle = '#ffd23f'; g.fillRect(TX + 6 + inputVal.length * 6, TY + 27, 5, 1); }
+      PixelFont.draw(g, 'Type a number, then press Enter', TX, TY + 36, { color: '#8a93c8', scale: S });
     } else {
       rects = [];
       options.forEach((o, i) => {
@@ -203,7 +219,7 @@ const Dialogue = (() => {
   }
 
   return {
-    init, say, choose, advance, update, draw,
+    init, say, choose, ask, takeAnswer() { const a = answer; answer = null; return a; }, advance, update, draw,
     hide() { open = false; },
     isOpen: () => open,
     consumed() { if (consumed) { consumed = false; return true; } return false; },
