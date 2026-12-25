@@ -53,7 +53,7 @@ const Options = (() => {
       i = (i + dir + list.length) % list.length;
       if (list[i].enabled) break;
     }
-    if (i !== sel) { sel = i; Sound.move(); }
+    if (i !== sel) { sel = i; Sound.move(); if (Guide.active && screen === 'root') Guide.hover(list[i].id); }
   }
 
   function back() {
@@ -65,17 +65,20 @@ const Options = (() => {
     }
   }
 
-  function activate(idx) {
+  function goto(s) { screen = s; if (Guide.active) Guide.onScreen(s); }
+
+  function activate(idx, force) {
     if (screen === 'controls' || screen === 'scroll') { back(); return; }
     const it = items()[idx];
     if (!it) return;
+    if (Guide.active && screen === 'root' && !force && Guide.intercept(it.id, it.enabled)) return;
     if (!it.enabled) { Sound.deny(); return; }
     switch (it.id) {
       case 'resume': Sound.select(); close(); break;
       case 'skip': Sound.select(); close(); Cutscene.skip(); break;
-      case 'controls': Sound.select(); screen = 'controls'; break;
-      case 'scroll': Sound.select(); screen = 'scroll'; break;
-      case 'settings': Sound.select(); screen = 'settings'; sel = 0; break;
+      case 'controls': Sound.select(); goto('controls'); break;
+      case 'scroll': Sound.select(); goto('scroll'); break;
+      case 'settings': Sound.select(); goto('settings'); sel = 0; break;
       case 'menu': Sound.select(); close(); App.toMenu(); break;
       case 'sound': Settings.toggleSound(); Sound.toggle(); break;
       case 'eq': Settings.cycleEq(1); Sound.toggle(); break;
@@ -100,6 +103,10 @@ const Options = (() => {
       const c = e.code;
       if (!open) {
         if (c === 'Escape' || c === 'Tab') { Sound.toggle(); show('root'); e.preventDefault(); }
+        return;
+      }
+      if (Guide.active && Guide.pending) {
+        if (c === 'Escape' || c === 'Backspace' || c === 'KeyX') { Guide.cancel(); e.preventDefault(); }
         return;
       }
       if (c === 'ArrowUp' || c === 'KeyW') move(-1);
@@ -127,6 +134,7 @@ const Options = (() => {
         return;
       }
       const r = hit(p);
+      if (r && screen === 'root' && Guide.active) Guide.hover(items()[r.idx].id);
       if (r && r.enabled && sel !== r.idx) { sel = r.idx; Sound.move(); }
       canvas.style.cursor = r ? 'pointer' : 'default';
     });
@@ -137,8 +145,10 @@ const Options = (() => {
         if (inButton(p)) { Sound.toggle(); show('root'); }
         return;
       }
+      if (Guide.active && Dialogue.isOpen() && p.y >= 100) return; // clicks in X's box belong to the dialogue
       if (screen === 'controls' || screen === 'scroll') { back(); return; }
       const r = hit(p);
+      if (Guide.active && Guide.pending && !r) { Guide.cancel(); return; } // clicking away says no
       if (r) { sel = r.idx; activate(r.idx); }
     });
   }
@@ -168,42 +178,48 @@ const Options = (() => {
     rects = [];
     const hint = { align: 'center', color: '#e8f2ff', shadow: '#141b4a', so: 1 };
 
+    const guided = Guide.active; // while X narrates, panels sit higher so his box has room underneath
+
     if (screen === 'controls') {
-      const x = 50, y = 34, w = 220, h = 24 + CONTROLS.length * 14 + 22;
+      const rh = guided ? 12 : 14;
+      const x = 50, y = guided ? 4 : 34, w = 220, h = 24 + CONTROLS.length * rh + (guided ? 6 : 22);
       UI.frame(g, x, y, w, h);
       PixelFont.draw(g, 'Controls', W / 2, y + 8, { align: 'center', color: '#ffd23f' });
       CONTROLS.forEach(([name, keys], i) => {
-        const ry = y + 26 + i * 14;
+        const ry = y + 24 + i * rh;
         PixelFont.draw(g, name, x + 12, ry, { color: '#ffd23f' });
         PixelFont.draw(g, keys, x + w - 12, ry, { color: '#ffffff', align: 'right' });
       });
-      PixelFont.draw(g, 'Esc: back', W / 2, y + h - 12, { align: 'center', color: '#8a93c8' });
+      if (!guided) PixelFont.draw(g, 'Esc: back', W / 2, y + h - 12, { align: 'center', color: '#8a93c8' });
       return;
     }
 
     if (screen === 'scroll') {
-      const x = 24, y = 10, w = 272, h = 160;
+      const x = 24, y = 6, w = 272, h = 94;
       UI.frame(g, x, y, w, h);
-      g.drawImage(ItemGet.scrollSprite(), x + 8, y + 6);
-      PixelFont.draw(g, 'Scroll', x + 40, y + 12, { color: '#8a93c8', scale: 0.75 });
-      PixelFont.draw(g, 'ARITHMETIC', x + 12, y + 36, { color: '#ffffff', shadow: '#0a0e26', so: 1.5, scale: 1.5 });
-      g.fillStyle = '#ffd23f'; g.fillRect(x + 12, y + 50, w - 24, 1);
-      PixelFont.draw(g, 'Addition', x + 18, y + 58, { color: '#ffd23f', shadow: '#0a0e26', so: 1 });
+      g.drawImage(ItemGet.scrollSprite(), x + 8, y + 5);
+      PixelFont.draw(g, 'Scroll', x + 40, y + 11, { color: '#8a93c8', scale: 0.75 });
+      PixelFont.draw(g, 'ARITHMETIC', x + 12, y + 28, { color: '#ffffff', shadow: '#0a0e26', so: 1.5, scale: 1.5 });
+      g.fillStyle = '#ffd23f'; g.fillRect(x + 12, y + 41, w - 24, 1);
+      PixelFont.draw(g, 'Addition', x + 18, y + 47, { color: '#ffd23f', shadow: '#0a0e26', so: 1 });
       const eq = MathText.render('3 + 4 = 7', Settings.values.eqDetail, 200, { digit: 8 });
-      MathText.draw(g, eq, x + 26 + 1, y + 74 + 1, '#0a0e26');
-      MathText.draw(g, eq, x + 26, y + 74, '#ffffff');
+      MathText.draw(g, eq, x + 26 + 1, y + 58 + 1, '#0a0e26');
+      MathText.draw(g, eq, x + 26, y + 58, '#ffffff');
       const note = ['Count both groups and add the numbers', 'to get the total.'];
-      note.forEach((ln, i) => PixelFont.draw(g, ln, x + 26, y + 74 + Math.ceil(eq.h) + 6 + i * 9, { color: '#c9d0f0', shadow: '#0a0e26', so: 0.75, scale: 0.75 }));
-      PixelFont.draw(g, 'Esc: back', W / 2, y + h - 12, { align: 'center', color: '#8a93c8' });
+      note.forEach((ln, i) => PixelFont.draw(g, ln, x + 26, y + 58 + Math.ceil(eq.h) + 4 + i * 9, { color: '#c9d0f0', shadow: '#0a0e26', so: 0.75, scale: 0.75 }));
       return;
     }
 
-    const top = screen === 'root' ? 44 : 66;
-    PixelFont.draw(g, screen === 'root' ? 'Options' : 'Settings', W / 2, top - 14, { align: 'center', color: '#ffd23f', shadow: '#0a0e26', so: 1 });
+    const top = screen === 'root' ? (guided ? 8 : 44) : (guided ? 30 : 66);
+    if (!guided) PixelFont.draw(g, screen === 'root' ? 'Options' : 'Settings', W / 2, top - 14, { align: 'center', color: '#ffd23f', shadow: '#0a0e26', so: 1 });
     const box = UI.list(g, t, items(), sel, top);
     rects = box.rects;
-    PixelFont.draw(g, screen === 'root' ? 'Esc: close' : 'Left/Right changes a value', W / 2, top + box.h + 8, hint);
+    if (!guided) PixelFont.draw(g, screen === 'root' ? 'Esc: close' : 'Left/Right changes a value', W / 2, top + box.h + 8, hint);
   }
 
-  return { init, draw, show, isOpen: () => open, inButton, setHighlight(v) { highlight = v; } };
+  return {
+    init, draw, show, isOpen: () => open, inButton, setHighlight(v) { highlight = v; },
+    isGuided: () => Guide.active,
+    perform(id) { const i = items().findIndex((it) => it.id === id); if (i >= 0) { sel = i; activate(i, true); } },
+  };
 })();

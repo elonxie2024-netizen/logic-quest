@@ -12,6 +12,7 @@ const Dialogue = (() => {
   let lines = [], total = 0, shown = 0, finished = true, consumed = false;
   let options = [], sel = 0, picked = -1, rects = [];
   let lastTick = 0;
+  let passive = false, inlineOpts = null, stay = false; // passive: no wait-for-key arrow; inlineOpts: choices shown under the text
 
   let board = null; // a big equation shown on a panel above the box
   let inputVal = '', answer = null, askPrompt = '';
@@ -69,6 +70,7 @@ const Dialogue = (() => {
     if (o.who) who = o.who;
     if (o.face) face = o.face;
     lineNo = o.n || 0;
+    passive = !!o.passive; inlineOpts = o.options || null; stay = false; promptLines = null;
     const L = layout(o.text);
     lines = L.lines; total = L.total;
     shown = 0; finished = false; consumed = false; picked = -1; lastTick = 0;
@@ -76,7 +78,7 @@ const Dialogue = (() => {
 
   let promptLines = null, promptH = 0;
   function choose(opts, promptText) {
-    promptLines = null; promptH = 0;
+    promptLines = null; promptH = 0; passive = false; inlineOpts = null; stay = false;
     if (promptText) {
       promptLines = layout(promptText).lines;
       promptH = promptLines.reduce((s, l) => s + l.h, 0) + 8;
@@ -100,6 +102,7 @@ const Dialogue = (() => {
   }
 
   function update(dt) {
+    if (open && mode === 'text' && finished && inlineOpts) { mode = 'choice'; options = inlineOpts; sel = 0; picked = -1; stay = true; return; }
     if (!open || mode !== 'text' || finished) return;
     shown = Math.min(total, shown + SPEED * dt);
     const rev = Math.floor(shown);
@@ -109,7 +112,7 @@ const Dialogue = (() => {
 
   function init(canvas) {
     addEventListener('keydown', (e) => {
-      if (!open || Options.isOpen()) return;
+      if (!open || (Options.isOpen() && !Options.isGuided())) return;
       const c = e.code;
       if (mode === 'input') {
         if (/^[0-9]$/.test(e.key)) { if (inputVal.length < 3) { inputVal += e.key; Sound.move(); } }
@@ -130,13 +133,13 @@ const Dialogue = (() => {
       return { x: (e.clientX - r.left) * 320 / r.width, y: (e.clientY - r.top) * 180 / r.height };
     };
     canvas.addEventListener('mousemove', (e) => {
-      if (!open || mode !== 'choice' || Options.isOpen()) return;
+      if (!open || mode !== 'choice' || (Options.isOpen() && !Options.isGuided())) return;
       const p = toCanvas(e);
       const r = rects.find((q) => p.x >= q.x && p.x < q.x + q.w && p.y >= q.y - 2 && p.y < q.y + q.h + 2);
       if (r && sel !== r.idx) { sel = r.idx; Sound.move(); }
     });
     canvas.addEventListener('mousedown', (e) => {
-      if (!open || Options.isOpen()) return;
+      if (!open || (Options.isOpen() && !Options.isGuided())) return;
       const p = toCanvas(e);
       if (Options.inButton(p)) return;
       if (mode === 'choice') {
@@ -163,6 +166,32 @@ const Dialogue = (() => {
 
     const body = '#ffffff';
     const sh = '#0a0e26';
+    const drawLines = (rev) => {
+    let y = TY;
+    for (const ln of lines) {
+      let x = TX;
+      const base = y + ln.asc;
+      for (const a of ln.atoms) {
+        if (a.math) {
+          if (rev >= a.start) {
+            MathText.draw(g, a.e, x + 1, base - a.e.base + 1, sh);
+            MathText.draw(g, a.e, x, base - a.e.base, body);
+          }
+        } else if (a.board) {
+          if (rev >= a.start) { // little up-arrow pointing at the board
+            g.fillStyle = '#ffd23f';
+            g.fillRect(x + 2, base - 7, 1, 1); g.fillRect(x + 1, base - 6, 3, 1); g.fillRect(x, base - 5, 5, 1);
+            g.fillRect(x + 2, base - 4, 1, 4);
+          }
+        } else {
+          const n = Math.max(0, Math.min(a.s.length, rev - a.start));
+          if (n > 0) PixelFont.draw(g, a.s.slice(0, n), x, base - GH, { color: body, shadow: sh, so: S, scale: S });
+        }
+        x += a.w;
+      }
+      y += ln.h;
+    }
+    };
     if (mode === 'text') {
       const rev = Math.floor(shown);
       if (board && rev >= board.start) {
@@ -172,31 +201,8 @@ const Dialogue = (() => {
         MathText.draw(g, e, BOX.x + Math.round((BOX.w - e.w) / 2) + 1, py + 6, sh);
         MathText.draw(g, e, BOX.x + Math.round((BOX.w - e.w) / 2), py + 5, body);
       }
-      let y = TY;
-      for (const ln of lines) {
-        let x = TX;
-        const base = y + ln.asc;
-        for (const a of ln.atoms) {
-          if (a.math) {
-            if (rev >= a.start) {
-              MathText.draw(g, a.e, x + 1, base - a.e.base + 1, sh);
-              MathText.draw(g, a.e, x, base - a.e.base, body);
-            }
-          } else if (a.board) {
-            if (rev >= a.start) { // little up-arrow pointing at the board
-              g.fillStyle = '#ffd23f';
-              g.fillRect(x + 2, base - 7, 1, 1); g.fillRect(x + 1, base - 6, 3, 1); g.fillRect(x, base - 5, 5, 1);
-              g.fillRect(x + 2, base - 4, 1, 4);
-            }
-          } else {
-            const n = Math.max(0, Math.min(a.s.length, rev - a.start));
-            if (n > 0) PixelFont.draw(g, a.s.slice(0, n), x, base - GH, { color: body, shadow: sh, so: S, scale: S });
-          }
-          x += a.w;
-        }
-        y += ln.h;
-      }
-      if (finished && Math.floor(t * 2.5) % 2 === 0) {
+      drawLines(rev);
+      if (finished && !passive && Math.floor(t * 2.5) % 2 === 0) {
         g.fillStyle = '#ffd23f';
         const bx = BOX.x + BOX.w - 12, by = BOX.y + BOX.h - 10;
         g.fillRect(bx, by, 5, 1); g.fillRect(bx + 1, by + 1, 3, 1); g.fillRect(bx + 2, by + 2, 1, 1);
@@ -210,6 +216,8 @@ const Dialogue = (() => {
       PixelFont.draw(g, 'Type a number, then press Enter', TX, TY + 36, { color: '#8a93c8', scale: S });
     } else {
       rects = [];
+      let oy = TY + 2;
+      if (stay) { drawLines(Infinity); oy = TY + lines.reduce((s, l) => s + l.h, 0) + 4; }
       if (promptLines) { // what X just said, above the choices
         const py = BOX.y - 3 - promptH;
         UI.frame(g, BOX.x, py, BOX.w, promptH);
@@ -230,7 +238,7 @@ const Dialogue = (() => {
         }
       }
       options.forEach((o, i) => {
-        const y = TY + 2 + i * 11;
+        const y = oy + i * 11;
         const label = (SHOW_LINES && o.n ? '[' + o.n + '] ' : '') + o.t;
         const color = o.done ? '#5a6190' : i === sel ? '#ffd23f' : '#ffffff';
         PixelFont.draw(g, label, TX + 8, y, { color, shadow: sh, so: S, scale: S });
@@ -251,5 +259,6 @@ const Dialogue = (() => {
     mode: () => mode,
     consumed() { if (consumed) { consumed = false; return true; } return false; },
     picked: () => picked,
+    clearPick() { picked = -1; },
   };
 })();

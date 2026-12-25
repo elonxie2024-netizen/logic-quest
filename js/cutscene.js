@@ -33,6 +33,9 @@ const Cutscene = (() => {
     walk: (id, x, y, speed) => ({ update(dt) { return Game.moveActor(id, x, y, speed, dt); } }),
     hide: () => ({ update() { Dialogue.hide(); return true; } }),
     overlay: (fn) => ({ update() { overlay = fn; return true; } }),
+    sayPassive: (n, who, face, text) => ({ update() { Dialogue.say({ n, who, face, text, passive: true }); return true; } }),
+    waitOptions: () => ({ update() { return Options.isOpen(); } }),
+    guide: () => ({ init() { Guide.start(); }, update(dt) { return Guide.update(dt); } }),
     itemGet: (item) => ({
       init() { ItemGet.start(item); overlay = ItemGet.draw; },
       update(dt) { return ItemGet.update(dt); },

@@ -57,10 +57,10 @@ const App = {
     last = now;
     const t = Math.max(0, (now - start) / 1000); // the first frame's timestamp can precede `start`
     if (App.mode === 'game') {
-      if (!Options.isOpen()) Game.update(dt); // options pauses the world
+      if (!Options.isOpen() || Options.isGuided()) Game.update(dt); // options pauses the world (except while X guides you through it)
       Game.draw(ctx, t);
-      Cutscene.draw(ctx, t);
-      Options.draw(ctx, t);
+      if (Options.isGuided()) { Options.draw(ctx, t); Cutscene.draw(ctx, t); } // X's box sits on top of the menu he is explaining
+      else { Cutscene.draw(ctx, t); Options.draw(ctx, t); }
     } else {
       Menu.draw(ctx, t + skip);
     }

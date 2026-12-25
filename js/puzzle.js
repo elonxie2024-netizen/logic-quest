@@ -85,12 +85,19 @@ const ShellPuzzle = (() => {
       if (n === 3 || n === 4) yield D.say(43, 'X', 'normal', "That's only one colour. Count both groups.");
       else yield D.say(44, 'X', 'worried', 'Not quite. Count each colour, then put the groups together.');
     }
-    yield D.say(45, 'X', 'happy', 'Good. Now take this scroll. It stores all your knowledge so that you can always check it.');
+    yield D.say(45, 'X', 'happy', 'Good. Now take this scroll.');
     yield D.hide();
     yield D.overlay(null);
-    yield D.call(() => { Game.puzzle.solved = true; Game.flags.scroll = true; Options.setHighlight(true); });
-    yield D.itemGet({ name: 'Scroll', lines: ['Stores all your knowledge.', 'Accessible from the options.'] });
+    yield D.call(() => { Game.puzzle.solved = true; Game.flags.scroll = true; });
+    yield D.itemGet({ name: 'Scroll', lines: [] });
     yield D.overlay(null);
+    yield D.say(46, 'X', 'normal', 'It stores all your knowledge, so you can always check it.');
+    yield D.call(() => Options.setHighlight(true));                      // the corner button starts flashing now
+    yield D.sayPassive(47, 'X', 'happy', 'Click the options button in the upper left corner.');
+    yield D.waitOptions();
+    yield D.guide();                                                     // X narrates the menu while you try it
+    yield D.say(63, 'X', 'happy', "That's the whole menu. Come back to it whenever you like, and check the scroll often.");
+    yield D.hide();
   };
 
   return { run, closeup };

@@ -117,8 +117,8 @@ const ItemGet = (() => {
     if (phase === 'hold') {
       const cx = 160, y = BY + N + 10;
       PixelFont.draw(g, item.name, cx, y, { align: 'center', color: '#ffd23f', shadow: '#0a0e26', so: 1 });
-      item.lines.forEach((ln, i) => PixelFont.draw(g, ln, cx, y + 14 + i * 9, { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 0.75, scale: 0.75 }));
-      if (Math.floor(tt * 2) % 2 === 0) PixelFont.draw(g, 'Enter: continue', cx, y + 42, { align: 'center', color: '#8a93c8', scale: 0.75 });
+
+      if (Math.floor(tt * 2) % 2 === 0) PixelFont.draw(g, 'Enter: continue', cx, y + 16, { align: 'center', color: '#8a93c8', scale: 0.75 });
     }
   }
 
