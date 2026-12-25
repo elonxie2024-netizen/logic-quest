@@ -74,21 +74,28 @@ const Dialogue = (() => {
     shown = 0; finished = false; consumed = false; picked = -1; lastTick = 0;
   }
 
-  function choose(opts) {
+  let promptLines = null, promptH = 0;
+  function choose(opts, promptText) {
+    promptLines = null; promptH = 0;
+    if (promptText) {
+      promptLines = layout(promptText).lines;
+      promptH = promptLines.reduce((s, l) => s + l.h, 0) + 8;
+    }
     open = true; mode = 'choice';
-    options = opts; sel = 0; picked = -1; consumed = false;
+    options = opts; sel = Math.max(0, opts.findIndex((o) => !o.done)); picked = -1; consumed = false;
   }
 
   function advance() {
     if (!open || mode === 'input') return;
-    if (mode === 'choice') { picked = sel; Sound.select(); return; }
+    if (mode === 'choice') { if (options[sel].done) return; picked = sel; Sound.select(); return; }
     if (!finished) { shown = total; finished = true; return; }
     consumed = true;
   }
 
   function move(dir) {
     if (!open || mode !== 'choice') return;
-    sel = (sel + dir + options.length) % options.length;
+    if (options.every((o) => o.done)) return;
+    do { sel = (sel + dir + options.length) % options.length; } while (options[sel].done);
     Sound.move();
   }
 
@@ -203,17 +210,36 @@ const Dialogue = (() => {
       PixelFont.draw(g, 'Type a number, then press Enter', TX, TY + 36, { color: '#8a93c8', scale: S });
     } else {
       rects = [];
+      if (promptLines) { // what X just said, above the choices
+        const py = BOX.y - 3 - promptH;
+        UI.frame(g, BOX.x, py, BOX.w, promptH);
+        let ty = py + 5;
+        for (const ln of promptLines) {
+          let x = 16;
+          const base = ty + ln.asc;
+          for (const a of ln.atoms) {
+            if (a.math) {
+              MathText.draw(g, a.e, x + 1, base - a.e.base + 1, sh);
+              MathText.draw(g, a.e, x, base - a.e.base, '#c9d0f0');
+            } else if (!a.board) {
+              PixelFont.draw(g, a.s, x, base - GH, { color: '#c9d0f0', shadow: sh, so: S, scale: S });
+            }
+            x += a.w;
+          }
+          ty += ln.h;
+        }
+      }
       options.forEach((o, i) => {
         const y = TY + 2 + i * 11;
         const label = (SHOW_LINES && o.n ? '[' + o.n + '] ' : '') + o.t;
-        const color = i === sel ? '#ffd23f' : '#ffffff';
+        const color = o.done ? '#5a6190' : i === sel ? '#ffd23f' : '#ffffff';
         PixelFont.draw(g, label, TX + 8, y, { color, shadow: sh, so: S, scale: S });
         if (i === sel) {
           const cx = TX + (Math.floor(t * 3) % 2);
           g.fillStyle = '#ffd23f';
           g.fillRect(cx, y + 1, 1, 4); g.fillRect(cx + 1, y + 2, 1, 2); g.fillRect(cx + 2, y + 2.5, 1, 1);
         }
-        rects.push({ x: TX, y, w: TW, h: 8, idx: i });
+        if (!o.done) rects.push({ x: TX, y, w: TW, h: 8, idx: i });
       });
     }
   }
@@ -222,6 +248,7 @@ const Dialogue = (() => {
     init, say, choose, ask, takeAnswer() { const a = answer; answer = null; return a; }, advance, update, draw,
     hide() { open = false; },
     isOpen: () => open,
+    mode: () => mode,
     consumed() { if (consumed) { consumed = false; return true; } return false; },
     picked: () => picked,
   };

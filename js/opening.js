@@ -21,19 +21,24 @@ const Opening = {
     D.setPose('sit');                                                                // 6. control passes to you
     yield D.wait(0.5);
 
-    const first = yield D.choose([
-      { n: 7, t: 'Where am I?' },
-      { n: 8, t: 'Who are you?' },
-      { n: 9, t: 'What happened?' },
-    ]);
-    if (first === 0) {
-      yield D.say(10, 'X', 'normal', "It's an island. Well, it could be a very small continent, but it's probably not, so it's an island. Numbers are easier to work with than words, that's for sure.");
-      yield D.say(11, 'X', 'normal', "Nothing seems dangerous here. The only problem is that palm tree is 56.26 feet tall, which is just so close to the square of {{7.5^2}}.");
-    } else if (first === 1) {
-      yield D.say(12, 'X', 'happy', "I'm X. The unknown, but not really, since you know me now.");
-      yield D.say(13, 'X', 'normal', "I'm sort of a... guide? Mostly I know things. Mostly.");
-    } else {
-      yield D.say(14, 'X', 'worried', "I don't know. I thought you knew, but you would've told me already. You seem rational enough. It's the logical conclusion that you wouldn't know.");
+    // the three questions: after each answer you come back to the list, the ones you've asked are greyed out
+    const answers = [
+      [[10, 'normal', "It's an island. Well, it could be a very small continent, but it's probably not, so it's an island. Numbers are easier to work with than words, that's for sure."],
+       [11, 'normal', "Nothing seems dangerous here. The only problem is that palm tree is 56.26 feet tall, which is just so close to the square of {{7.5^2}}."]],
+      [[12, 'happy', "I'm X. The unknown, but not really, since you know me now."],
+       [13, 'normal', "I'm sort of a... guide? Mostly I know things. Mostly."]],
+      [[14, 'worried', "I don't know. I thought you knew, but you would've told me already. You seem rational enough. It's the logical conclusion that you wouldn't know."]],
+    ];
+    const questions = [{ n: 7, t: 'Where am I?' }, { n: 8, t: 'Who are you?' }, { n: 9, t: 'What happened?' }];
+    const asked = [false, false, false];
+    let lastAnswer;
+    while (!asked.every(Boolean)) {
+      const opts = questions.map((q, i) => ({ ...q, done: asked[i] }));
+      if (asked.some(Boolean)) opts.push({ t: 'Never mind.' });
+      const pick = yield D.choose(opts, lastAnswer);
+      if (pick === 3) break;
+      asked[pick] = true;
+      for (const [n, face, text] of answers[pick]) { yield D.say(n, 'X', face, text); lastAnswer = text; }
     }
 
     yield D.say(15, 'X', 'normal', "That would imply that you don't remember. Do you know who you are? What you've accomplished?");

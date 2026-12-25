@@ -14,9 +14,9 @@ const Cutscene = (() => {
       init() { Dialogue.say({ n, stage: true, face, text }); },
       update() { return Dialogue.consumed(); },
     }),
-    choose: (options) => ({
+    choose: (options, prompt) => ({
       result: -1,
-      init() { Dialogue.choose(options); },
+      init() { Dialogue.choose(options, prompt); },
       update() {
         const p = Dialogue.picked();
         if (p < 0) return false;
