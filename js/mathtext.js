@@ -77,7 +77,7 @@ const MathText = (() => {
   };
 
   function fracBox(nb, db, size) {
-    const bt = Math.max(2, Math.round(size * 0.075)), axis = size * 0.27, gp = size * 0.16, pad = size * 0.1;
+    const bt = Math.max(2, Math.round(size * 0.075)), axis = size * 0.27, gp = size * 0.16, pad = size * 0.22;
     const w = Math.max(nb.w, db.w) + 2 * pad;
     const asc = axis + bt / 2 + gp + nb.desc + nb.asc;
     const denDown = bt / 2 + gp + db.asc - axis;
@@ -123,7 +123,7 @@ const MathText = (() => {
   function parenBox(ib, size) {
     const pt = Math.max(2, Math.round(size * 0.07));
     const asc = ib.asc + size * 0.06, desc = ib.desc + size * 0.06, h = asc + desc;
-    const pw = Math.max(size * 0.26, Math.min(size * 0.42, h * 0.1)), pad = size * 0.05;
+    const pw = Math.max(size * 0.26, Math.min(size * 0.42, h * 0.1)), pad = size * 0.12;
     const w = pw * 2 + ib.w + pad * 2;
     return {
       w, asc, desc,
@@ -143,7 +143,7 @@ const MathText = (() => {
       case 'var': return text(n.v, size, true);
       case 'neg': return row([text('\u2212', size), build(n.x, size, lvl)]);
       case 'bin': {
-        const sp = gap(size * 0.2);
+        const sp = gap(size * 0.34);
         const op = n.op === '*' ? '\u00d7' : n.op === '-' ? '\u2212' : n.op;
         return row([build(n.l, size, lvl), sp, text(op, size), sp, build(n.r, size, lvl)]);
       }
@@ -160,14 +160,53 @@ const MathText = (() => {
 
   // ---------------- rendering to a pixel bitmap ----------------
   // Returns { canvas, w, h, base } where w/h/base are in world pixels (base = distance from the top to the baseline).
-  function render(src, detail, maxW) {
-    const key = src + '|' + detail + '|' + maxW;
+  // A long top-level sum/product is split into stacked rows, each row starting with its operator.
+  function flatten(n) { return n.k === 'bin' ? [...flatten(n.l), n.op, ...flatten(n.r)] : [n]; }
+  function wrapBox(ast, size, maxEP) {
+    const parts = flatten(ast), items = [];
+    for (let i = 0; i < parts.length; i++) {
+      if (typeof parts[i] === 'string') {
+        const op = parts[i] === '*' ? '\u00d7' : parts[i] === '-' ? '\u2212' : parts[i];
+        items.push(row([text(op, size), gap(size * 0.34), build(parts[++i], size, 0)]));
+      } else items.push(build(parts[i], size, 0));
+    }
+    const rows = [];
+    let cur = [], w = 0;
+    for (const it of items) {
+      const add = it.w + (cur.length ? size * 0.34 : 0);
+      if (cur.length && w + add > maxEP) { rows.push(cur); cur = []; w = 0; }
+      cur.push(it); w += it.w + (cur.length > 1 ? size * 0.34 : 0);
+    }
+    if (cur.length) rows.push(cur);
+    const rbs = rows.map((r) => row(r.flatMap((b, i) => (i ? [gap(size * 0.34), b] : [b]))));
+    const lg = size * 0.35;
+    const width = Math.max(...rbs.map((r) => r.w));
+    let h = 0;
+    rbs.forEach((r, i) => { h += r.asc + r.desc + (i ? lg : 0); });
+    const asc = rbs[0].asc;
+    return {
+      w: width, asc, desc: h - asc,
+      draw(g, x, y) {
+        let cy = y;
+        rbs.forEach((r, i) => {
+          if (i) cy += rbs[i - 1].desc + lg + r.asc;
+          r.draw(g, x + (width - r.w) / 2, cy);
+        });
+      },
+    };
+  }
+
+  // opts: { digit: height of a digit in world px (default 6), wrap: allow stacked rows }
+  function render(src, detail, maxW, opts) {
+    opts = opts || {};
+    const key = src + '|' + detail + '|' + maxW + '|' + (opts.digit || 6) + (opts.wrap ? 'w' : '');
     if (cache.has(key)) return cache.get(key);
     const ast = parse(src);
-    let size = Math.round(6 * detail / 0.716); // digits about 6 world pixels tall
+    let size = Math.round((opts.digit || 6) * detail / 0.716);
     const maxEP = (maxW || 9999) * detail;
-    let box = build(ast, size, 0);
-    while (box.w > maxEP && size > 14) { size = Math.round(size * 0.93); box = build(ast, size, 0); }
+    const mk = () => (opts.wrap ? wrapBox(ast, size, maxEP) : build(ast, size, 0));
+    let box = mk();
+    while (box.w > maxEP && size > 14) { size = Math.round(size * 0.93); box = mk(); }
 
     const pad = 2;
     const W = Math.ceil(box.w) + pad * 2, H = Math.ceil(box.asc + box.desc) + pad * 2;

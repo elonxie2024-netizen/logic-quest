@@ -12,13 +12,26 @@ const Dialogue = (() => {
   let options = [], sel = 0, picked = -1, rects = [];
   let lastTick = 0;
 
+  let board = null; // a big equation shown on a panel above the box
+
   function layout(textStr) {
+    board = null;
     const parts = textStr.split(/\{\{(.+?)\}\}/);
     const atoms = [];
     parts.forEach((part, i) => {
       if (i % 2 === 1) {
-        const e = MathText.render(part, Settings.values.eqDetail, TW - 4);
-        atoms.push({ math: true, e, w: e.w + 4, count: 10 });
+        const det = Settings.values.eqDetail;
+        const natural = MathText.render(part, det, 9999);
+        if (natural.w > TW - 4) {
+          // too wide for a sentence: show it big on a board above the box, and leave an arrow in the text
+          const e = MathText.render(part, det, 292, { digit: 7, wrap: true });
+          const a = { math: false, board: e, s: '', w: 8, count: 10 };
+          board = a;
+          atoms.push(a);
+        } else {
+          const e = MathText.render(part, det, TW - 4);
+          atoms.push({ math: true, e, w: e.w + 4, count: 10 });
+        }
       } else {
         for (const m of part.matchAll(/\S+\s*/g)) atoms.push({ s: m[0], w: m[0].length * 6, count: m[0].length });
       }
@@ -134,6 +147,13 @@ const Dialogue = (() => {
     const sh = '#0a0e26';
     if (mode === 'text') {
       const rev = Math.floor(shown);
+      if (board && rev >= board.start) {
+        const e = board.board;
+        const ph = Math.ceil(e.h) + 10, py = BOX.y - 3 - ph;
+        UI.frame(g, BOX.x, py, BOX.w, ph);
+        MathText.draw(g, e, BOX.x + Math.round((BOX.w - e.w) / 2) + 1, py + 6, sh);
+        MathText.draw(g, e, BOX.x + Math.round((BOX.w - e.w) / 2), py + 5, body);
+      }
       let y = TY;
       for (const ln of lines) {
         let x = TX;
@@ -143,6 +163,12 @@ const Dialogue = (() => {
             if (rev >= a.start) {
               MathText.draw(g, a.e, x + 1, base - a.e.base + 1, sh);
               MathText.draw(g, a.e, x, base - a.e.base, body);
+            }
+          } else if (a.board) {
+            if (rev >= a.start) { // little up-arrow pointing at the board
+              g.fillStyle = '#ffd23f';
+              g.fillRect(x + 2, base - 7, 1, 1); g.fillRect(x + 1, base - 6, 3, 1); g.fillRect(x, base - 5, 5, 1);
+              g.fillRect(x + 2, base - 4, 1, 4);
             }
           } else {
             const n = Math.max(0, Math.min(a.s.length, rev - a.start));

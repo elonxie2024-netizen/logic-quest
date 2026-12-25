@@ -3,17 +3,19 @@ const Portraits = (() => {
   const cache = {};
   const BODY = '#ff8a3d', LIGHT = '#ffb066', DARK = '#e8702a', INK = '#1a1a2e';
 
+  const N = 50; // the serif X is drawn on a 50x50 grid (1 world pixel each); the outline makes it 52x52
+
   function bodyCanvas() {
     const c = document.createElement('canvas');
-    c.width = 24; c.height = 24;
+    c.width = N; c.height = N;
     const g = c.getContext('2d');
-    for (let r = 0; r < 24; r++) {
-      for (const [a, b] of [[r, r + 6], [17 - r, 23 - r]]) {
-        const lo = Math.max(0, a), hi = Math.min(23, b);
-        for (let x = lo; x <= hi; x++) {
-          g.fillStyle = x === lo ? LIGHT : x === hi ? DARK : BODY;
-          g.fillRect(x, r, 1, 1);
-        }
+    const m = XShape.mask(N, { thick: 0.1, thin: 0.04, hub: 0.2 });
+    const on = (x, y) => x >= 0 && y >= 0 && x < N && y < N && m[y * N + x];
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        if (!on(x, y)) continue;
+        g.fillStyle = (!on(x - 1, y) || !on(x, y - 1)) ? LIGHT : (!on(x + 1, y) || !on(x, y + 1)) ? DARK : BODY;
+        g.fillRect(x, y, 1, 1);
       }
     }
     return c;
@@ -36,30 +38,29 @@ const Portraits = (() => {
     const base = bodyCanvas();
     const g = base.getContext('2d');
     g.fillStyle = INK;
-    for (const [x, y, w, h] of FACES[face] || FACES.normal) if (w && h) g.fillRect(x, y, w, h);
+    // faces are designed on a 24 grid; draw them doubled, nudged onto the middle of the letter
+    for (const [x, y, w, h] of FACES[face] || FACES.normal) if (w && h) g.fillRect(x * 2 + 1, y * 2 + 6, w * 2, h * 2);
 
-    // dark outline around the body, one grid pixel thick
-    const w = 24, h = 24;
-    const id = g.getImageData(0, 0, w, h).data;
-    const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && id[(y * w + x) * 4 + 3] > 0;
+    // dark outline around the letter, one pixel thick
+    const id = g.getImageData(0, 0, N, N).data;
+    const solid = (x, y) => x >= 0 && y >= 0 && x < N && y < N && id[(y * N + x) * 4 + 3] > 0;
     const out = document.createElement('canvas');
-    out.width = 26; out.height = 26;
+    out.width = 52; out.height = 52;
     const og = out.getContext('2d');
     og.fillStyle = INK;
-    for (let y = -1; y <= h; y++) {
-      for (let x = -1; x <= w; x++) {
+    for (let y = -1; y <= N; y++) {
+      for (let x = -1; x <= N; x++) {
         if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) og.fillRect(x + 1, y + 1, 1, 1);
       }
     }
     og.drawImage(base, 1, 1);
 
     // a tipped-over X sits lower in the frame
-    const big = document.createElement('canvas');
-    big.width = 52; big.height = 52;
-    const bg = big.getContext('2d');
-    bg.imageSmoothingEnabled = false;
-    bg.drawImage(out, 0, face === 'tipped' ? 6 : 0, 52, 52);
-    return big;
+    if (face !== 'tipped') return out;
+    const low = document.createElement('canvas');
+    low.width = 52; low.height = 52;
+    low.getContext('2d').drawImage(out, 0, 6);
+    return low;
   }
 
   // x, y is the top-left of a 52x52 area
