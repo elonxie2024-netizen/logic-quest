@@ -173,12 +173,11 @@ const Options = (() => {
     if (!Game.isActive()) return;
     if (!open) { drawButton(g, t); return; }
 
-    g.fillStyle = 'rgba(10,14,38,0.6)';
-    g.fillRect(0, 0, W, H);
+    const guided = Guide.active || Guide.armed; // while X narrates: no dimming, panels sit higher so his box stays usable below
+    if (!guided) { g.fillStyle = 'rgba(10,14,38,0.6)'; g.fillRect(0, 0, W, H); }
     rects = [];
     const hint = { align: 'center', color: '#e8f2ff', shadow: '#141b4a', so: 1 };
 
-    const guided = Guide.active; // while X narrates, panels sit higher so his box has room underneath
 
     if (screen === 'controls') {
       const rh = guided ? 12 : 14;
@@ -219,7 +218,7 @@ const Options = (() => {
 
   return {
     init, draw, show, isOpen: () => open, inButton, setHighlight(v) { highlight = v; },
-    isGuided: () => Guide.active,
+    isGuided: () => Guide.active || Guide.armed,
     perform(id) { const i = items().findIndex((it) => it.id === id); if (i >= 0) { sel = i; activate(i, true); } },
   };
 })();

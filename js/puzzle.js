@@ -92,7 +92,7 @@ const ShellPuzzle = (() => {
     yield D.itemGet({ name: 'Scroll', lines: [] });
     yield D.overlay(null);
     yield D.say(46, 'X', 'normal', 'It stores all your knowledge, so you can always check it.');
-    yield D.call(() => Options.setHighlight(true));                      // the corner button starts flashing now
+    yield D.call(() => { Options.setHighlight(true); Guide.arm(); });                      // the corner button starts flashing now
     yield D.sayPassive(47, 'X', 'happy', 'Click the options button in the upper left corner.');
     yield D.waitOptions();
     yield D.guide();                                                     // X narrates the menu while you try it
