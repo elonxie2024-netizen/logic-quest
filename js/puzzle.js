@@ -253,9 +253,9 @@ const Problems = (() => {
       ],
       ask: 'How many coconuts are there in total?',
       answer: 12,
-      choices: [7, 8, 12, 16],              // 3 + 4, a tree missed, right, a tree too many
+      choices: [4, 7, 12, 16],              // one tree only, 3 + 4, right, a tree too many (16 also keeps 12 from being the biggest)
       wrong: (n) => (n === 7 ? [173, 'normal', "That's 3 and 4 added together. But the 3 is trees and the 4 is coconuts. What are you counting?"]
-        : n === 8 ? [174, 'normal', "That's enough coconuts for two trees. How many trees are there?"]
+        : n === 4 ? [174, 'normal', "That's how many are on one tree. What about the others?"]
         : [175, 'normal', "That's enough coconuts for four trees. How many trees are there?"]),
       * reward(D) {
         yield D.say(176, 'X', 'happy', 'Good. 4 and 4 and 4 makes 12.');
