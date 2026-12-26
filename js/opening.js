@@ -30,7 +30,7 @@ const Opening = {
        [11, 'normal', "Nothing seems dangerous here. The only problem is that palm tree is 56.26 feet tall, which is just so close to the square of {{7.5^2}}."]],
       [[12, 'happy', "I'm X. The unknown, but not really, since you know me now."],
        [13, 'normal', "I'm sort of a... guide? Mostly I know things. Mostly."]],
-      [[14, 'worried', "I don't know. I thought you knew, but you would've told me already. You seem rational enough. It's the logical conclusion that you wouldn't know."]],
+      [[14, 'normal', "Never mind what happened. I like to say that what should happen now is more important."]],
     ];
     const questions = [{ n: 7, t: 'Where am I?' }, { n: 8, t: 'Who are you?' }, { n: 9, t: 'What happened?' }];
     const asked = [false, false, false];
@@ -68,7 +68,7 @@ const Opening = {
     yield D.say(29, 'X', 'normal', "It's the logical thing to do. If you can't remember the big things, start with the small ones.");
 
     yield D.say(30, 'X', 'normal', "That's fine. That's completely fine. Not knowing is where everything starts.");
-    yield D.say(31, 'X', 'normal', "Besides, there's a world past those trees full of problems waiting to be solved, and you look like someone who solves them.");
+    yield D.say(31, 'X', 'normal', "Besides, there's a world past those trees and beyond this ocean, full of problems waiting to be solved, and you look like someone who solves them.");
     yield D.choose([
       { n: 32, t: 'Why do you say that?' },
       { n: 32, t: "I'm not sure that's true." },
