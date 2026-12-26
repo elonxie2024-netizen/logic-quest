@@ -35,9 +35,7 @@ const Talk = (() => {
     ] },
     // pressing E next to X: recap plus a nudge (120s, 130s, 140s)
     chat_start: { base: 120, lines: [
-      ['normal', 'There is a rock nearby with shells on top. Go and have a look.'],
-      ['normal', 'Start with the rock covered in shells. Count them carefully.'],
-      ['happy', 'See the rock next to me? There are shells on top. Have a look and tell me how many.'],
+      ['happy', 'Check this out.'],     // and he takes you to the shell rock
     ] },
     chat_shells: { base: 130, lines: [
       ['happy', 'You counted the shells and earned your scroll. There is a tide pool to the left of the beach next.'],
@@ -118,6 +116,15 @@ const Talk = (() => {
         } else [n, face, text] = pick(state);
         yield D.say(n, 'X', face, text);
         yield D.hide();
+        if (state === 'chat_start') {                                  // nothing solved yet: straight to the rock with him
+          const r = World.objects.find((o) => o.special === 'shells');
+          if (Game.p.x > r.x + 4) yield { update: (dt) => Game.walkPlayer(r.x, r.y - 11, 60, dt) };
+          yield { update: (dt) => Game.walkPlayer(r.x - 13, r.y + 1, 60, dt) };
+          yield D.call(() => Game.facePlayer(2));
+          yield D.wait(0.25);
+          lastState = null;
+          yield* Problems.player('shells').run(D);
+        }
       },
     };
   }

@@ -74,6 +74,12 @@ const Game = (() => {
     }
     return { x, y };
   }
+  // where X waits: just past the shell rock, so coming from where you woke up you reach the rock before him
+  function xHome() {
+    const r = World.objects.find((o) => o.special === 'shells');
+    const at = findStand(r.x + 21, r.y);
+    return { x: at.x, y: at.y, via: { x: r.x, y: r.y - 13 } };            // via: the way around the back of the rock
+  }
   function showActor(id, x, y, dir) { actors[id] = { x, y, dir: dir || 0, moving: false, t: 0, frame: 0 }; }
   function moveActor(id, x, y, speed, dt) {
     const a = actors[id];
@@ -105,7 +111,7 @@ const Game = (() => {
     progress.entries = (d.entries || []).slice();
     progress.items = (d.items || []).slice();
     if (flags.introDone) {
-      const s = findStand(World.spawn.x + 30, World.spawn.y + 14);
+      const s = xHome();
       showActor('x', s.x, s.y, dirToward(s.x, s.y, p.x, p.y));
     }
     Voyage.restore();
@@ -325,7 +331,7 @@ const Game = (() => {
     init, enter, leave, load, update, draw,
     isActive: () => active,
     clearKeys: () => { keys = {}; },
-    p, actors, progress, flags, dirToward, findStand, showActor, moveActor, walkPlayer,
+    p, actors, progress, flags, dirToward, findStand, xHome, showActor, moveActor, walkPlayer,
     sprites: () => spr,
     tiltView(px) { tiltTo = px; },
     canStandAt: canStand,

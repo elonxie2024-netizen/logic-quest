@@ -138,7 +138,7 @@ const Voyage = (() => {
     Game.flags.boatShown = true;
     Game.tiltView(0);
     boat = { x: d.x, y: d.y, rider: false };
-    const s = Game.findStand(World.spawn.x + 30, World.spawn.y + 14);
+    const s = Game.xHome();
     const at = Game.findStand(Game.p.x, Game.p.y);           // a skip can catch you mid-walk
     Game.p.x = at.x; Game.p.y = at.y;
     Game.showActor('x', s.x, s.y, Game.dirToward(s.x, s.y, Game.p.x, Game.p.y));
@@ -163,11 +163,15 @@ const Voyage = (() => {
         Game.tiltView(40);
         const xs = { x: d.x + 18, y: d.shoreY - 1 }, ps = Game.findStand(d.x - 6, d.shoreY - 12);
         // X leads, you follow
+        const via = Game.xHome().via; let xVia = false, youVia = Game.p.x < via.x;
         let there = false;
         yield { t: 0, update(dt) {
           this.t += dt;
-          there = there || Game.moveActor('x', xs.x, xs.y, 48, dt);
-          const you = this.t > 0.5 && Game.walkPlayer(ps.x, ps.y, 50, dt);
+          if (!xVia) xVia = Game.moveActor('x', via.x, via.y, 48, dt);
+          else there = there || Game.moveActor('x', xs.x, xs.y, 48, dt);
+          let you = false;
+          if (this.t > 0.5 && !youVia) youVia = Game.walkPlayer(via.x, via.y, 50, dt);
+          else if (this.t > 0.5) you = Game.walkPlayer(ps.x, ps.y, 50, dt);
           return there && you;
         } };
         X.dir = 0; D.facePlayer(0);

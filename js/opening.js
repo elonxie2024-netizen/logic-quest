@@ -140,6 +140,7 @@ const Opening = {
     yield D.wait(0.6);
     yield D.say(35, 'X', 'normal', "Walk over to the shore and I'll show you the first thing.");
     yield D.hide();
+    yield D.walk('x', S.shore.via.x, S.shore.via.y, 50);                             // around behind the shell rock
     yield D.walk('x', S.shore.x, S.shore.y, 50);                                     // control returns to you
     D.faceActor('x', Game.dirToward(S.shore.x, S.shore.y, S.player.x, S.player.y));
   },

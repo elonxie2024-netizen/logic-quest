@@ -70,7 +70,7 @@ const Cutscene = (() => {
     }
     if (!from) from = { x: px + 50, y: py - 40, ux: 0.78, uy: -0.62 };
     const meet = Game.findStand(px + from.ux * 26, py + from.uy * 26);
-    const shore = Game.findStand(px + 30, py + 14);
+    const shore = Game.xHome();
     return { player: { x: px, y: py }, from, meet, shore };
   }
 
@@ -85,6 +85,7 @@ const Cutscene = (() => {
     active = false; gen = null; task = null; fade = 0; overlay = null; ItemGet.cancel(); Guide.reset();
     Dialogue.hide();
     Game.setPose(null);
+    if (Game.actors.x) Game.actors.x.paper = false;      // in case the scene was skipped while he held the page
     if (def && def.finalState) def.finalState(scene, Game);
   }
 
