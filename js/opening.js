@@ -21,6 +21,52 @@ const WakeView = (() => {
     return 'read' + [0, 1, 2, 2, 0, 1, 2, 2][Math.floor(k * 6) % 8];                         // along a line, and on to the next
   }
 
+  // Folding: each fold swings one half of the sheet over onto the other half. `stages` holds the sheet before the
+  // first fold and after each one, built from the previous stage, so nothing is ever scaled down to look folded.
+  const FOLDS = [['x', 0, 0.19], ['y', 0.21, 0.4], ['x', 0.42, 0.57], ['y', 0.59, 0.72]];      // [across or up, start, end]
+  let stages = null;
+  const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  function buildStages() {
+    let cur = canvasOf(84, 78), g = cur.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(page, 0, 0, 84, 78);
+    stages = [];
+    for (const [axis] of FOLDS) {
+      const w = cur.width, h = cur.height, X = axis === 'x', hw = X ? Math.ceil(w / 2) : w, hh = X ? h : Math.ceil(h / 2);
+      const keep = canvasOf(hw, hh), front = canvasOf(hw, hh), back = canvasOf(hw, hh);        // the half that stays; the half that swings, both sides
+      keep.getContext('2d').drawImage(cur, 0, 0);
+      front.getContext('2d').drawImage(cur, X ? -(w - hw) : 0, X ? 0 : -(h - hh));
+      const b = back.getContext('2d');
+      b.save();
+      if (X) { b.translate(hw, 0); b.scale(-1, 1); } else { b.translate(0, hh); b.scale(1, -1); }
+      b.drawImage(front, 0, 0); b.restore();
+      b.globalCompositeOperation = 'source-atop'; b.fillStyle = 'rgba(150,110,40,0.1)'; b.fillRect(0, 0, hw, hh);   // the back is a shade darker
+      stages.push({ X, cur, keep, front, back, hw, hh });
+      const next = canvasOf(hw, hh), n = next.getContext('2d');
+      n.drawImage(keep, 0, 0); n.drawImage(back, 0, 0);
+      n.globalCompositeOperation = 'source-atop'; n.fillStyle = '#4a2f10';                      // the crease
+      if (X) n.fillRect(hw - 2, 0, 2, hh); else n.fillRect(0, hh - 2, hw, 2);
+      cur = next;
+    }
+    stages.push({ cur });
+  }
+  // the sheet at fold progress f (0..1), centred on (mx, my)
+  function drawSheet(g, f, mx, my) {
+    if (!stages) buildStages();
+    let i = 0;
+    while (i < FOLDS.length && f >= FOLDS[i][2]) i++;
+    const s = stages[i];
+    const u = i < FOLDS.length ? Math.max(0, (f - FOLDS[i][1]) / (FOLDS[i][2] - FOLDS[i][1])) : 0;
+    if (u === 0) { g.drawImage(s.cur, Math.round(mx - s.cur.width / 2), Math.round(my - s.cur.height / 2)); return; }
+    const e = u * u * (3 - 2 * u), c = Math.cos(Math.PI * e);                                  // c: 1 = still flat, 0 = edge-on, -1 = folded over
+    const x = Math.round(mx - (s.X ? s.hw * (1 - e / 2) : s.hw / 2)), y = Math.round(my - (s.X ? s.hh / 2 : s.hh * (1 - e / 2)));
+    g.drawImage(s.keep, x, y);
+    const len = Math.max(1, Math.round((s.X ? s.hw : s.hh) * Math.abs(c))), lift = Math.round(Math.sin(Math.PI * e) * 5);
+    const img = c >= 0 ? s.front : s.back;                                                       // it rises toward you as it swings, so it looks a little bigger
+    if (s.X) g.drawImage(img, c >= 0 ? x + s.hw : x + s.hw - len, y - lift, len, s.hh + lift * 2);
+    else g.drawImage(img, x - lift, c >= 0 ? y + s.hh : y + s.hh - len, s.hw + lift * 2, len);
+  }
+
   function draw(g) {
     g.imageSmoothingEnabled = false;
     if (!page) { page = ItemGet.tatteredSprite(); palm = Sprites.palmFrame(1); }
@@ -40,20 +86,21 @@ const WakeView = (() => {
 
     const px = 118, py = 40 + Math.round(Math.sin(k * 1.3));                                  // he sways a little, quite at ease
     g.fillStyle = 'rgba(120,90,30,0.35)'; g.fillRect(px + 4, 143, 98, 5); g.fillRect(px + 14, 148, 78, 2);
-    // the page: held up in front, then folded in half, in half again, and tucked away behind him
+    // the page: held up in front, then folded in half four times and tucked away behind him
     const f = Math.max(0, Math.min(1, (k - FOLD) / FOLDING));
     const drawPage = () => {
       if (f >= 1) return;
-      const rustle = k % 2.7 < 0.12 ? -1 : 0;
-      const part = (a, b) => { const u = Math.max(0, Math.min(1, (f - a) / (b - a))); return u * u * (3 - 2 * u); };
-      const slide = part(0.68, 1);                                                             // up behind the thick stroke, out of sight
-      const w = Math.round(84 - 42 * part(0, 0.18) - 21 * part(0.46, 0.62) - 9 * slide), h = Math.round(72 - 36 * part(0.23, 0.41) - 22 * slide);   // three folds
-      const mx = px + 52 + slide * 20, my = py + 93 - (72 - h) / 6 * (1 - slide) - slide * 21;
-      g.drawImage(page, Math.round(mx - w / 2), Math.round(my - h / 2 + rustle), w, h);
+      const u = Math.max(0, (f - 0.76) / 0.24), slide = u * u * (3 - 2 * u);                     // then up behind the thick stroke, out of sight
+      const down = Math.min(1, f / 0.4) * 6;
+      g.save();
+      g.translate(Math.round(px + 52 + slide * 17), Math.round(py + 93 - down - slide * 16 + (k % 2.7 < 0.12 ? -1 : 0)));
+      g.rotate(slide * Math.PI / 4);
+      drawSheet(g, f, 0, 0);
+      g.restore();
     };
-    if (f > 0.68) drawPage();
+    if (f > 0.76) drawPage();
     g.save(); g.translate(px, py); g.scale(2, 2); Portraits.draw(g, face(), 0, 0); g.restore();
-    if (f <= 0.68) drawPage();
+    if (f <= 0.76) drawPage();
 
     const o = lids();                                                                         // your eyelids
     if (o < 1.6) {
@@ -64,7 +111,7 @@ const WakeView = (() => {
       }
     }
   }
-  return { draw, step: () => ({ init() { k = 0; }, update(dt) { const was = k; k += dt; for (const c of [0, 0.23, 0.46]) if (was < FOLD + c * FOLDING && k >= FOLD + c * FOLDING) Sound.move(); return k >= DONE; } }) };
+  return { draw, step: () => ({ init() { k = 0; }, update(dt) { const was = k; k += dt; for (const [, c] of FOLDS) if (was < FOLD + c * FOLDING && k >= FOLD + c * FOLDING) Sound.move(); return k >= DONE; } }) };
 })();
 
 const Opening = {
