@@ -9,14 +9,15 @@ const Options = (() => {
   let hover = false;
   let rects = [];
   let canvas = null;
+  let invT = null; // when the inventory screen opened, for typing X's line
   let highlight = false; // the corner button glows yellow until it is first opened
 
   const rootItems = () => [
     { id: 'resume', label: 'RESUME', enabled: true },
     ...(Cutscene.isActive() ? [{ id: 'skip', label: 'SKIP CUTSCENE', enabled: true }] : []),
-    { id: 'scroll', label: Game.flags.scroll ? 'SCROLL' : 'SCROLL (SOON)', enabled: Game.flags.scroll },
-    { id: 'inventory', label: 'INVENTORY (SOON)', enabled: false },
-    { id: 'map', label: 'MAP (SOON)', enabled: false },
+    { id: 'scroll', label: Game.flags.scroll ? 'SCROLL' : '?', enabled: !!Game.flags.scroll },
+    { id: 'inventory', label: 'INVENTORY', enabled: true },
+    { id: 'map', label: 'MAP', enabled: true },
     { id: 'controls', label: 'CONTROLS', enabled: true },
     { id: 'settings', label: 'SETTINGS', enabled: true },
     { id: 'menu', label: 'MAIN MENU', enabled: true },
@@ -34,6 +35,7 @@ const Options = (() => {
     ['BACK', 'ESC'],
   ];
 
+  const PANELS = ['controls', 'scroll', 'inventory', 'map']; // full-panel screens: any key or click goes back
   const items = () => (screen === 'root' ? rootItems() : screen === 'settings' ? settingsItems() : []);
 
   function show(which) {
@@ -62,13 +64,14 @@ const Options = (() => {
     else {
       sel = rootItems().findIndex((it) => it.id === screen);
       screen = 'root';
+      if (Guide.active) Guide.backToRoot();
     }
   }
 
   function goto(s) { screen = s; if (Guide.active) Guide.onScreen(s); }
 
   function activate(idx, force) {
-    if (screen === 'controls' || screen === 'scroll') { back(); return; }
+    if (PANELS.includes(screen)) { back(); return; }
     const it = items()[idx];
     if (!it) return;
     if (Guide.active && screen === 'root' && !force && Guide.intercept(it.id, it.enabled)) return;
@@ -78,6 +81,8 @@ const Options = (() => {
       case 'skip': Sound.select(); close(); Cutscene.skip(); break;
       case 'controls': Sound.select(); goto('controls'); break;
       case 'scroll': Sound.select(); goto('scroll'); break;
+      case 'inventory': Sound.select(); goto('inventory'); break;
+      case 'map': Sound.select(); goto('map'); break;
       case 'settings': Sound.select(); goto('settings'); sel = 0; break;
       case 'menu': Sound.select(); close(); App.toMenu(); break;
       case 'sound': Settings.toggleSound(); Sound.toggle(); break;
@@ -146,7 +151,7 @@ const Options = (() => {
         return;
       }
       if (Guide.active && Dialogue.isOpen() && p.y >= 100) return; // clicks in X's box belong to the dialogue
-      if (screen === 'controls' || screen === 'scroll') { back(); return; }
+      if (PANELS.includes(screen)) { back(); return; }
       const r = hit(p);
       if (Guide.active && Guide.pending && !r) { Guide.cancel(); return; } // clicking away says no
       if (r) { sel = r.idx; activate(r.idx); }
@@ -176,8 +181,61 @@ const Options = (() => {
     const guided = Guide.active || Guide.armed; // while X narrates: no dimming, panels sit higher so his box stays usable below
     if (!guided) { g.fillStyle = 'rgba(10,14,38,0.6)'; g.fillRect(0, 0, W, H); }
     rects = [];
+    if (screen !== 'inventory') invT = null;
     const hint = { align: 'center', color: '#e8f2ff', shadow: '#141b4a', so: 1 };
 
+
+    if (screen === 'inventory') {
+      // X lives in the top bar and reports on the (empty) bag; the bag itself is a brown drawer along the bottom
+      UI.frame(g, 6, 4, 308, 30);
+      g.save(); g.translate(11, 6); g.scale(0.5, 0.5); Portraits.draw(g, 'normal', 0, 0); g.restore();
+      const msg = "You don't have anything yet.";
+      PixelFont.draw(g, msg.slice(0, Math.floor((t - (invT === null ? (invT = t) : invT)) * 40)), 44, 16, { color: '#ffffff', shadow: '#0a0e26', so: 0.75, scale: 0.75 });
+      const dx = 6, dy = 122, dw = 308, dh = 54;
+      g.fillStyle = '#2a1608'; g.fillRect(14, dy - 12, 76, 14);                        // the tab on top of the drawer
+      g.fillStyle = '#8a5a2b'; g.fillRect(15, dy - 11, 74, 13);
+      g.fillStyle = '#a8713a'; g.fillRect(16, dy - 10, 72, 1);
+      PixelFont.draw(g, 'INVENTORY', 52, dy - 8, { align: 'center', color: '#fbe7b8', shadow: '#2a1608', so: 0.75, scale: 0.75 });
+      g.fillStyle = '#2a1608'; g.fillRect(dx, dy, dw, dh);
+      g.fillStyle = '#8a5a2b'; g.fillRect(dx + 1, dy + 1, dw - 2, dh - 2);
+      g.fillStyle = '#a8713a'; g.fillRect(dx + 1, dy + 1, dw - 2, 1);
+      g.fillStyle = '#6c4420'; g.fillRect(dx + 1, dy + dh - 2, dw - 2, 1);
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 12; c++) {                                               // empty slots: sunken squares
+          const sx = 17 + c * 24, sy = dy + 6 + r * 23;
+          g.fillStyle = '#2a1608'; g.fillRect(sx, sy, 21, 21);
+          g.fillStyle = '#4a2c12'; g.fillRect(sx + 1, sy + 1, 20, 20);
+          g.fillStyle = '#5b3818'; g.fillRect(sx + 2, sy + 2, 18, 18);
+          g.fillStyle = '#7a4d22'; g.fillRect(sx + 1, sy + 20, 20, 1); g.fillRect(sx + 20, sy + 1, 1, 20);
+        }
+      }
+      if (!guided) PixelFont.draw(g, 'Esc: back', W / 2, 100, hint);
+      return;
+    }
+
+    if (screen === 'map') {
+      const iw = guided ? 120 : 200, ih = guided ? 90 : 150;
+      const fw = iw + 12, fh = ih + 12, fx = Math.round((W - fw) / 2), fy = guided ? 4 : 8;
+      g.fillStyle = '#2a1608'; g.fillRect(fx, fy, fw, fh);
+      g.fillStyle = '#c9a869'; g.fillRect(fx + 1, fy + 1, fw - 2, fh - 2);
+      g.fillStyle = '#8a5a2b'; g.fillRect(fx + 3, fy + 3, fw - 6, fh - 6);
+      g.fillStyle = '#2a1608'; g.fillRect(fx + 4, fy + 4, fw - 8, fh - 8);
+      const mx = fx + 6, my = fy + 6;
+      g.drawImage(MapArt.map(iw, ih), mx, my, iw, ih);
+      [[fx + 2, fy + 2], [fx + fw - 4, fy + 2], [fx + 2, fy + fh - 4], [fx + fw - 4, fy + fh - 4]].forEach(([px, py]) => { g.fillStyle = '#f6e8b8'; g.fillRect(px, py, 2, 2); });
+      // where you are: a blinking red marker
+      const px = mx + Game.p.x / World.W * iw, py = my + Game.p.y / World.H * ih;
+      g.fillStyle = '#ffffff'; g.fillRect(Math.round(px) - 2, Math.round(py) - 2, 5, 5);
+      g.fillStyle = Math.floor(t * 2) % 2 ? '#ff5a4a' : '#c0281c'; g.fillRect(Math.round(px) - 1, Math.round(py) - 1, 3, 3);
+      // compass rose in the bottom right corner
+      const cr = guided ? 15 : 18;
+      g.drawImage(MapArt.compass(cr), mx + iw - cr * 2 - 8, my + ih - cr * 2 - 8, cr * 2 + 1, cr * 2 + 1);
+      const ccx = mx + iw - cr - 8 + 0.5, ccy = my + ih - cr - 8 + 0.5, lr = cr + 4;
+      const lab = (s, lx, ly) => PixelFont.draw(g, s, Math.round(lx), Math.round(ly), { align: 'center', color: '#3b2614', scale: 0.75 });
+      if (!guided) { lab('N', ccx, ccy - lr - 3); lab('S', ccx, ccy + lr - 3); lab('W', ccx - lr, ccy - 3); lab('E', ccx + lr, ccy - 3); }
+      if (!guided) PixelFont.draw(g, 'Esc: back', W / 2, fy + fh + 4, hint);
+      return;
+    }
 
     if (screen === 'controls') {
       const rh = guided ? 12 : 14;

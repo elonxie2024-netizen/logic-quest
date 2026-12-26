@@ -52,4 +52,4 @@ js/audio.js       music, effects, footsteps, waves
 js/settings.js    saved settings
 ```
 
-Test links: add `#menu`, `#settings`, `#credits`, `#game`, `#options`, `#controls` or `#cutscene` to the address to jump straight to a screen. Add `?lines` to show dialogue line numbers.
+Test links: add `#menu`, `#settings`, `#credits`, `#game`, `#options`, `#controls`, `#inventory`, `#map` or `#cutscene` to the address to jump straight to a screen. Add `?lines` to show dialogue line numbers.

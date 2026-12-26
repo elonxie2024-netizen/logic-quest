@@ -41,12 +41,12 @@ const App = {
 
   // Test links: index.html#menu / #settings / #credits skip the title prompt and intro;
   // #game or #game:x,y starts on the island (optionally at a world position) without the cutscene;
-  // #cutscene starts a new game with the opening; #options / #controls open that panel on the island.
+  // #cutscene starts a new game with the opening; #options / #controls / #inventory / #map open that panel on the island.
   const hash = location.hash.slice(1);
   const gm = /^game(?::(\d+),(\d+))?$/.exec(hash);
   if (gm) App.startGame(gm[1] ? +gm[1] : undefined, gm[2] ? +gm[2] : undefined);
   if (hash === 'cutscene') App.startGame(undefined, undefined, true);
-  const panel = hash === 'options' ? 'root' : hash === 'controls' ? 'controls' : null;
+  const panel = hash === 'options' ? 'root' : ['controls', 'inventory', 'map'].includes(hash) ? hash : null;
   if (panel) { App.startGame(); Options.show(panel); }
   const skip = hash.length > 0 && !gm && !panel && hash !== 'cutscene' ? 5 : 0;
 

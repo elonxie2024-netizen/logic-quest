@@ -8,8 +8,8 @@ const Guide = (() => {
     resume: { hover: 'That closes the menu and takes you back to the game.', click: 'This closes the menu and takes you back to the game.', n: 51 },
     skip: { hover: 'That skips this conversation entirely.', click: 'This skips this conversation entirely.', n: 52 },
     scroll: { hover: "That's your scroll. Everything you learn gets written in it.", click: 'This opens your scroll.', n: 53 },
-    inventory: { off: "Items will go here. You don't have any yet.", n: 54 },
-    map: { off: "A map of everywhere you've been. There isn't much of it yet.", n: 55 },
+    inventory: { hover: 'Everything you pick up will be kept here.', click: 'This opens your inventory.', n: 54 },
+    map: { hover: "A map of where you've been, and where you haven't.", click: 'This opens the map.', n: 55 },
     controls: { hover: 'How to move around and do things.', click: 'This shows the controls.', n: 56 },
     settings: { hover: 'Sound, and how detailed the equations look.', click: 'This opens the settings.', n: 57 },
     menu: { hover: 'That leaves the game and goes back to the title screen.', click: "This leaves the game and goes back to the title screen. Nothing is saved yet, so you'd lose your place.", n: 58 },
@@ -17,6 +17,7 @@ const Guide = (() => {
   const SCREENS = {
     scroll: [59, "Your first entry. Whatever you learn gets written here, so you never have to remember it all."],
     controls: [60, 'These are the controls. Press Esc to go back.'],
+    map: [70, "That's the island. The grey fog is everywhere you haven't been yet."],
     settings: [61, 'Change the sound or the equation detail here. Left and right change a value.'],
   };
 
@@ -66,8 +67,18 @@ const Guide = (() => {
   }
 
   function onScreen(s) {
+    pending = null; hoverId = null; speaking = null;
+    if (s === 'inventory') { Dialogue.hide(); return; }               // X speaks from the inventory's own top bar
     const line = phase === 'done' ? null : SCREENS[s];
-    if (line) { pending = null; hoverId = null; speak(line[0], line[1]); }
+    if (line) speak(line[0], line[1]);
+  }
+
+  // back on the main list after a screen: if X's box was put away, he says something so it isn't left empty
+  function backToRoot() {
+    hoverId = null;
+    if (Dialogue.isOpen() || intro) return;
+    if (phase === 'done') speak(65, 'That should be everything for now. You can always access the menu here.', 'happy');
+    else speak(69, 'Go on. Point at something else.');
   }
 
   // runs every frame while the scene waits on the guide; returns true when the tour is over
@@ -124,7 +135,7 @@ const Guide = (() => {
   }
 
   return {
-    start, hover, intercept, cancel, onScreen, update, arm() { armed = true; }, reset() { armed = false; active = false; pending = null; intro = 0; phase = 'explore'; hint = false; },
+    start, hover, intercept, cancel, onScreen, backToRoot, update, arm() { armed = true; }, reset() { armed = false; active = false; pending = null; intro = 0; phase = 'explore'; hint = false; },
     get armed() { return armed; },
     get active() { return active; },
     get pending() { return pending || intro > 0; },
