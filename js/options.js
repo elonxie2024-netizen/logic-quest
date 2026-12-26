@@ -9,7 +9,8 @@ const Options = (() => {
   let hover = false;
   let rects = [];
   let canvas = null;
-  let invT = null; // when the inventory screen opened, for typing X's line
+  let invT = null, invMsg = '', invHover = -1; // inventory: when X's line started typing, what it says, which item you point at
+  let scrollPage = 0, pageRects = null;       // scroll: which entry is showing, and the clickable arrows
   let highlight = false; // the corner button glows yellow until it is first opened
 
   const unlocked = () => !!Game.flags.menuUnlocked;
@@ -69,7 +70,18 @@ const Options = (() => {
     }
   }
 
-  function goto(s) { screen = s; if (Guide.active) Guide.onScreen(s); }
+  function goto(s) {
+    screen = s;
+    if (s === 'scroll') scrollPage = Math.max(0, Game.progress.entries.length - 1); // open on the newest page
+    if (s === 'inventory') invHover = -1;
+    if (Guide.active) Guide.onScreen(s);
+  }
+  function flip(dir) {
+    const n = Game.progress.entries.length;
+    const to = Math.max(0, Math.min(n - 1, scrollPage + dir));
+    if (to !== scrollPage) { scrollPage = to; Sound.move(); }
+  }
+  const SLOT = (i) => ({ x: 17 + (i % 12) * 24, y: 128 + Math.floor(i / 12) * 23, w: 21, h: 21 });
 
   function activate(idx, force) {
     if (PANELS.includes(screen)) { back(); return; }
@@ -85,7 +97,7 @@ const Options = (() => {
       case 'inventory': Sound.select(); goto('inventory'); break;
       case 'map': Sound.select(); goto('map'); break;
       case 'settings': Sound.select(); goto('settings'); sel = 0; break;
-      case 'menu': Sound.select(); close(); App.toMenu(); break;
+      case 'menu': Sound.select(); Save.write(); close(); App.toMenu(); break;
       case 'sound': Settings.toggleSound(); Sound.toggle(); break;
       case 'eq': Settings.cycleEq(1); Sound.toggle(); break;
       case 'back': back(); break;
@@ -117,8 +129,8 @@ const Options = (() => {
       }
       if (c === 'ArrowUp' || c === 'KeyW') move(-1);
       else if (c === 'ArrowDown' || c === 'KeyS') move(1);
-      else if (c === 'ArrowLeft' || c === 'KeyA') adjust(-1);
-      else if (c === 'ArrowRight' || c === 'KeyD') adjust(1);
+      else if (c === 'ArrowLeft' || c === 'KeyA') { if (screen === 'scroll') flip(-1); else adjust(-1); }
+      else if (c === 'ArrowRight' || c === 'KeyD') { if (screen === 'scroll') flip(1); else adjust(1); }
       else if (c === 'Enter' || c === 'Space' || c === 'KeyZ') activate(sel);
       else if (c === 'Escape' || c === 'Backspace' || c === 'KeyX' || c === 'Tab') back();
       else return;
@@ -139,6 +151,12 @@ const Options = (() => {
         canvas.style.cursor = hover ? 'pointer' : 'default';
         return;
       }
+      if (screen === 'inventory') {
+        invHover = -1;
+        Game.progress.items.forEach((_, i) => { const r = SLOT(i); if (p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h) invHover = i; });
+        canvas.style.cursor = invHover >= 0 ? 'pointer' : 'default';
+        return;
+      }
       const r = hit(p);
       if (r && screen === 'root' && Guide.active) Guide.hover(items()[r.idx].id);
       if (r && r.enabled && sel !== r.idx) { sel = r.idx; Sound.move(); }
@@ -152,6 +170,11 @@ const Options = (() => {
         return;
       }
       if (Guide.active && Dialogue.isOpen() && p.y >= 100) return; // clicks in X's box belong to the dialogue
+      if (screen === 'scroll' && pageRects) {
+        const inR = (r) => p.x >= r.x - 2 && p.x < r.x + r.w + 2 && p.y >= r.y - 2 && p.y < r.y + r.h + 2;
+        if (inR(pageRects.prev)) { flip(-1); return; }
+        if (inR(pageRects.next)) { flip(1); return; }
+      }
       if (PANELS.includes(screen)) { back(); return; }
       const r = hit(p);
       if (Guide.active && Guide.pending && !r) { Guide.cancel(); return; } // clicking away says no
@@ -183,15 +206,27 @@ const Options = (() => {
     if (!guided) { g.fillStyle = 'rgba(10,14,38,0.6)'; g.fillRect(0, 0, W, H); }
     rects = [];
     if (screen !== 'inventory') invT = null;
+    if (screen !== 'scroll') pageRects = null;
     const hint = { align: 'center', color: '#e8f2ff', shadow: '#141b4a', so: 1 };
 
 
     if (screen === 'inventory') {
       // X lives in the top bar and reports on the (empty) bag; the bag itself is a brown drawer along the bottom
-      UI.frame(g, 6, 4, 308, 30);
-      g.save(); g.translate(11, 6); g.scale(0.5, 0.5); Portraits.draw(g, 'normal', 0, 0); g.restore();
-      const msg = "You don't have anything yet.";
-      PixelFont.draw(g, msg.slice(0, Math.floor((t - (invT === null ? (invT = t) : invT)) * 40)), 44, 16, { color: '#ffffff', shadow: '#0a0e26', so: 0.75, scale: 0.75 });
+      UI.frame(g, 6, 4, 308, 34);
+      g.save(); g.translate(11, 8); g.scale(0.5, 0.5); Portraits.draw(g, 'normal', 0, 0); g.restore();
+      const have = Game.progress.items, hov = have[invHover] ? Content.items[have[invHover]] : null;
+      const head = hov ? hov.name : '';
+      const msg = hov ? hov.desc : have.length ? "This is everything you're carrying. Point at one and I'll tell you about it." : "You don't have anything yet.";
+      if (msg !== invMsg) { invMsg = msg; invT = null; }
+      let shown = Math.floor((t - (invT === null ? (invT = t) : invT)) * 40);
+      if (head) PixelFont.draw(g, head, 44, 9, { color: '#ffd23f', shadow: '#0a0e26', so: 0.75, scale: 0.75 });
+      const words = msg.split(' '), lines = [''];
+      for (const w of words) { if ((lines[lines.length - 1] + ' ' + w).trim().length > 52) lines.push(w); else lines[lines.length - 1] = (lines[lines.length - 1] + ' ' + w).trim(); }
+      lines.forEach((ln, i) => {
+        const part = ln.slice(0, Math.max(0, shown));
+        shown -= ln.length;
+        PixelFont.draw(g, part, 44, (head ? 18 : lines.length > 1 ? 13 : 19) + i * 8, { color: '#ffffff', shadow: '#0a0e26', so: 0.75, scale: 0.75 });
+      });
       const dx = 6, dy = 122, dw = 308, dh = 54;
       g.fillStyle = '#2a1608'; g.fillRect(14, dy - 12, 76, 14);                        // the tab on top of the drawer
       g.fillStyle = '#8a5a2b'; g.fillRect(15, dy - 11, 74, 13);
@@ -201,14 +236,14 @@ const Options = (() => {
       g.fillStyle = '#8a5a2b'; g.fillRect(dx + 1, dy + 1, dw - 2, dh - 2);
       g.fillStyle = '#a8713a'; g.fillRect(dx + 1, dy + 1, dw - 2, 1);
       g.fillStyle = '#6c4420'; g.fillRect(dx + 1, dy + dh - 2, dw - 2, 1);
-      for (let r = 0; r < 2; r++) {
-        for (let c = 0; c < 12; c++) {                                               // empty slots: sunken squares
-          const sx = 17 + c * 24, sy = dy + 6 + r * 23;
-          g.fillStyle = '#2a1608'; g.fillRect(sx, sy, 21, 21);
-          g.fillStyle = '#4a2c12'; g.fillRect(sx + 1, sy + 1, 20, 20);
-          g.fillStyle = '#5b3818'; g.fillRect(sx + 2, sy + 2, 18, 18);
-          g.fillStyle = '#7a4d22'; g.fillRect(sx + 1, sy + 20, 20, 1); g.fillRect(sx + 20, sy + 1, 1, 20);
-        }
+      for (let i = 0; i < 24; i++) {                                                 // slots: sunken squares, with items in them
+        const { x: sx, y: sy } = SLOT(i);
+        g.fillStyle = i === invHover ? '#ffd23f' : '#2a1608'; g.fillRect(sx, sy, 21, 21);
+        g.fillStyle = '#4a2c12'; g.fillRect(sx + 1, sy + 1, 20, 20);
+        g.fillStyle = '#5b3818'; g.fillRect(sx + 2, sy + 2, 18, 18);
+        g.fillStyle = '#7a4d22'; g.fillRect(sx + 1, sy + 20, 20, 1); g.fillRect(sx + 20, sy + 1, 1, 20);
+        const id = Game.progress.items[i];
+        if (id) g.drawImage(Content.sprite(id), sx + 3.5, sy + 4, 14, 13);
       }
       if (!guided) PixelFont.draw(g, 'Esc: back', W / 2, 100, hint);
       return;
@@ -257,14 +292,29 @@ const Options = (() => {
       UI.frame(g, x, y, w, h);
       g.drawImage(ItemGet.scrollSprite(), x + 8, y + 5);
       PixelFont.draw(g, 'Scroll', x + 40, y + 11, { color: '#8a93c8', scale: 0.75 });
-      PixelFont.draw(g, 'ARITHMETIC', x + 12, y + 28, { color: '#ffffff', shadow: '#0a0e26', so: 1.5, scale: 1.5 });
+      const ids = Game.progress.entries, n = ids.length;
+      scrollPage = Math.max(0, Math.min(Math.max(0, n - 1), scrollPage));
+      const en = Content.entries[ids[scrollPage]];
+      if (!en) { PixelFont.draw(g, 'Nothing is written here yet.', x + 18, y + 47, { color: '#c9d0f0', scale: 0.75 }); return; }
+      PixelFont.draw(g, en.topic, x + 12, y + 28, { color: '#ffffff', shadow: '#0a0e26', so: 1.5, scale: 1.5 });
       g.fillStyle = '#ffd23f'; g.fillRect(x + 12, y + 41, w - 24, 1);
-      PixelFont.draw(g, 'Addition', x + 18, y + 47, { color: '#ffd23f', shadow: '#0a0e26', so: 1 });
-      const eq = MathText.render('3 + 4 = 7', Settings.values.eqDetail, 200, { digit: 8 });
+      PixelFont.draw(g, en.title, x + 18, y + 47, { color: '#ffd23f', shadow: '#0a0e26', so: 1 });
+      const eq = MathText.render(en.eq, Settings.values.eqDetail, 200, { digit: 8 });
       MathText.draw(g, eq, x + 26 + 1, y + 58 + 1, '#0a0e26');
       MathText.draw(g, eq, x + 26, y + 58, '#ffffff');
-      const note = ['Count both groups and add the numbers', 'to get the total.'];
-      note.forEach((ln, i) => PixelFont.draw(g, ln, x + 26, y + 58 + Math.ceil(eq.h) + 4 + i * 9, { color: '#c9d0f0', shadow: '#0a0e26', so: 0.75, scale: 0.75 }));
+      en.note.forEach((ln, i) => PixelFont.draw(g, ln, x + 26, y + 58 + Math.ceil(eq.h) + 4 + i * 9, { color: '#c9d0f0', shadow: '#0a0e26', so: 0.75, scale: 0.75 }));
+      // page turner: little triangles either side of "2/3" (only when there is more than one page)
+      pageRects = null;
+      if (n > 1) {
+        const px = x + w - 52, py = y + 8;
+        pageRects = { prev: { x: px, y: py, w: 7, h: 9 }, next: { x: px + 38, y: py, w: 7, h: 9 } };
+        const tri = (r, dir, on) => {
+          g.fillStyle = on ? '#ffd23f' : '#4b5390';
+          for (let i = 0; i < 4; i++) g.fillRect(dir < 0 ? r.x + 3 - i : r.x + i, r.y + 1 + i, 1, 7 - i * 2);
+        };
+        tri(pageRects.prev, -1, scrollPage > 0); tri(pageRects.next, 1, scrollPage < n - 1);
+        PixelFont.draw(g, (scrollPage + 1) + '/' + n, px + 23, py + 1, { align: 'center', color: '#c9d0f0', scale: 0.75 });
+      }
       return;
     }
 

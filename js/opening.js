@@ -85,6 +85,7 @@ const Opening = {
   // where everyone ends up when the scene finishes or is skipped
   finalState(S, G) {
     G.setPose(null);
+    G.flags.introDone = true;                    // from here on the game can be saved
     G.showActor('x', S.shore.x, S.shore.y, G.dirToward(S.shore.x, S.shore.y, S.player.x, S.player.y));
     G.facePlayer(G.dirToward(S.player.x, S.player.y, S.shore.x, S.shore.y));
   },

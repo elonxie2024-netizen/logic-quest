@@ -7,6 +7,16 @@ const App = {
     this.mode = 'game';
     if (withIntro) Cutscene.play(Opening);
   },
+  // load the saved game and drop into the world exactly where you left off (no cutscene)
+  continueGame() {
+    const d = Save.read();
+    if (!d) return false;
+    Menu.setActive(false);
+    Game.enter();
+    Game.load(d);
+    this.mode = 'game';
+    return true;
+  },
   toMenu() {
     Game.leave();
     Menu.setActive(true);
@@ -52,15 +62,18 @@ const App = {
 
   const start = performance.now();
   let last = start;
+  let wasInScene = false;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const t = Math.max(0, (now - start) / 1000); // the first frame's timestamp can precede `start`
     if (App.mode === 'game') {
       if (!Options.isOpen() || Options.isGuided()) Game.update(dt); // options pauses the world (except while X guides you through it)
+      Save.tick(dt, wasInScene); wasInScene = Cutscene.isActive();
       Game.draw(ctx, t);
       if (Options.isGuided()) { Options.draw(ctx, t); Cutscene.draw(ctx, t); } // X's box sits on top of the menu he is explaining
       else { Cutscene.draw(ctx, t); Options.draw(ctx, t); }
+      Save.draw(ctx);
     } else {
       Menu.draw(ctx, t + skip);
     }

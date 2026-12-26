@@ -1,12 +1,11 @@
 // Title screen, main menu, settings, credits, and a "not built yet" placeholder.
 const Menu = (() => {
   const W = 320, H = 180;
-  const SAVE_KEY = 'logicquest.save';
 
   const settings = Settings.values;
   const saveSettings = Settings.save;
   const hasSave = () => {
-    try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; }
+    return Save.has();
   };
 
   let scene = 'press';
@@ -27,7 +26,11 @@ const Menu = (() => {
     { id: 'eq', label: 'EQUATION DETAIL: ' + settings.eqDetail + 'X', enabled: true },
     { id: 'back', label: 'BACK', enabled: true },
   ];
-  const currentItems = () => (scene === 'menu' ? mainItems() : scene === 'settings' ? settingsItems() : []);
+  const confirmItems = () => [
+    { id: 'newyes', label: 'YES, START OVER', enabled: true },
+    { id: 'newno', label: 'NO, GO BACK', enabled: true },
+  ];
+  const currentItems = () => (scene === 'menu' ? mainItems() : scene === 'settings' ? settingsItems() : scene === 'confirm' ? confirmItems() : []);
 
   function go(next) {
     scene = next;
@@ -52,8 +55,10 @@ const Menu = (() => {
     if (!it.enabled) { Sound.deny(); return; }
     Sound.select();
     switch (it.id) {
-      case 'new': App.startGame(undefined, undefined, true); break;
-      case 'continue': stubTitle = 'CONTINUE'; go('stub'); break;
+      case 'new': if (hasSave()) { go('confirm'); sel = 1; } else App.startGame(undefined, undefined, true); break;
+      case 'newyes': Save.clear(); App.startGame(undefined, undefined, true); break;
+      case 'newno': go('menu'); sel = 0; break;
+      case 'continue': if (!App.continueGame()) go('menu'); break;
       case 'settings': go('settings'); break;
       case 'credits': go('credits'); break;
       case 'sound':
@@ -83,6 +88,7 @@ const Menu = (() => {
     if (scene === 'settings') { Sound.back(); go('menu'); sel = 2; }
     else if (scene === 'credits') { Sound.back(); go('menu'); sel = 3; }
     else if (scene === 'stub') { Sound.back(); go('menu'); sel = 0; }
+    else if (scene === 'confirm') { Sound.back(); go('menu'); sel = 0; }
   }
 
   function begin() {
@@ -109,7 +115,7 @@ const Menu = (() => {
       else if (k === 'ArrowLeft' || k === 'a' || k === 'A') adjust(-1);
       else if (k === 'ArrowRight' || k === 'd' || k === 'D') adjust(1);
       else if (k === 'Enter' || k === ' ' || k === 'z' || k === 'Z') {
-        if (scene === 'menu' || scene === 'settings') activate(sel); else back();
+        if (scene === 'menu' || scene === 'settings' || scene === 'confirm') activate(sel); else back();
       } else if (k === 'Escape' || k === 'Backspace' || k === 'x' || k === 'X') back();
       else return;
       e.preventDefault();
@@ -129,7 +135,7 @@ const Menu = (() => {
     canvas.addEventListener('mousedown', (e) => {
       if (!active) return;
       if (scene === 'press') { begin(); return; }
-      if (scene === 'menu' || scene === 'settings') {
+      if (scene === 'menu' || scene === 'settings' || scene === 'confirm') {
         const r = hit(toCanvas(e));
         if (r) { sel = r.idx; activate(r.idx); }
       } else {
@@ -160,6 +166,11 @@ const Menu = (() => {
     } else if (scene === 'menu') {
       drawList(g, t, mainItems(), 112);
       PixelFont.draw(g, 'Up/Down + Enter', W / 2, 168, { align: 'center', color: '#e8f2ff', shadow: '#141b4a', so: 1 });
+    } else if (scene === 'confirm') {
+      frame(g, 40, 96, 240, 30);
+      PixelFont.draw(g, 'Start a new game?', W / 2, 104, { align: 'center', color: '#ffd23f' });
+      PixelFont.draw(g, 'Your saved game will be erased.', W / 2, 115, { align: 'center', color: '#ffffff', scale: 0.75 });
+      drawList(g, t, confirmItems(), 132);
     } else if (scene === 'settings') {
       const box = drawList(g, t, settingsItems(), 108);
       PixelFont.draw(g, 'Left/Right changes a value', W / 2, box.h + 108 + 6, { align: 'center', color: '#e8f2ff', shadow: '#141b4a', so: 1 });

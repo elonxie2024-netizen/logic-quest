@@ -13,9 +13,9 @@ const Game = (() => {
   const actors = {}; // other characters in the world, e.g. X: { x, y, dir, moving, t, frame }
   const cam = { x: 0, y: 0 };
   let dust = [], prints = [], dustSide = 1, lastFrame = 0;
-  const puzzle = { solved: false };
-  const flags = { scroll: false, menuUnlocked: false }; // menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
-  let nearRock = null, wantLook = false;
+  const progress = { solved: {}, entries: [], items: [] }; // what you've solved, the scroll's pages (by id) and your items (by id)
+  const flags = { scroll: false, menuUnlocked: false, introDone: false }; // menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
+  let nearSpot = null, wantLook = false;
 
   function build() {
     if (built) return;
@@ -48,7 +48,8 @@ const Game = (() => {
     p.dir = 3; p.frame = 0; p.walk = 0; p.moving = false; p.pose = null;
     for (const k of Object.keys(actors)) delete actors[k];
     keys = {}; dust = []; prints = []; lastFrame = 0;
-    puzzle.solved = false; flags.scroll = false; flags.menuUnlocked = false;
+    progress.solved = {}; progress.entries = []; progress.items = [];
+    flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false;
     snapCamera();
     active = true;
     Sound.setMusicLevel(0.4);
@@ -83,6 +84,20 @@ const Game = (() => {
     return false;
   }
 
+  // restore a saved game (called right after enter): your place, what you've solved, and X back at the shore
+  function load(d) {
+    p.x = d.x; p.y = d.y;
+    Object.assign(flags, d.flags);
+    progress.solved = Object.assign({}, d.solved);
+    progress.entries = (d.entries || []).slice();
+    progress.items = (d.items || []).slice();
+    if (flags.introDone) {
+      const s = findStand(World.spawn.x + 30, World.spawn.y + 14);
+      showActor('x', s.x, s.y, dirToward(s.x, s.y, p.x, p.y));
+    }
+    snapCamera();
+  }
+
   function leave() {
     Cutscene.stop();
     active = false;
@@ -108,10 +123,14 @@ const Game = (() => {
   function update(dt) {
     if (Cutscene.isActive()) Cutscene.update(dt);
     const locked = Cutscene.isActive(); // during a scene the player can't walk
-    // the shell rock: press E when you're next to it
-    const rock = World.objects.find((o) => o.special === 'shells');
-    nearRock = rock && !locked && !puzzle.solved && Math.hypot(p.x - rock.x, p.y - rock.y) < 22 ? rock : null;
-    if (wantLook && nearRock) { Cutscene.play(ShellPuzzle); }
+    // a spot that holds a problem: press E when you're next to it
+    nearSpot = null;
+    if (!locked) {
+      for (const o of World.objects) {
+        if (o.special && Problems.available(o.special) && Math.hypot(p.x - o.x, p.y - o.y) < 22) { nearSpot = o; break; }
+      }
+    }
+    if (wantLook && nearSpot) Cutscene.play(Problems.player(nearSpot.special));
     wantLook = false;
     for (const id in actors) {
       const a = actors[id];
@@ -225,6 +244,9 @@ const Game = (() => {
         const a = actors[o.id];
         g.drawImage(spr.xShadow, Math.round(a.x) - 8 - cx, Math.round(a.y) - 4 - cy);
         img = spr.x; fx = 10; fy = 19 + (a.frame ? 1 : 0); // X bobs as it walks
+      } else if (o.type === 'pool') {
+        Problems.drawObject(g, o, Math.round(o.x) - cx, Math.round(o.y) - cy);
+        continue;
       } else if (o.type === 'palm') {
         img = spr.palm[Math.floor(t * 2 + o.phase) % 4]; [fx, fy] = spr.feet.palm;
       } else if (o.type === 'tree') {
@@ -233,16 +255,7 @@ const Game = (() => {
         img = spr[o.type]; [fx, fy] = spr.feet[o.type];
       }
       g.drawImage(img, Math.round(o.x) - fx - cx, Math.round(o.y) - fy - cy);
-      if (o.special === 'shells') {
-        // shells on top of the rock: three white-and-blue, four red
-        const rx = Math.round(o.x) - cx, ry = Math.round(o.y) - cy;
-        g.fillStyle = '#f4f7ff';
-        for (const [dx, dy] of [[-5, -7], [0, -9], [4, -6]]) g.fillRect(rx + dx, ry + dy, 2, 2);
-        g.fillStyle = '#3b6fe0';
-        for (const [dx, dy] of [[-5, -7], [0, -9], [4, -6]]) g.fillRect(rx + dx, ry + dy, 1, 1);
-        g.fillStyle = '#e0453d';
-        for (const [dx, dy] of [[-3, -5], [2, -7], [5, -4], [-1, -4]]) g.fillRect(rx + dx, ry + dy, 2, 2);
-      }
+      if (o.special) Problems.drawObject(g, o, Math.round(o.x) - cx, Math.round(o.y) - cy);
     }
 
     for (const d of dust) {
@@ -252,17 +265,17 @@ const Game = (() => {
       g.fillRect(Math.round(d.x) - cx, Math.round(d.y) - cy, s, s);
     }
     g.globalAlpha = 1;
-    if (nearRock) {
-      const ry = Math.round(nearRock.y) - cy - 24 + (Math.floor(t * 3) % 2);
-      PixelFont.draw(g, 'E: Look closer', Math.round(nearRock.x) - cx, ry, { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
+    if (nearSpot) {
+      const ry = Math.round(nearSpot.y) - cy - 24 + (Math.floor(t * 3) % 2);
+      PixelFont.draw(g, Problems.defs[nearSpot.special].prompt, Math.round(nearSpot.x) - cx, ry, { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
     }
   }
 
   return {
-    init, enter, leave, update, draw,
+    init, enter, leave, load, update, draw,
     isActive: () => active,
     clearKeys: () => { keys = {}; },
-    p, actors, puzzle, flags, dirToward, findStand, showActor, moveActor,
+    p, actors, progress, flags, dirToward, findStand, showActor, moveActor,
     canStandAt: canStand,
     setPose(pose) { p.pose = pose; },
     faceActor(id, dir) { if (actors[id]) actors[id].dir = dir; },

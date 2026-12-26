@@ -2,7 +2,7 @@
 
 A top-down pixel adventure where exploring the world is how you learn math. You wash up on a tutorial island, then travel to a continent of regions (grasslands, desert, forest, mountains and more), each built around a school math topic from Math 6 up to early pre-calc. Wrong answers aren't the end: you can always try again.
 
-**Status: early prototype.** The title screen and a walkable tutorial island exist. There are no puzzles, encounters or story yet.
+**Status: early prototype.** A walkable tutorial island with an opening cutscene, two puzzles, a scroll, an inventory, a map and automatic saving. No regions beyond the island, encounters or Y yet.
 
 ## Play
 
@@ -24,9 +24,10 @@ Or download the repo and open `index.html` in a browser. There is nothing to ins
 - Title screen with a main menu, settings and credits placeholder
 - A walkable island with a natural coastline, groves of trees, rocks, bushes and a beach
 - Animated water, foam, swaying trees and grass, footsteps, dust and footprints
-- The first puzzle: a rock by the shore with shells on it (look closer, count, type the total)
+- Two puzzles: a shell rock (addition) and, once that is solved, a tide pool (subtraction). Look closer, work it out, type the answer. Each unlocks a page in the scroll.
 - Solving it earns the scroll (item-get animation), then X walks you through the options menu: hover for a description, click to be asked "Do you want to do this?"
-- In-game options with a controls guide
+- In-game options: scroll (one page per thing you have learned, turn pages with the arrows), inventory (X reports on what you carry), map (the island, grey fog beyond), controls and settings
+- Saving: the game saves itself every few seconds, when a scene ends and when you leave. CONTINUE on the title screen picks it up; NEW GAME asks before erasing it
 - New Game starts an opening cutscene with X (dialogue, portraits, choices, equations in proper notation). Skip it from the options menu (Esc).
 
 ## Feedback
@@ -44,7 +45,12 @@ js/menu.js        title screen and main menu
 js/game.js        walking, collision, camera, animation
 js/world.js       island shape, terrain, objects, collision data
 js/sprites.js     player and tree/rock/bush sprites
-js/options.js     in-game options panel
+js/options.js     in-game options: scroll, inventory, map, controls, settings
+js/puzzle.js      every look-closer problem as data, and the engine that plays them
+js/content.js     scroll entries, items and their pictures
+js/save.js        automatic saving and loading
+js/guide.js       X walking you through the options menu
+js/mapart.js      the map picture and compass rose
 js/art.js         menu backdrop and title logo
 js/ui.js          shared panel and list drawing
 js/font.js        5x7 pixel font

@@ -6,7 +6,7 @@ const ItemGet = (() => {
   const RATE = 900;             // pixels coloured per second
   const BX = (320 - N) / 2, BY = 24;
 
-  let art = null, order = null, scrollImg = null;
+  let art = null, order = null, scrollImg = null, frameImg = null;
   let active = false, t = 0, painted = 0, phase = 'wait', closed = false, item = null;
   let layer = null, lg = null, finalData = null;
   let wired = false;
@@ -36,11 +36,12 @@ const ItemGet = (() => {
     return c;
   }
 
+  // the gold-framed navy box, drawn once; each item's sprite is composed onto a copy of it
   function build() {
     scrollImg = scrollSprite();
-    art = document.createElement('canvas');
-    art.width = N; art.height = N;
-    const g = art.getContext('2d');
+    frameImg = document.createElement('canvas');
+    frameImg.width = N; frameImg.height = N;
+    const g = frameImg.getContext('2d');
     for (let y = 0; y < N; y++) {
       for (let x = 0; x < N; x++) {
         const r = Math.min(x, y, N - 1 - x, N - 1 - y);
@@ -48,9 +49,6 @@ const ItemGet = (() => {
         g.fillRect(x, y, 1, 1);
       }
     }
-    g.drawImage(scrollImg, 10, 11);
-    finalData = g.getImageData(0, 0, N, N).data;
-
     // clockwise spiral from the top-left corner
     order = [];
     for (let r = 0; r < N / 2; r++) {
@@ -60,6 +58,14 @@ const ItemGet = (() => {
       for (let x = hi - 1; x >= lo; x--) order.push([x, hi]);      // along the bottom, to the left
       for (let y = hi - 1; y > lo; y--) order.push([lo, y]);       // up the left side
     }
+  }
+  function compose(sprite) {
+    art = document.createElement('canvas');
+    art.width = N; art.height = N;
+    const g = art.getContext('2d');
+    g.drawImage(frameImg, 0, 0);
+    g.drawImage(sprite, 10, 11);
+    finalData = g.getImageData(0, 0, N, N).data;
   }
 
   function wire() {
@@ -73,7 +79,8 @@ const ItemGet = (() => {
   }
 
   function start(it) {
-    if (!art) build();
+    if (!frameImg) build();
+    compose(it.sprite || scrollImg);
     wire();
     item = it;
     layer = document.createElement('canvas');
@@ -122,5 +129,5 @@ const ItemGet = (() => {
     }
   }
 
-  return { start, update, draw, cancel, scrollSprite: () => { if (!art) build(); return scrollImg; } };
+  return { start, update, draw, cancel, scrollSprite: () => { if (!frameImg) build(); return scrollImg; } };
 })();

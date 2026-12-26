@@ -12,7 +12,7 @@ const Guide = (() => {
     map: { hover: "A map of where you've been, and where you haven't.", click: 'This opens the map.', n: 55 },
     controls: { hover: 'How to move around and do things.', click: 'This shows the controls.', n: 56 },
     settings: { hover: 'Sound, and how detailed the equations look.', click: 'This opens the settings.', n: 57 },
-    menu: { hover: 'That leaves the game and goes back to the title screen.', click: "This leaves the game and goes back to the title screen. Nothing is saved yet, so you'd lose your place.", n: 58 },
+    menu: { hover: 'That leaves the game and goes back to the title screen.', click: 'This leaves the game and goes back to the title screen. Your progress is saved, so Continue brings you back here.', n: 58 },
   };
   const SCREENS = {
     scroll: [59, "Your first entry. Whatever you learn gets written here, so you never have to remember it all."],

@@ -1,6 +1,6 @@
-// The first puzzle: the shell rock on the beach. Look closer, count the shells, type the total.
-// (No scroll reward yet: that comes later.)
-const ShellPuzzle = (() => {
+// Problems: every "look closer" puzzle in the world is one entry in DEFS (where it is, its picture, the question,
+// the answer, hints for wrong answers, and what you get). The engine below plays any of them as a cutscene.
+const Problems = (() => {
   const INK = '#2a2f3d';
   let shellImgs = null;
 
@@ -74,30 +74,141 @@ const ShellPuzzle = (() => {
     for (const [x, y] of RED) g.drawImage(shellImgs.red, x, y, 30, 26);
   }
 
-  const run = function* (D) {
-    yield D.overlay(closeup);
-    yield D.stage(40, 'normal', '[You crouch beside the rock and look closer. Shells are scattered across the top.]');
-    yield D.say(41, 'X', 'normal', 'Look closely. Some of the shells are blue and some are red.');
-    yield D.say(42, 'X', 'normal', 'Tell me how many there are in total.');
-    for (;;) {
-      const n = yield D.ask('How many shells are there in total?');
-      if (n === 7) break;
-      if (n === 3 || n === 4) yield D.say(43, 'X', 'normal', "That's only one colour. Count both groups.");
-      else yield D.say(44, 'X', 'worried', 'Not quite. Count each colour, then put the groups together.');
-    }
-    yield D.say(45, 'X', 'happy', 'Good. Now take this scroll.');
-    yield D.hide();
-    yield D.overlay(null);
-    yield D.call(() => { Game.puzzle.solved = true; Game.flags.scroll = true; });
-    yield D.itemGet({ name: 'Scroll', lines: [] });
-    yield D.overlay(null);
-    yield D.say(46, 'X', 'normal', 'It stores all your knowledge, so you can always check it.');
-    yield D.call(() => { Options.setHighlight(true); Guide.arm(); });                      // the corner button starts flashing now
-    yield D.sayPassive(47, 'X', 'happy', 'Click the options button in the upper left corner.');
-    yield D.waitOptions();
-    yield D.guide();                                                     // X narrates the menu while you try it
-    yield D.hide();
+
+  // the tide pool: dark rim, water, 5 starfish clinging on and 3 pale ones being carried off by a wave
+  const STARS = [[96, 50], [124, 66], [146, 36], [186, 62], [114, 34]];
+  const GHOSTS = [[216, 38], [236, 56], [208, 68]];
+  function tideCloseup(g) {
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = 'rgba(8,12,32,0.55)';
+    g.fillRect(0, 0, 320, 180);
+    UI.frame(g, 42, 6, 236, 94);
+    const cx = 160, cy = 53;
+    ell(g, 'rgba(0,0,0,0.25)', cx + 2, cy + 6, 106, 40);
+    ell(g, INK, cx, cy, 106, 40);
+    ell(g, '#6b7080', cx, cy, 104, 38);
+    ell(g, '#8d92a0', cx, cy - 1, 99, 34);
+    ell(g, '#2f86d6', cx, cy, 94, 31);
+    ell(g, '#3a9ae0', cx - 4, cy - 2, 86, 26);
+    ell(g, '#5cc8f2', cx - 14, cy - 8, 52, 12);
+    g.fillStyle = '#bfe3ff';
+    for (let i = 0; i < 6; i++) g.fillRect(cx - 70 + i * 22, cy + 14 + (i % 2) * 5, 10, 1);
+    g.fillStyle = '#e8f6ff';                                   // the wave coming in from the right
+    for (let k = 0; k < 4; k++) for (let y = -26; y <= 26; y += 2) g.fillRect(cx + 54 + k * 5 + Math.round(Math.sin(y / 5 + k) * 2), cy + y, 2, 1);
+    for (const [x, y] of STARS) g.drawImage(Content.starfish(11, false), x - 12, y - 12);
+    g.globalAlpha = 0.85;
+    for (const [x, y] of GHOSTS) g.drawImage(Content.starfish(11, true), x - 12, y - 12);
+    g.globalAlpha = 1;
+  }
+
+  const DEFS = {
+    shells: {
+      needs: null, prompt: 'E: Look closer',
+      picture: closeup,
+      intro: [
+        ['stage', 40, 'normal', '[You crouch beside the rock and look closer. Shells are scattered across the top.]'],
+        ['say', 41, 'normal', 'Look closely. Some of the shells are blue and some are red.'],
+        ['say', 42, 'normal', 'Tell me how many there are in total.'],
+      ],
+      ask: 'How many shells are there in total?',
+      answer: 7,
+      wrong: (n) => (n === 3 || n === 4 ? [43, 'normal', "That's only one colour. Count both groups."]
+        : [44, 'worried', 'Not quite. Count each colour, then put the groups together.']),
+      * reward(D) {
+        yield D.say(45, 'X', 'happy', 'Good. Now take this scroll.');
+        yield D.hide();
+        yield D.overlay(null);
+        yield D.call(() => complete('shells', { entry: 'addition' }));
+        yield D.itemGet({ name: 'Scroll' });
+        yield D.overlay(null);
+        yield D.say(46, 'X', 'normal', 'It stores all your knowledge, so you can always check it.');
+        yield D.call(() => { Options.setHighlight(true); Guide.arm(); });                  // the corner button starts flashing now
+        yield D.sayPassive(47, 'X', 'happy', 'Click the options button in the upper left corner.');
+        yield D.waitOptions();
+        yield D.guide();                                                 // X narrates the menu while you try it
+        yield D.hide();
+      },
+    },
+    tide: {
+      needs: 'shells', prompt: 'E: Look closer',
+      picture: tideCloseup,
+      intro: [
+        ['stage', 80, 'normal', '[You kneel by the tide pool. Starfish cling to the rocks, and a wave is rolling in.]'],
+        ['say', 81, 'normal', 'There were 8 starfish in this pool.'],
+        ['say', 82, 'normal', 'Then a wave came in and washed 3 of them away.'],
+        ['say', 83, 'normal', 'How many are left?'],
+      ],
+      ask: 'How many starfish are left?',
+      answer: 5,
+      wrong: (n) => (n === 8 ? [84, 'normal', "That's how many there were at the start. Some got washed away."]
+        : n === 3 ? [88, 'normal', "That's how many left. How many are still here?"]
+        : n === 11 ? [89, 'worried', "That's adding them up. Washed away means take away."]
+        : [90, 'worried', 'Not quite. Start with 8 and take away the 3 that left.']),
+      * reward(D) {
+        yield D.say(85, 'X', 'happy', 'Good. 8 take away 3 leaves 5.');
+        yield D.hide();
+        yield D.overlay(null);
+        yield D.call(() => complete('tide', { entry: 'subtraction', item: 'starfish' }));
+        yield D.itemGet({ name: 'Starfish', sprite: Content.sprite('starfish') });
+        yield D.overlay(null);
+        yield D.say(86, 'X', 'happy', 'That one washed back in. Keep it, it goes in your inventory.');
+        yield D.say(87, 'X', 'normal', "I've added what you just learned to your scroll.");
+        yield D.hide();
+      },
+    },
   };
 
-  return { run, closeup };
+  // mark a problem solved and hand over what it gives
+  function complete(id, gives) {
+    const P = Game.progress;
+    P.solved[id] = true;
+    if (gives.entry && !P.entries.includes(gives.entry)) { P.entries.push(gives.entry); Game.flags.scroll = true; }
+    if (gives.item && !P.items.includes(gives.item)) P.items.push(gives.item);
+  }
+
+  const available = (id) => {
+    const d = DEFS[id];
+    return !!d && !Game.progress.solved[id] && (!d.needs || !!Game.progress.solved[d.needs]);
+  };
+
+  // the cutscene that plays when you look closer at problem `id`
+  function player(id) {
+    const d = DEFS[id];
+    return {
+      run: function* (D) {
+        yield D.overlay(d.picture);
+        for (const [kind, n, face, text] of d.intro) yield kind === 'stage' ? D.stage(n, face, text) : D.say(n, 'X', face, text);
+        for (;;) {
+          const n = yield D.ask(d.ask);
+          if (n === d.answer) break;
+          const [wn, wf, wt] = d.wrong(n);
+          yield D.say(wn, 'X', wf, wt);
+        }
+        yield* d.reward(D);
+      },
+    };
+  }
+
+  // little extras drawn on the world objects that hold a problem; returns true if it drew the whole object
+  function drawObject(g, o, rx, ry) {
+    if (o.special === 'shells') {
+      g.fillStyle = '#f4f7ff';
+      for (const [dx, dy] of [[-5, -7], [0, -9], [4, -6]]) g.fillRect(rx + dx, ry + dy, 2, 2);
+      g.fillStyle = '#3b6fe0';
+      for (const [dx, dy] of [[-5, -7], [0, -9], [4, -6]]) g.fillRect(rx + dx, ry + dy, 1, 1);
+      g.fillStyle = '#e0453d';
+      for (const [dx, dy] of [[-3, -5], [2, -7], [5, -4], [-1, -4]]) g.fillRect(rx + dx, ry + dy, 2, 2);
+    } else if (o.type === 'pool') {
+      ell(g, '#4b5160', rx, ry - 2, 9, 5);
+      ell(g, '#8d92a0', rx, ry - 3, 8, 4);
+      ell(g, '#3a9ae0', rx, ry - 3, 6, 3);
+      g.fillStyle = '#7fd8f7'; g.fillRect(rx - 4, ry - 4, 3, 1);
+      g.fillStyle = '#f28c3a';
+      for (const [dx, dy] of [[-4, -3], [-1, -2], [2, -4], [4, -2], [0, -5]]) g.fillRect(rx + dx, ry + dy, 1, 1);
+      return true;
+    }
+    return false;
+  }
+
+  return { defs: DEFS, available, player, complete, drawObject, closeup };
 })();
