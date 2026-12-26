@@ -32,6 +32,7 @@ const Guide = (() => {
   }
 
   function start() {
+    Game.flags.menuUnlocked = true;
     active = true; armed = false; pending = null; hoverId = null; intro = 1; phase = 'explore'; speaking = null; hint = false; heard = {};
     explain();
   }

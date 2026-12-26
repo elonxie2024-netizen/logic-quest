@@ -14,7 +14,7 @@ const Game = (() => {
   const cam = { x: 0, y: 0 };
   let dust = [], prints = [], dustSide = 1, lastFrame = 0;
   const puzzle = { solved: false };
-  const flags = { scroll: false };
+  const flags = { scroll: false, menuUnlocked: false }; // menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
   let nearRock = null, wantLook = false;
 
   function build() {
@@ -48,7 +48,7 @@ const Game = (() => {
     p.dir = 3; p.frame = 0; p.walk = 0; p.moving = false; p.pose = null;
     for (const k of Object.keys(actors)) delete actors[k];
     keys = {}; dust = []; prints = []; lastFrame = 0;
-    puzzle.solved = false; flags.scroll = false;
+    puzzle.solved = false; flags.scroll = false; flags.menuUnlocked = false;
     snapCamera();
     active = true;
     Sound.setMusicLevel(0.4);

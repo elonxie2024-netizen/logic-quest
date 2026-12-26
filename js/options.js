@@ -12,12 +12,13 @@ const Options = (() => {
   let invT = null; // when the inventory screen opened, for typing X's line
   let highlight = false; // the corner button glows yellow until it is first opened
 
+  const unlocked = () => !!Game.flags.menuUnlocked;
   const rootItems = () => [
     { id: 'resume', label: 'RESUME', enabled: true },
     ...(Cutscene.isActive() ? [{ id: 'skip', label: 'SKIP CUTSCENE', enabled: true }] : []),
-    { id: 'scroll', label: Game.flags.scroll ? 'SCROLL' : '?', enabled: !!Game.flags.scroll },
-    { id: 'inventory', label: 'INVENTORY', enabled: true },
-    { id: 'map', label: 'MAP', enabled: true },
+    { id: 'scroll', label: unlocked() ? 'SCROLL' : '?', enabled: unlocked() },
+    { id: 'inventory', label: unlocked() ? 'INVENTORY' : '?', enabled: unlocked() },
+    { id: 'map', label: unlocked() ? 'MAP' : '?', enabled: unlocked() },
     { id: 'controls', label: 'CONTROLS', enabled: true },
     { id: 'settings', label: 'SETTINGS', enabled: true },
     { id: 'menu', label: 'MAIN MENU', enabled: true },
