@@ -313,8 +313,17 @@ const Game = (() => {
       g.fillRect(Math.round(d.x) - cx, Math.round(d.y) - cy, s, s);
     }
     g.globalAlpha = 1;
+    // a yellow arrow bobs over the puzzle that's ready to solve; up close the E prompt takes its place
+    if (!Cutscene.isActive()) {
+      for (const o of World.objects) {
+        if (!o.special || o === nearSpot || !Problems.available(o.special)) continue;
+        const ax = Math.round(o.x) - cx, ay = Math.round(o.y) - cy - (o.type === 'palm' ? 45 : 24) + Math.round(Math.sin(t * 4) * 2);
+        for (let i = 0; i < 6; i++) { g.fillStyle = '#0a0e26'; g.fillRect(ax - 5 + i, ay - 1 + i, 11 - i * 2, 2); }
+        for (let i = 0; i < 5; i++) { g.fillStyle = i === 0 ? '#ffe98a' : '#ffd23f'; g.fillRect(ax - 4 + i, ay + i, 9 - i * 2, 1); }
+      }
+    }
     if (nearSpot) {
-      const ry = Math.round(nearSpot.y) - cy - (nearSpot.type === 'palm' ? 54 : 24) + (Math.floor(t * 3) % 2);
+      const ry = Math.round(nearSpot.y) - cy - (nearSpot.type === 'palm' ? 45 : 24) + (Math.floor(t * 3) % 2);
       PixelFont.draw(g, Problems.defs[nearSpot.special].prompt, Math.round(nearSpot.x) - cx, ry, { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
     }
     if (nearBoat) {
