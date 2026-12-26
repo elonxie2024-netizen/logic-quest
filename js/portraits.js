@@ -50,9 +50,8 @@ const Portraits = (() => {
     for (let d = 1; d <= drop; d++) f.push([24 - d, 29 + d, 1, 1], [27 + d, 29 + d, 1, 1]);
     FACES['frown' + k] = f;
   }
-  // reading: half-closed eyes moving along a line; glance: just the eyes come up
+  // reading: half-closed eyes moving along a line
   for (let i = 0; i < 3; i++) FACES['read' + i] = [[20 + i, 25, 2, 2], [27 + i, 25, 2, 2], [20, 23, 3, 1], [28, 23, 3, 1], [24, 29, 4, 1]];
-  FACES.glance = [[21, 23, 2, 3], [28, 23, 2, 3], [24, 29, 4, 1]];
   const COLORS = { w: WHITE, p: PINK };
 
   function build(face) {

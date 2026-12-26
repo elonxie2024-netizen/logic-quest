@@ -2,10 +2,10 @@
 // so "replace line 20" is a one-line change. Open the game with ?lines in the address to see them on screen.
 // Math inside dialogue is written between {{ and }} in plain text and drawn as proper notation.
 // What you see as you wake: your eyes blink open and someone is standing over you, reading a torn page as if it were
-// the morning paper. He glances over, carries on reading, realises, folds it away. No words; it is all in the picture.
+// the morning paper. He sees you're awake and folds it away. About 3 seconds. No words; it is all in the picture.
 const WakeView = (() => {
-  const LIDS = [[0, 0], [0.9, 0], [1.7, 0.4], [2.1, 0.32], [2.4, 0], [2.6, 0], [3.5, 1.6]];   // [time, how open]
-  const GLANCE = 6.4, BACK = 6.95, REALISE = 8.1, FOLD = 8.8, DONE = 9.9;
+  const LIDS = [[0, 0], [0.12, 0], [0.38, 0.45], [0.52, 0.15], [0.95, 1.6]];   // [time, how open]
+  const REALISE = 1.35, FOLD = 1.6, FOLDING = 1.4, DONE = 3.1;
   let k = 0, page = null, palm = null;
 
   function lids() {
@@ -16,10 +16,9 @@ const WakeView = (() => {
     return 1.6;
   }
   function face() {
-    if (k >= FOLD + 0.55) return 'normal';
+    if (k >= FOLD + 0.7) return 'normal';
     if (k >= REALISE) return 'surprised';
-    if (k >= GLANCE && k < BACK) return 'glance';
-    return 'read' + [0, 1, 2, 2, 0, 1, 2, 2][Math.floor(k * 2.6) % 8];                         // along a line, and on to the next
+    return 'read' + [0, 1, 2, 2, 0, 1, 2, 2][Math.floor(k * 6) % 8];                         // along a line, and on to the next
   }
 
   function draw(g) {
@@ -42,17 +41,19 @@ const WakeView = (() => {
     const px = 118, py = 40 + Math.round(Math.sin(k * 1.3));                                  // he sways a little, quite at ease
     g.fillStyle = 'rgba(120,90,30,0.35)'; g.fillRect(px + 4, 143, 98, 5); g.fillRect(px + 14, 148, 78, 2);
     // the page: held up in front, then folded in half, in half again, and tucked away behind him
-    const f = Math.max(0, Math.min(1, (k - FOLD) / 0.9));
+    const f = Math.max(0, Math.min(1, (k - FOLD) / FOLDING));
     const drawPage = () => {
       if (f >= 1) return;
       const rustle = k % 2.7 < 0.12 ? -1 : 0;
-      const w = f < 0.2 ? 84 : f < 0.4 ? 42 : 24, h = f < 0.3 ? 72 : f < 0.5 ? 36 : 24;
-      const slide = Math.max(0, (f - 0.5) / 0.5);
-      g.drawImage(page, Math.round(px + 52 - w / 2 + slide * 22), Math.round(py + 57 + (72 - h) / 3 + rustle + slide * 6), w, h);
+      const part = (a, b) => { const u = Math.max(0, Math.min(1, (f - a) / (b - a))); return u * u * (3 - 2 * u); };
+      const slide = part(0.68, 1);                                                             // up behind the thick stroke, out of sight
+      const w = Math.round(84 - 42 * part(0, 0.18) - 21 * part(0.46, 0.62) - 9 * slide), h = Math.round(72 - 36 * part(0.23, 0.41) - 22 * slide);   // three folds
+      const mx = px + 52 + slide * 20, my = py + 93 - (72 - h) / 6 * (1 - slide) - slide * 21;
+      g.drawImage(page, Math.round(mx - w / 2), Math.round(my - h / 2 + rustle), w, h);
     };
-    if (f > 0.7) drawPage();
+    if (f > 0.68) drawPage();
     g.save(); g.translate(px, py); g.scale(2, 2); Portraits.draw(g, face(), 0, 0); g.restore();
-    if (f <= 0.7) drawPage();
+    if (f <= 0.68) drawPage();
 
     const o = lids();                                                                         // your eyelids
     if (o < 1.6) {
@@ -63,7 +64,7 @@ const WakeView = (() => {
       }
     }
   }
-  return { draw, step: () => ({ init() { k = 0; }, update(dt) { const was = k; k += dt; if (was < FOLD && k >= FOLD) Sound.move(); return k >= DONE; } }) };
+  return { draw, step: () => ({ init() { k = 0; }, update(dt) { const was = k; k += dt; for (const c of [0, 0.23, 0.46]) if (was < FOLD + c * FOLDING && k >= FOLD + c * FOLDING) Sound.move(); return k >= DONE; } }) };
 })();
 
 const Opening = {
