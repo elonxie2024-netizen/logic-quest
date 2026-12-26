@@ -78,7 +78,7 @@ const Problems = (() => {
   // the tide pool: dark rim, water, 5 starfish clinging on and 3 pale ones being carried off by a wave
   const STARS = [[96, 50], [124, 66], [146, 36], [186, 62], [114, 34]];
   const GHOSTS = [[216, 38], [236, 56], [208, 68]];
-  function tideCloseup(g) {
+  function tideCloseup(g, early) {
     g.imageSmoothingEnabled = false;
     g.fillStyle = 'rgba(8,12,32,0.55)';
     g.fillRect(0, 0, 320, 180);
@@ -93,11 +93,13 @@ const Problems = (() => {
     ell(g, '#5cc8f2', cx - 14, cy - 8, 52, 12);
     g.fillStyle = '#bfe3ff';
     for (let i = 0; i < 6; i++) g.fillRect(cx - 70 + i * 22, cy + 14 + (i % 2) * 5, 10, 1);
-    g.fillStyle = '#e8f6ff';                                   // the wave coming in from the right
-    for (let k = 0; k < 4; k++) for (let y = -26; y <= 26; y += 2) g.fillRect(cx + 54 + k * 5 + Math.round(Math.sin(y / 5 + k) * 2), cy + y, 2, 1);
+    if (!early) {                                              // the wave coming in from the right
+      g.fillStyle = '#e8f6ff';
+      for (let k = 0; k < 4; k++) for (let y = -26; y <= 26; y += 2) g.fillRect(cx + 54 + k * 5 + Math.round(Math.sin(y / 5 + k) * 2), cy + y, 2, 1);
+    }
     for (const [x, y] of STARS) g.drawImage(Content.starfish(11, false), x - 12, y - 12);
-    g.globalAlpha = 0.85;
-    for (const [x, y] of GHOSTS) g.drawImage(Content.starfish(11, true), x - 12, y - 12);
+    g.globalAlpha = early ? 1 : 0.85;                          // too early: all 8 are still there
+    for (const [x, y] of GHOSTS) g.drawImage(Content.starfish(11, false), x - 12, y - 12);
     g.globalAlpha = 1;
   }
 
@@ -175,6 +177,7 @@ const Problems = (() => {
   function player(id) {
     const d = DEFS[id];
     if (Game.progress.solved[id]) return Talk.revisit(id, d.picture);   // already solved: X just comments
+    if (d.needs && !Game.progress.solved[d.needs]) return Talk.tooEarly(id, (g) => d.picture(g, true));   // not unlocked yet: X steers you away
     return {
       run: function* (D) {
         yield D.overlay(d.picture);

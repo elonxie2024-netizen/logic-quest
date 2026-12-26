@@ -127,9 +127,9 @@ const Game = (() => {
     nearSpot = null;
     if (!locked) {
       for (const o of World.objects) {
-        // problem spots stay usable after they're solved (X just comments), but not before they unlock
+        // problem spots stay usable before and after: too early or already solved, X just comments
         const d = o.special && Problems.defs[o.special];
-        if (d && (!d.needs || progress.solved[d.needs]) && Math.hypot(p.x - o.x, p.y - o.y) < 22) { nearSpot = o; break; }
+        if (d && Math.hypot(p.x - o.x, p.y - o.y) < 22) { nearSpot = o; break; }
       }
     }
     nearX = null;

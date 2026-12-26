@@ -18,6 +18,12 @@ const Talk = (() => {
       ['happy', 'Eight take away three. A fine piece of work.'],
       ['normal', 'The starfish seem pleased with you. Hard to tell. They never say.'],
     ] },
+    // looking at a spot before it unlocks (160s)
+    early_tide: { base: 160, lines: [
+      ['normal', "Oh, don't worry about that yet. Come over here."],
+      ['normal', "That can wait. Come over here first."],
+      ['worried', 'Not yet. Come over here, please.'],
+    ] },
     // pressing E next to X: recap plus a nudge (120s, 130s, 140s)
     chat_start: { base: 120, lines: [
       ['normal', 'There is a rock nearby with shells on top. Go and have a look.'],
@@ -68,6 +74,19 @@ const Talk = (() => {
     };
   }
 
+  // look at a spot too early: the untouched picture, and X steers you away
+  function tooEarly(id, picture) {
+    return {
+      run: function* (D) {
+        yield D.overlay(picture);
+        const [n, face, text] = pick('early_' + id);
+        yield D.say(n, 'X', face, text);
+        yield D.hide();
+        yield D.overlay(null);
+      },
+    };
+  }
+
   // which recap fits where you are
   function situation() {
     const S = Game.progress.solved;
@@ -90,5 +109,5 @@ const Talk = (() => {
     };
   }
 
-  return { revisit, chat, pools: POOLS };
+  return { revisit, tooEarly, chat, pools: POOLS };
 })();
