@@ -244,6 +244,18 @@ const Game = (() => {
     }
   }
 
+  // a small yellow triangle with a dark edge, (x, y) at the middle of it, nudged by bob along the way it points
+  function drawArrow(g, x, y, dir, bob) {
+    const side = dir === 'left' || dir === 'right', back = dir === 'left' || dir === 'up';
+    const px = (along, across, len, wide, col) => {            // along: 0 = the wide end .. 4 = the tip
+      const p = back ? 3 - along - len : along - 2;
+      g.fillStyle = col;
+      if (side) g.fillRect(x + bob + p, y + across, len, wide); else g.fillRect(x + across, y + bob + p + 2, wide, len);
+    };
+    for (let i = 0; i < 6; i++) px(i - 1, i - 5, 2, 11 - i * 2, '#0a0e26');
+    for (let i = 0; i < 5; i++) px(i, i - 4, 1, 9 - i * 2, i === 0 ? '#ffe98a' : '#ffd23f');
+  }
+
   function draw(g, t) {
     g.imageSmoothingEnabled = false;
     const cx = Math.round(cam.x), cy = Math.round(cam.y);
@@ -314,13 +326,16 @@ const Game = (() => {
       g.fillRect(Math.round(d.x) - cx, Math.round(d.y) - cy, s, s);
     }
     g.globalAlpha = 1;
-    // a yellow arrow bobs over the puzzle that's ready to solve; up close the E prompt takes its place
+    // a yellow arrow bobs over the puzzle that's ready to solve; up close the E prompt takes its place. While that
+    // puzzle is off screen the arrow waits at the edge, pointing the way, and turns downward right where it is
+    // once the real spot scrolls into view.
     if (!Cutscene.isActive()) {
       for (const o of World.objects) {
         if (!o.special || o === nearSpot || !Problems.available(o.special)) continue;
-        const ax = Math.round(o.x) - cx, ay = Math.round(o.y) - cy - (o.type === 'palm' ? 45 : 24) + Math.round(Math.sin(t * 4) * 2);
-        for (let i = 0; i < 6; i++) { g.fillStyle = '#0a0e26'; g.fillRect(ax - 5 + i, ay - 1 + i, 11 - i * 2, 2); }
-        for (let i = 0; i < 5; i++) { g.fillStyle = i === 0 ? '#ffe98a' : '#ffd23f'; g.fillRect(ax - 4 + i, ay + i, 9 - i * 2, 1); }
+        const x = Math.round(o.x) - cx, y = Math.round(o.y) - cy - (o.type === 'palm' ? 45 : 24);
+        const ax = Math.max(12, Math.min(VW - 12, x)), ay = Math.max(34, Math.min(VH - 14, y));   // 34: clear of the options button
+        const dir = x < ax ? 'left' : x > ax ? 'right' : o.y - cy < 8 ? 'up' : 'down';
+        drawArrow(g, ax, ay, dir, Math.round(Math.sin(t * 4) * 2));
       }
     }
     if (nearSpot) {
