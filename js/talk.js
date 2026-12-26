@@ -18,7 +18,16 @@ const Talk = (() => {
       ['happy', 'Eight take away three. A fine piece of work.'],
       ['normal', 'The starfish seem pleased with you. Hard to tell. They never say.'],
     ] },
+    revisit_palms: { base: 114, lines: [
+      ['happy', 'Three trees, 4 coconuts each. Still 12.'],
+      ['normal', 'You could count them one at a time. You found something faster.'],
+      ['normal', 'I would not stand directly under those.'],
+    ] },
     // looking at a spot before it unlocks (160s)
+    early_palms: { base: 163, lines: [
+      ['normal', "Those will still be there later. There's something to do first."],
+      ['normal', 'Not those yet. One thing at a time.'],
+    ] },
     early_tide: { base: 160, lines: [
       ['normal', "Oh, don't worry about that yet. Come over here."],
       ['normal', "That can wait. Come over here first."],
@@ -35,10 +44,14 @@ const Talk = (() => {
       ['normal', 'That was addition. The scroll remembers it for you. Try the tide pool on the left.'],
       ['happy', 'Good work with the shells. The tide pool is further along the beach, to the left.'],
     ] },
+    chat_tide: { base: 134, lines: [
+      ['happy', 'You took 3 away from 8 and brought a starfish home. Have a look at the three palm trees on the right.'],
+      ['normal', 'Addition and subtraction are both on your scroll. The palm trees along the beach to the right are next.'],
+    ] },
     chat_done: { base: 140, lines: [
-      ['happy', 'You took 3 away from 8 and brought a starfish home. Subtraction is on your scroll now.'],
-      ['normal', 'Addition and subtraction both done. That is everything on this beach for now.'],
-      ['happy', 'The scroll has two pages and your bag has a starfish in it. Not bad for someone who forgot everything.'],
+      ['happy', 'You saw 3 groups of 4 instead of 12 separate coconuts. That is the logical thing to do.'],
+      ['normal', 'Shells, starfish, coconuts. That is everything on this beach for now.'],
+      ['happy', 'Three pages in your scroll. Not bad for someone who forgot everything.'],
     ] },
     // asking again straight away; these go in order and the last one stays (150s)
     again: { base: 150, lines: [
@@ -90,7 +103,7 @@ const Talk = (() => {
   // which recap fits where you are
   function situation() {
     const S = Game.progress.solved;
-    return S.tide ? 'chat_done' : S.shells ? 'chat_shells' : 'chat_start';
+    return S.palms ? 'chat_done' : S.tide ? 'chat_tide' : S.shells ? 'chat_shells' : 'chat_start';
   }
 
   function chat() {

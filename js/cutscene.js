@@ -45,6 +45,11 @@ const Cutscene = (() => {
       init() { Dialogue.ask(prompt); },
       update() { const a = Dialogue.takeAnswer(); if (a === null) return false; this.result = a; return true; },
     }),
+    quiz: (prompt, options) => ({
+      result: null,
+      init() { Dialogue.quiz(prompt, options); },
+      update() { const a = Dialogue.takeAnswer(); if (a === null) return false; this.result = a; return true; },
+    }),
     call: (fn) => ({ update() { fn(); return true; } }),
     // instant, non-yielding helpers
     setFade(v) { fade = v; },

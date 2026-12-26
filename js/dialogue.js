@@ -18,6 +18,28 @@ const Dialogue = (() => {
   let inputVal = '', answer = null, askPrompt = '';
   function ask(prompt) { open = true; mode = 'input'; askPrompt = prompt; inputVal = ''; answer = null; consumed = false; }
 
+  // multiple choice: up to four numbers as buttons in a 2x2 grid. options: [{ v, off }]; an `off` one was already
+  // tried and can't be picked. Nothing is selected at first, so a stray Enter never answers for you.
+  let quizOpts = [], quizPrompt = '';
+  const QB = (i) => ({ x: TX + (i % 2) * 118, y: TY + 13 + (i >> 1) * 20, w: 112, h: 16 });
+  const quizAt = (p) => quizOpts.findIndex((o, i) => { const b = QB(i); return !o.off && p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h; });
+  function quiz(prompt, opts) { open = true; mode = 'quiz'; quizPrompt = prompt; quizOpts = opts; sel = -1; answer = null; consumed = false; }
+  function quizPick(i) {
+    if (answer !== null || !quizOpts[i] || quizOpts[i].off) return;
+    sel = i; answer = quizOpts[i].v; Sound.select();
+  }
+  function quizMove(dx, dy) {
+    const live = quizOpts.map((o, i) => i).filter((i) => !quizOpts[i].off);
+    if (!live.length) return;
+    if (sel < 0) sel = live[0];
+    else {
+      // the button that way, or else the next one still available
+      const t = (((sel & 1) + dx + 2) % 2) + (((sel >> 1) + dy + 2) % 2) * 2;
+      sel = live.includes(t) ? t : live[(live.indexOf(sel) + (dx + dy > 0 ? 1 : live.length - 1)) % live.length];
+    }
+    Sound.move();
+  }
+
   function layout(textStr) {
     board = null;
     const parts = textStr.split(/\{\{(.+?)\}\}/);
@@ -88,7 +110,7 @@ const Dialogue = (() => {
   }
 
   function advance() {
-    if (!open || mode === 'input') return;
+    if (!open || mode === 'input' || mode === 'quiz') return;
     if (mode === 'choice') { if (options[sel].done) return; picked = sel; Sound.select(); return; }
     if (!finished) { shown = total; finished = true; return; }
     consumed = true;
@@ -122,6 +144,17 @@ const Dialogue = (() => {
         e.preventDefault();
         return;
       }
+      if (mode === 'quiz') {
+        if (/^[1-4]$/.test(e.key)) quizPick(+e.key - 1);
+        else if (c === 'ArrowLeft' || c === 'KeyA') quizMove(-1, 0);
+        else if (c === 'ArrowRight' || c === 'KeyD') quizMove(1, 0);
+        else if (c === 'ArrowUp' || c === 'KeyW') quizMove(0, -1);
+        else if (c === 'ArrowDown' || c === 'KeyS') quizMove(0, 1);
+        else if (c === 'Enter' || c === 'NumpadEnter' || c === 'Space' || c === 'KeyZ') { if (!e.repeat) quizPick(sel); }
+        else return;
+        e.preventDefault();
+        return;
+      }
       if (c === 'Enter' || c === 'Space' || c === 'KeyZ') advance();
       else if (c === 'ArrowUp' || c === 'KeyW') move(-1);
       else if (c === 'ArrowDown' || c === 'KeyS') move(1);
@@ -133,8 +166,9 @@ const Dialogue = (() => {
       return { x: (e.clientX - r.left) * 320 / r.width, y: (e.clientY - r.top) * 180 / r.height };
     };
     canvas.addEventListener('mousemove', (e) => {
-      if (!open || mode !== 'choice' || (Options.isOpen() && !Options.isGuided())) return;
+      if (!open || (mode !== 'choice' && mode !== 'quiz') || (Options.isOpen() && !Options.isGuided())) return;
       const p = toCanvas(e);
+      if (mode === 'quiz') { const i = quizAt(p); if (i >= 0 && i !== sel) { sel = i; Sound.move(); } return; }
       const r = rects.find((q) => p.x >= q.x && p.x < q.x + q.w && p.y >= q.y - 2 && p.y < q.y + q.h + 2);
       if (r && sel !== r.idx) { sel = r.idx; Sound.move(); }
     });
@@ -142,6 +176,7 @@ const Dialogue = (() => {
       if (!open || (Options.isOpen() && !Options.isGuided())) return;
       const p = toCanvas(e);
       if (Options.inButton(p)) return;
+      if (mode === 'quiz') { quizPick(quizAt(p)); return; }
       if (mode === 'choice') {
         const r = rects.find((q) => p.x >= q.x && p.x < q.x + q.w && p.y >= q.y - 2 && p.y < q.y + q.h + 2);
         if (r) { sel = r.idx; advance(); }
@@ -214,6 +249,18 @@ const Dialogue = (() => {
       PixelFont.draw(g, inputVal, TX + 6, TY + 20, { color: '#ffd23f', shadow: sh, so: 1 });
       if (Math.floor(t * 2) % 2 === 0) { g.fillStyle = '#ffd23f'; g.fillRect(TX + 6 + inputVal.length * 6, TY + 27, 5, 1); }
       PixelFont.draw(g, 'Type a number, then press Enter', TX, TY + 36, { color: '#8a93c8', scale: S });
+    } else if (mode === 'quiz') {
+      PixelFont.draw(g, quizPrompt, TX, TY, { color: body, shadow: sh, so: S, scale: S });
+      quizOpts.forEach((o, i) => {
+        const b = QB(i), on = i === sel && !o.off;
+        g.fillStyle = o.off ? '#2a2f4a' : on ? '#ffd23f' : '#8a93c8';
+        g.fillRect(b.x, b.y, b.w, b.h);
+        g.fillStyle = o.off ? '#161a30' : on ? '#2b3a80' : '#1d2658';
+        g.fillRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+        PixelFont.draw(g, String(i + 1), b.x + 5, b.y + 5.5, { color: o.off ? '#3a4066' : '#8a93c8', scale: S });
+        PixelFont.draw(g, String(o.v), b.x + b.w / 2, b.y + 5, { align: 'center', color: o.off ? '#4a5078' : on ? '#ffd23f' : body, shadow: sh, so: 1 });
+      });
+      PixelFont.draw(g, 'Click one, or press 1 to 4', TX, TY + 53, { color: '#8a93c8', scale: S });
     } else {
       rects = [];
       let oy = TY + 2;
@@ -253,7 +300,7 @@ const Dialogue = (() => {
   }
 
   return {
-    init, say, choose, ask, takeAnswer() { const a = answer; answer = null; return a; }, advance, update, draw,
+    init, say, choose, ask, quiz, takeAnswer() { const a = answer; answer = null; return a; }, advance, update, draw,
     hide() { open = false; },
     isOpen: () => open, natural: () => natural,
     mode: () => mode,

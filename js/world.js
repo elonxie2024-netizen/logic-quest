@@ -165,6 +165,30 @@ const World = (() => {
         }
       }
     }
+    // the coconut palms: three trees standing together, further along the sand on X's side of the beach.
+    // The middle one holds the problem. Any ordinary plant or rock in the way is cleared.
+    {
+      const trio = [[0, 0], [-24, -3], [24, -4]];
+      let best = null, bestD = 1e9;
+      for (let y = 8; y < H - 8; y += 2) {
+        for (let x = 30; x < W - 30; x += 2) {
+          const d = Math.hypot(x - (spawn.x + 118), y - (spawn.y - 12));
+          if (d >= bestD) continue;
+          if (!trio.every(([ox, oy]) => api.walk(x + ox, y + oy) && api.walk(x + ox, y + oy + 8) && dWat[(y + oy) * W + x + ox] < api.sandWidth(x + ox, y + oy) + 4)) continue;
+          if (objects.some((o) => o.special && Math.hypot(o.x - x, o.y - y) < 60)) continue;
+          best = [x, y]; bestD = d;
+        }
+      }
+      if (best) for (let i = objects.length - 1; i >= 0; i--) {
+        const o = objects[i];
+        if (!o.special && trio.some(([ox, oy]) => Math.hypot(o.x - best[0] - ox, o.y - best[1] - oy) < 26)) objects.splice(i, 1);
+      }
+      if (best) trio.forEach(([ox, oy], i) => {
+        const o = { type: 'palm', x: best[0] + ox, y: best[1] + oy, minD: 26, phase: i, variant: 0, coco: true };
+        if (i === 0) o.special = 'palms';
+        objects.push(o);
+      });
+    }
     api.objects = objects;
 
     const COL = { palm: [-3, -3, 6, 3], tree: [-3, -3, 6, 3], rock: [-6, -4, 12, 4], pool: [-8, -4, 16, 5], bush: [-5, -3, 10, 3] };

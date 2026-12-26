@@ -240,5 +240,5 @@ const Sprites = (() => {
     return out;
   }
 
-  return { build };
+  return { build, palmFrame };
 })();

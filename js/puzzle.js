@@ -103,6 +103,32 @@ const Problems = (() => {
     g.globalAlpha = 1;
   }
 
+  // looking up at the palms: three trees, each with its own bunch of 4 coconuts hanging clear of the trunk
+  const BUNCH = [[-15, 9], [-5, 15], [6, 15], [16, 9]];
+  let palmImg = null;
+  function palmCloseup(g) {
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = 'rgba(8,12,32,0.55)';
+    g.fillRect(0, 0, 320, 180);
+    UI.frame(g, 42, 6, 236, 94);
+    g.save();
+    g.beginPath(); g.rect(44, 8, 232, 90); g.clip();
+    g.fillStyle = '#8fd3f7'; g.fillRect(44, 8, 232, 90);
+    g.fillStyle = '#a9e0fb'; g.fillRect(44, 50, 232, 30);
+    g.fillStyle = '#ffffff';
+    for (const [x, y, w] of [[112, 20, 18], [116, 17, 9], [196, 30, 20], [202, 27, 9]]) g.fillRect(x, y, w, 3);
+    g.fillStyle = '#f2d78b'; g.fillRect(44, 84, 232, 14);
+    g.fillStyle = '#e6c577';
+    for (let i = 0; i < 30; i++) g.fillRect(46 + ((i * 47) % 228), 86 + ((i * 17) % 11), 2, 1);
+    if (!palmImg) palmImg = Sprites.palmFrame(1);
+    for (const x of [84, 160, 236]) {
+      g.drawImage(palmImg, x - 44, 9, 80, 88);
+      const nut = Content.coconut(4);
+      for (const [dx, dy] of BUNCH) g.drawImage(nut, x + dx - 5, 35 + dy - 5);
+    }
+    g.restore();
+  }
+
   const DEFS = {
     shells: {
       needs: null, prompt: 'E: Look closer',
@@ -158,6 +184,33 @@ const Problems = (() => {
         yield D.hide();
       },
     },
+    palms: {
+      needs: 'tide', prompt: 'E: Look closer', reach: 30,
+      picture: palmCloseup,
+      intro: [
+        ['stage', 170, 'normal', '[You look up. Three palm trees lean over the sand, heavy with coconuts.]'],
+        ['say', 171, 'normal', 'Every tree here has the same number of coconuts.'],
+        ['say', 172, 'normal', "I'll give you four answers this time. Three of them are mistakes that are easy to make."],
+      ],
+      ask: 'How many coconuts are there in total?',
+      answer: 12,
+      choices: [7, 8, 12, 16],              // 3 + 4, a tree missed, right, a tree too many
+      wrong: (n) => (n === 7 ? [173, 'normal', "That's 3 and 4 added together. But the 3 is trees and the 4 is coconuts. What are you counting?"]
+        : n === 8 ? [174, 'normal', "That's enough coconuts for two trees. How many trees are there?"]
+        : [175, 'normal', "That's enough coconuts for four trees. How many trees are there?"]),
+      * reward(D) {
+        yield D.say(176, 'X', 'happy', 'Good. 4 and 4 and 4 makes 12.');
+        yield D.say(177, 'X', 'normal', "That's 3 groups of 4. When every group is the same size, there's a shorter way to write it: {{3 * 4}}.");
+        yield D.hide();
+        yield D.overlay(null);
+        yield D.call(() => complete('palms', { entry: 'multiplication', item: 'coconut' }));
+        yield D.itemGet({ name: 'Coconut', sprite: Content.sprite('coconut') });
+        yield D.overlay(null);
+        yield D.say(178, 'X', 'happy', 'That one fell while you were counting. It goes in your inventory.');
+        yield D.say(179, 'X', 'normal', "There's a new page in your scroll, too.");
+        yield D.hide();
+      },
+    },
   };
 
   // mark a problem solved and hand over what it gives
@@ -182,9 +235,13 @@ const Problems = (() => {
       run: function* (D) {
         yield D.overlay(d.picture);
         for (const [kind, n, face, text] of d.intro) yield kind === 'stage' ? D.stage(n, face, text) : D.say(n, 'X', face, text);
+        // multiple choice: shuffled once per visit; an answer that was already wrong is grayed out
+        const opts = d.choices && d.choices.map((v) => ({ v, off: false }));
+        if (opts) for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
         for (;;) {
-          const n = yield D.ask(d.ask);
+          const n = yield opts ? D.quiz(d.ask, opts) : D.ask(d.ask);
           if (n === d.answer) break;
+          if (opts) opts.find((o) => o.v === n).off = true;
           const [wn, wf, wt] = d.wrong(n);
           yield D.say(wn, 'X', wf, wt);
         }
@@ -194,7 +251,15 @@ const Problems = (() => {
   }
 
   // little extras drawn on the world objects that hold a problem; returns true if it drew the whole object
-  function drawObject(g, o, rx, ry) {
+  function drawObject(g, o, rx, ry, sway) {
+    // coconuts under the crown, following it as the palm sways (sway = -1, 0 or 1)
+    if (o.coco) {
+      for (const [dx, dy] of [[-4, 3], [-1, 5], [2, 5], [5, 3]]) {
+        g.fillStyle = '#3a220d'; g.fillRect(rx + 3 + sway + dx - 1, ry - 28 + dy - 1, 3, 3);
+        g.fillStyle = '#9a6530'; g.fillRect(rx + 3 + sway + dx - 1, ry - 28 + dy - 1, 2, 2);
+      }
+      return false;
+    }
     if (o.special === 'shells') {
       g.fillStyle = '#f4f7ff';
       for (const [dx, dy] of [[-5, -7], [0, -9], [4, -6]]) g.fillRect(rx + dx, ry + dy, 2, 2);

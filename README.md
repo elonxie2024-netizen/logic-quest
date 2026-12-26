@@ -2,7 +2,7 @@
 
 A top-down pixel adventure where exploring the world is how you learn math. You wash up on a tutorial island, then travel to a continent of regions (grasslands, desert, forest, mountains and more), each built around a school math topic from Math 6 up to early pre-calc. Wrong answers aren't the end: you can always try again.
 
-**Status: early prototype.** A walkable tutorial island with an opening cutscene, two puzzles, a scroll, an inventory, a map and automatic saving. No regions beyond the island, encounters or Y yet.
+**Status: early prototype.** A walkable tutorial island with an opening cutscene, three puzzles, a scroll, an inventory, a map and automatic saving. No regions beyond the island, encounters or Y yet.
 
 ## Play
 
@@ -24,7 +24,7 @@ Or download the repo and open `index.html` in a browser. There is nothing to ins
 - Title screen with a main menu, settings and credits placeholder
 - A walkable island with a natural coastline, groves of trees, rocks, bushes and a beach
 - Animated water, foam, swaying trees and grass, footsteps, dust and footprints
-- Two puzzles: a shell rock (addition) and, once that is solved, a tide pool (subtraction). Look closer, work it out, type the answer. Each unlocks a page in the scroll.
+- Three puzzles, one after another: a shell rock (addition), a tide pool (subtraction) and coconut palms (multiplication, multiple choice). Each unlocks a page in the scroll. X comments if you look too early or come back later.
 - Solving it earns the scroll (item-get animation), then X walks you through the options menu: hover for a description, click to be asked "Do you want to do this?"
 - In-game options: scroll (one page per thing you have learned, turn pages with the arrows), inventory (X reports on what you carry), map (the island, grey fog beyond), controls and settings
 - Saving: the game saves itself every few seconds, when a scene ends and when you leave. CONTINUE on the title screen picks it up; NEW GAME asks before erasing it
@@ -47,6 +47,7 @@ js/world.js       island shape, terrain, objects, collision data
 js/sprites.js     player and tree/rock/bush sprites
 js/options.js     in-game options: scroll, inventory, map, controls, settings
 js/puzzle.js      every look-closer problem as data, and the engine that plays them
+js/talk.js        what X says when you talk to him, revisit a solved spot, or look at one too early
 js/content.js     scroll entries, items and their pictures
 js/save.js        automatic saving and loading
 js/guide.js       X walking you through the options menu

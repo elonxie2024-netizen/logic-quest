@@ -11,10 +11,15 @@ const Content = (() => {
       topic: 'ARITHMETIC', title: 'Subtraction', eq: '8 - 3 = 5',
       note: ['Take away the ones that left.', 'What is still there is the answer.'],
     },
+    multiplication: {
+      topic: 'ARITHMETIC', title: 'Multiplication', eq: '3 * 4 = 12',
+      note: ['3 groups with 4 in each group.', 'It is the same as 4 + 4 + 4.'],
+    },
   };
 
   const items = {
     starfish: { name: 'Starfish', desc: 'A starfish the wave brought back. It looks pleased about it.' },
+    coconut: { name: 'Coconut', desc: 'It fell while you were counting. The answer is still 12.' },
   };
 
   // dark outline around whatever has been drawn on a canvas
@@ -59,6 +64,32 @@ const Content = (() => {
     return c;
   }
 
+  // a coconut of radius R (game pixels)
+  const cocoCache = {};
+  function coconut(R) {
+    if (cocoCache[R]) return cocoCache[R];
+    const size = 2 * R + 3, mid = size / 2;
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const g = c.getContext('2d');
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const dx = x + 0.5 - mid, dy = y + 0.5 - mid;
+        if (Math.hypot(dx, dy) > R) continue;
+        let col = '#8a5a2b';
+        if (dx + dy > R * 0.6) col = '#6e4520';                                    // shaded lower right
+        else if (Math.hypot(dx + R * 0.4, dy + R * 0.4) < R * 0.3) col = '#c08a4a'; // shine
+        else if (R > 6 && (x * 5 + y * 3) % 7 === 0) col = '#7a4d24';               // husk fibres
+        g.fillStyle = col;
+        g.fillRect(x, y, 1, 1);
+      }
+    }
+    if (R > 6) { g.fillStyle = '#3a220d'; for (const [dx, dy] of [[0, -3], [4, -2], [2, 1]]) g.fillRect(Math.floor(mid) + dx, Math.floor(mid) + dy, 2, 2); }
+    outline(c, '#3a220d');
+    cocoCache[R] = c;
+    return c;
+  }
+
   // an item's picture, 28x26, for the item-get box and the inventory slots
   const sprites = {};
   function sprite(id) {
@@ -66,9 +97,10 @@ const Content = (() => {
     const c = document.createElement('canvas');
     c.width = 28; c.height = 26;
     if (id === 'starfish') c.getContext('2d').drawImage(starfish(11), 1, 0);
+    if (id === 'coconut') c.getContext('2d').drawImage(coconut(11), 1, 0);
     sprites[id] = c;
     return c;
   }
 
-  return { entries, items, sprite, starfish, outline };
+  return { entries, items, sprite, starfish, coconut, outline };
 })();

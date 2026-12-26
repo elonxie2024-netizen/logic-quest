@@ -124,16 +124,20 @@ const Game = (() => {
     if (Cutscene.isActive()) Cutscene.update(dt);
     const locked = Cutscene.isActive(); // during a scene the player can't walk
     // a spot that holds a problem: press E when you're next to it
-    nearSpot = null;
+    // spots stay usable before and after they're solved (X just comments). The closest thing wins, spot or X.
+    nearSpot = null; nearX = null;
     if (!locked) {
+      let best = 1e9;
       for (const o of World.objects) {
-        // problem spots stay usable before and after: too early or already solved, X just comments
         const d = o.special && Problems.defs[o.special];
-        if (d && Math.hypot(p.x - o.x, p.y - o.y) < 22) { nearSpot = o; break; }
+        const dist = d ? Math.hypot(p.x - o.x, p.y - o.y) : 1e9;
+        if (dist < (d && d.reach || 22) && dist < best) { nearSpot = o; best = dist; }
+      }
+      if (flags.introDone && actors.x) {
+        const dist = Math.hypot(p.x - actors.x.x, p.y - actors.x.y);
+        if (dist < 22 && dist < best) { nearX = actors.x; nearSpot = null; }
       }
     }
-    nearX = null;
-    if (!locked && !nearSpot && flags.introDone && actors.x && Math.hypot(p.x - actors.x.x, p.y - actors.x.y) < 22) nearX = actors.x;
     if (wantLook && nearSpot) Cutscene.play(Problems.player(nearSpot.special));
     else if (wantLook && nearX) Cutscene.play(Talk.chat());
     wantLook = false;
@@ -260,7 +264,7 @@ const Game = (() => {
         img = spr[o.type]; [fx, fy] = spr.feet[o.type];
       }
       g.drawImage(img, Math.round(o.x) - fx - cx, Math.round(o.y) - fy - cy);
-      if (o.special) Problems.drawObject(g, o, Math.round(o.x) - cx, Math.round(o.y) - cy);
+      if (o.special || o.coco) Problems.drawObject(g, o, Math.round(o.x) - cx, Math.round(o.y) - cy, [-1, 0, 1, 0][Math.floor(t * 2 + o.phase) % 4]);
     }
 
     for (const d of dust) {
@@ -271,7 +275,7 @@ const Game = (() => {
     }
     g.globalAlpha = 1;
     if (nearSpot) {
-      const ry = Math.round(nearSpot.y) - cy - 24 + (Math.floor(t * 3) % 2);
+      const ry = Math.round(nearSpot.y) - cy - (nearSpot.type === 'palm' ? 54 : 24) + (Math.floor(t * 3) % 2);
       PixelFont.draw(g, Problems.defs[nearSpot.special].prompt, Math.round(nearSpot.x) - cx, ry, { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
     }
     if (nearX) {
