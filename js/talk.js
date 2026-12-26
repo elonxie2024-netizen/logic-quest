@@ -50,7 +50,7 @@ const Talk = (() => {
     ] },
     chat_done: { base: 140, lines: [
       ['happy', 'You saw 3 groups of 4 instead of 12 separate coconuts. That is the logical thing to do.'],
-      ['normal', 'Shells, starfish, coconuts. That is everything on this beach for now.'],
+      ['normal', 'Shells, starfish, coconuts. That is everything on this beach. The boat is ready when you are.'],
       ['happy', 'Three pages in your scroll. Not bad for someone who forgot everything.'],
     ] },
     // asking again straight away; these go in order and the last one stays (150s)

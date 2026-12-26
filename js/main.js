@@ -64,7 +64,7 @@ const App = {
   let last = start;
   let wasInScene = false;
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); // the first frame's timestamp can precede `last`
     last = now;
     const t = Math.max(0, (now - start) / 1000); // the first frame's timestamp can precede `start`
     if (App.mode === 'game') {

@@ -14,8 +14,9 @@ const Game = (() => {
   const cam = { x: 0, y: 0 };
   let dust = [], prints = [], dustSide = 1, lastFrame = 0;
   const progress = { solved: {}, entries: [], items: [] }; // what you've solved, the scroll's pages (by id) and your items (by id)
-  const flags = { scroll: false, menuUnlocked: false, introDone: false }; // menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
-  let nearSpot = null, nearX = null, wantLook = false;
+  const flags = { scroll: false, menuUnlocked: false, introDone: false, boatShown: false }; // boatShown: X has brought his boat in. menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
+  let nearSpot = null, nearX = null, nearBoat = false, wantLook = false, auto = false; // auto: a scene is walking the player
+  let tilt = 0, tiltTo = 0; // a scene can slide the view down toward the water, clear of the dialogue box
 
   function build() {
     if (built) return;
@@ -38,7 +39,7 @@ const Game = (() => {
   // and the world always move together and nothing shimmers.
   function snapCamera() {
     cam.x = Math.max(0, Math.min(World.W - VW, Math.round(p.x) - VW / 2));
-    cam.y = Math.max(0, Math.min(World.H - VH, Math.round(p.y) - VH / 2));
+    cam.y = Math.max(0, Math.min(World.H - VH, Math.round(p.y) - VH / 2 + Math.round(tilt)));
   }
 
   function enter(x, y) {
@@ -49,7 +50,9 @@ const Game = (() => {
     for (const k of Object.keys(actors)) delete actors[k];
     keys = {}; dust = []; prints = []; lastFrame = 0;
     progress.solved = {}; progress.entries = []; progress.items = [];
-    flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false;
+    flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false;
+    Voyage.reset();
+    tilt = tiltTo = 0;
     snapCamera();
     active = true;
     Sound.setMusicLevel(0.4);
@@ -84,6 +87,16 @@ const Game = (() => {
     return false;
   }
 
+  // walk the player for a scene (straight line, no collision); true once there
+  function walkPlayer(x, y, speed, dt) {
+    const dx = x - p.x, dy = y - p.y, dist = Math.hypot(dx, dy);
+    if (dist <= speed * dt) { p.x = x; p.y = y; return true; }
+    p.x += dx / dist * speed * dt; p.y += dy / dist * speed * dt;
+    p.dir = dirToward(0, 0, dx, dy);
+    auto = true;
+    return false;
+  }
+
   // restore a saved game (called right after enter): your place, what you've solved, and X back at the shore
   function load(d) {
     p.x = d.x; p.y = d.y;
@@ -95,6 +108,7 @@ const Game = (() => {
       const s = findStand(World.spawn.x + 30, World.spawn.y + 14);
       showActor('x', s.x, s.y, dirToward(s.x, s.y, p.x, p.y));
     }
+    Voyage.restore();
     snapCamera();
   }
 
@@ -125,7 +139,7 @@ const Game = (() => {
     const locked = Cutscene.isActive(); // during a scene the player can't walk
     // a spot that holds a problem: press E when you're next to it
     // spots stay usable before and after they're solved (X just comments). The closest thing wins, spot or X.
-    nearSpot = null; nearX = null;
+    nearSpot = null; nearX = null; nearBoat = false;
     if (!locked) {
       let best = 1e9;
       for (const o of World.objects) {
@@ -135,11 +149,13 @@ const Game = (() => {
       }
       if (flags.introDone && actors.x) {
         const dist = Math.hypot(p.x - actors.x.x, p.y - actors.x.y);
-        if (dist < 22 && dist < best) { nearX = actors.x; nearSpot = null; }
+        if (dist < 22 && dist < best) { nearX = actors.x; nearSpot = null; best = dist; }
       }
+      if (Voyage.distance(p) < Math.min(28, best)) { nearBoat = true; nearSpot = null; nearX = null; }
     }
     if (wantLook && nearSpot) Cutscene.play(Problems.player(nearSpot.special));
-    else if (wantLook && nearX) Cutscene.play(Talk.chat());
+    else if (wantLook && nearX) Cutscene.play(progress.solved.palms && !flags.boatShown ? Voyage.show() : Talk.chat());
+    else if (wantLook && nearBoat) Cutscene.play(Voyage.board());
     wantLook = false;
     for (const id in actors) {
       const a = actors[id];
@@ -148,7 +164,11 @@ const Game = (() => {
     const dx = locked ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     const dy = locked ? 0 : (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
     p.moving = dx !== 0 || dy !== 0;
-    if (p.moving) {
+    if (auto) {
+      auto = false; p.moving = true;
+      p.walk += dt;
+      p.frame = Math.floor(p.walk * 8) % 4;
+    } else if (p.moving) {
       // Diagonals are not slowed down: whole pixels on both axes every frame keep the motion even.
       const vx = dx * SPEED, vy = dy * SPEED;
       if (dx !== 0 && dy === 0) p.dir = dx < 0 ? 1 : 2;
@@ -185,6 +205,7 @@ const Game = (() => {
     for (const f of prints) f.age += dt;
     prints = prints.filter((f) => f.age < 4);
 
+    tilt += Math.max(-40 * dt, Math.min(40 * dt, tiltTo - tilt));
     snapCamera();
   }
 
@@ -238,11 +259,14 @@ const Game = (() => {
       list.push(o);
     }
     list.push({ type: 'player', x: p.x, y: p.y });
+    if (Voyage.boat()) list.push({ type: 'boat', x: Voyage.boat().x, y: Voyage.boat().y });
     for (const id in actors) list.push({ type: 'actor', id, x: actors[id].x, y: actors[id].y });
     list.sort((a, b) => a.y - b.y);
     for (const o of list) {
       let img, fx, fy;
+      if (o.type === 'boat') { Voyage.drawBoat(g, Math.round(o.x) - cx, Math.round(o.y) - cy, t, spr); continue; }
       if (o.type === 'player') {
+        if (p.pose === 'hidden') continue;
         if (p.pose === 'lying') { img = spr.lying; fx = 15; fy = 11; }
         else {
           g.drawImage(spr.playerShadow, Math.round(p.x) - 8 - cx, Math.round(p.y) - 3 - cy);
@@ -264,6 +288,15 @@ const Game = (() => {
         img = spr[o.type]; [fx, fy] = spr.feet[o.type];
       }
       g.drawImage(img, Math.round(o.x) - fx - cx, Math.round(o.y) - fy - cy);
+      if (o.type === 'actor') {
+        const a = actors[o.id], ax = Math.round(a.x) - cx, ay = Math.round(a.y) - cy;
+        if (a.paper) {                                                 // a torn scrap held up in front of him
+          g.fillStyle = '#4a2f10'; g.fillRect(ax - 4, ay - 9, 9, 8);
+          g.fillStyle = '#f2e2ae'; g.fillRect(ax - 3, ay - 8, 7, 6);
+          g.fillStyle = '#4a2f10'; g.fillRect(ax + 3, ay - 8, 1, 1); g.fillRect(ax - 3, ay - 3, 2, 1); g.fillRect(ax + 1, ay - 3, 1, 1);
+        }
+        if (a.alert) PixelFont.draw(g, '!', ax, ay - 30, { align: 'center', color: '#ffd23f', shadow: '#0a0e26', so: 1 });
+      }
       if (o.special || o.coco) Problems.drawObject(g, o, Math.round(o.x) - cx, Math.round(o.y) - cy, [-1, 0, 1, 0][Math.floor(t * 2 + o.phase) % 4]);
     }
 
@@ -278,6 +311,10 @@ const Game = (() => {
       const ry = Math.round(nearSpot.y) - cy - (nearSpot.type === 'palm' ? 54 : 24) + (Math.floor(t * 3) % 2);
       PixelFont.draw(g, Problems.defs[nearSpot.special].prompt, Math.round(nearSpot.x) - cx, ry, { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
     }
+    if (nearBoat) {
+      const b = Voyage.boat();
+      PixelFont.draw(g, 'E: Get in', Math.round(b.x) - cx, Math.round(b.y) - cy + 8 + (Math.floor(t * 3) % 2), { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
+    }
     if (nearX) {
       const ry = Math.round(nearX.y) - cy - 34 + (Math.floor(t * 3) % 2);
       PixelFont.draw(g, 'E: Talk', Math.round(nearX.x) - cx, ry, { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
@@ -288,7 +325,9 @@ const Game = (() => {
     init, enter, leave, load, update, draw,
     isActive: () => active,
     clearKeys: () => { keys = {}; },
-    p, actors, progress, flags, dirToward, findStand, showActor, moveActor,
+    p, actors, progress, flags, dirToward, findStand, showActor, moveActor, walkPlayer,
+    sprites: () => spr,
+    tiltView(px) { tiltTo = px; },
     canStandAt: canStand,
     setPose(pose) { p.pose = pose; },
     faceActor(id, dir) { if (actors[id]) actors[id].dir = dir; },

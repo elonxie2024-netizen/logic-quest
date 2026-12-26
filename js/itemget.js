@@ -36,6 +36,28 @@ const ItemGet = (() => {
     return c;
   }
 
+  // the same scroll as X hands it over: a blank, ragged sheet with a torn corner. (The magic does the rest later.)
+  function tatteredSprite() {
+    const c = document.createElement('canvas');
+    c.width = 28; c.height = 26;
+    const g = c.getContext('2d');
+    // each row's left and right edge: mostly straight, with a torn-off top corner, a rip in the side and a ragged bottom
+    const L = [5, 4, 4, 4, 5, 4, 4, 4, 4, 5, 5, 4, 4, 4, 4, 5, 4, 4, 4, 4, 5];
+    const E = [14, 15, 15, 17, 18, 20, 23, 24, 24, 24, 23, 19, 21, 24, 24, 24, 24, 23, 24, 24, 24];
+    const BOT = [2, 1, 0, 0, 1, 1, 2, 4, 3, 1, 0, 0, 0, 1, 2, 1, 0, 0, 1, 3, 2];
+    for (let r = 0; r < L.length; r++) {
+      for (let x = L[r]; x < E[r]; x++) {
+        if (r >= L.length - BOT[x - 4]) continue;
+        g.fillStyle = r === 0 || x === L[r] ? '#fbf1cf' : r === 7 || r === 14 ? '#d3bd84' : x > E[r] - 3 ? '#dcc78e' : '#eedfae';
+        g.fillRect(x, 2 + r, 1, 1);
+      }
+    }
+    g.fillStyle = '#d3bd84'; g.fillRect(7, 18, 4, 2); g.fillRect(8, 17, 2, 4);   // a water stain
+    g.clearRect(16, 11, 2, 1); g.clearRect(16, 12, 1, 1);                         // a small hole
+    Content.outline(c, '#4a2f10');
+    return c;
+  }
+
   // the gold-framed navy box, drawn once; each item's sprite is composed onto a copy of it
   function build() {
     scrollImg = scrollSprite();
@@ -129,5 +151,5 @@ const ItemGet = (() => {
     }
   }
 
-  return { start, update, draw, cancel, scrollSprite: () => { if (!frameImg) build(); return scrollImg; } };
+  return { start, update, draw, cancel, tatteredSprite, scrollSprite: () => { if (!frameImg) build(); return scrollImg; } };
 })();

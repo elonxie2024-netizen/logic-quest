@@ -4,18 +4,21 @@
 const Opening = {
   *run(D, S) {
     D.setPose('lying');
-    D.showActor('x', S.from.x, S.from.y, 0);
+    D.showActor('x', S.meet.x, S.meet.y, 0);
+    Game.actors.x.paper = true;        // he caught up with you and is reading the page that fell out of your pocket
     D.setFade(1);
 
     yield D.wait(0.9);                 // 1. black screen, the sound of waves
     yield D.fade(0, 2.4);              // 2. you wake on the sand
+    yield D.wait(1.6);
+    Game.actors.x.alert = true;        // 4. he notices, and hides it
+    Sound.move();
     yield D.wait(0.7);
+    Game.actors.x.alert = false; Game.actors.x.paper = false;
+    D.faceActor('x', Game.dirToward(S.meet.x, S.meet.y, S.player.x, S.player.y));
+    yield D.stage(36, 'surprised', '[X was reading a torn scrap of paper. He sees you looking and puts it behind his back.]');
 
     yield D.say(3, 'X', 'normal', "You're awake. Do you feel awake? You look awake, but I'm not sure. Okay, good.");
-    yield D.hide();
-    yield D.walk('x', S.meet.x, S.meet.y, 50);                                       // 4. X walks over
-    D.faceActor('x', Game.dirToward(S.meet.x, S.meet.y, S.player.x, S.player.y));
-    yield D.wait(0.3);
     yield D.say(5, 'X', 'normal', "You've been lying here for approximately {{((sqrt(144) - (2^3 - 5)) / 3 + (15 - 3*(4 - 1)) / 2) * (sqrt(81) - (100 / (25 * 2))^2) - (7^2 - 43)}} hours, which is about a day.");
     yield D.hide();
     D.setPose('sit');                                                                // 6. control passes to you

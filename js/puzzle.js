@@ -143,11 +143,12 @@ const Problems = (() => {
       wrong: (n) => (n === 3 || n === 4 ? [43, 'normal', "That's only one colour. Count both groups."]
         : [44, 'worried', 'Not quite. Count each colour, then put the groups together.']),
       * reward(D) {
+        yield D.stage(48, 'normal', '[X takes something out from behind his back. He looks at it for a moment too long.]');
         yield D.say(45, 'X', 'happy', 'Good. Now take this scroll.');
         yield D.hide();
         yield D.overlay(null);
         yield D.call(() => complete('shells', { entry: 'addition' }));
-        yield D.itemGet({ name: 'Scroll' });
+        yield D.itemGet({ name: 'Scroll', sprite: ItemGet.tatteredSprite() });
         yield D.overlay(null);
         yield D.say(46, 'X', 'normal', 'It stores all your knowledge, so you can always check it.');
         yield D.call(() => { Options.setHighlight(true); Guide.arm(); });                  // the corner button starts flashing now
@@ -208,6 +209,7 @@ const Problems = (() => {
         yield D.overlay(null);
         yield D.say(178, 'X', 'happy', 'That one fell while you were counting. It goes in your inventory.');
         yield D.say(179, 'X', 'normal', "There's a new page in your scroll, too.");
+        yield D.say(180, 'X', 'normal', "Come and find me at the shore when you're done here.");
         yield D.hide();
       },
     },
