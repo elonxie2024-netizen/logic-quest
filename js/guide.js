@@ -48,7 +48,7 @@ const Guide = (() => {
   // called when an item is activated; true means "I've handled it, don't do it yet"
   function intercept(id, enabled) {
     const info = INFO[id];
-    if (phase === 'done') return false;
+    if (phase === 'done' && id !== 'menu' && id !== 'skip') return false;   // X is quiet now, but still checks before you leave the game
     speaking = null;
     if (intro) return true;                                          // X is still explaining the menu
     if (!info) return false;
