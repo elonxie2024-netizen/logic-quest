@@ -51,7 +51,7 @@ const Game = (() => {
     keys = {}; dust = []; prints = []; lastFrame = 0;
     progress.solved = {}; progress.entries = []; progress.items = [];
     flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false;
-    Voyage.reset();
+    Voyage.reset(); Talk.reset();
     tilt = tiltTo = 0;
     snapCamera();
     active = true;
@@ -149,6 +149,7 @@ const Game = (() => {
       }
       if (flags.introDone && actors.x) {
         const dist = Math.hypot(p.x - actors.x.x, p.y - actors.x.y);
+        if (dist > 60) Talk.reset();                                  // you walked off: asking again later is a fresh question
         if (dist < 22 && dist < best) { nearX = actors.x; nearSpot = null; best = dist; }
       }
       if (Voyage.distance(p) < Math.min(28, best)) { nearBoat = true; nearSpot = null; nearX = null; }

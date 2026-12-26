@@ -37,7 +37,7 @@ const Talk = (() => {
     chat_start: { base: 120, lines: [
       ['normal', 'There is a rock nearby with shells on top. Go and have a look.'],
       ['normal', 'Start with the rock covered in shells. Count them carefully.'],
-      ['happy', 'No rush. The shells are right where you left them, on the rock.'],
+      ['happy', 'See the rock next to me? There are shells on top. Have a look and tell me how many.'],
     ] },
     chat_shells: { base: 130, lines: [
       ['happy', 'You counted the shells and earned your scroll. There is a tide pool to the left of the beach next.'],
@@ -53,7 +53,7 @@ const Talk = (() => {
       ['normal', 'Shells, starfish, coconuts. That is everything on this beach. The boat is ready when you are.'],
       ['happy', 'Three pages in your scroll. Not bad for someone who forgot everything.'],
     ] },
-    // asking again straight away; these go in order and the last one stays (150s)
+    // asking again straight away; these go in order, then he gives the recap again (150s)
     again: { base: 150, lines: [
       ['normal', 'I just told you that.'],
       ['normal', 'It has not changed since a moment ago.'],
@@ -110,10 +110,10 @@ const Talk = (() => {
     return {
       run: function* (D) {
         const state = situation();
-        if (state === lastState) repeats++; else { lastState = state; repeats = 0; }
+        if (state === lastState && repeats < POOLS.again.lines.length) repeats++; else { lastState = state; repeats = 0; }
         let n, face, text;
         if (repeats > 0) {
-          const P = POOLS.again, i = Math.min(repeats - 1, P.lines.length - 1);
+          const P = POOLS.again, i = repeats - 1;
           n = P.base + i; face = P.lines[i][0]; text = P.lines[i][1];
         } else [n, face, text] = pick(state);
         yield D.say(n, 'X', face, text);
@@ -122,5 +122,5 @@ const Talk = (() => {
     };
   }
 
-  return { revisit, tooEarly, chat, pools: POOLS };
+  return { revisit, tooEarly, chat, reset() { lastState = null; repeats = 0; }, pools: POOLS };
 })();
