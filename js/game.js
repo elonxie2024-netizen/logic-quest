@@ -15,7 +15,7 @@ const Game = (() => {
   let dust = [], prints = [], dustSide = 1, lastFrame = 0;
   const progress = { solved: {}, entries: [], items: [] }; // what you've solved, the scroll's pages (by id) and your items (by id)
   const flags = { scroll: false, menuUnlocked: false, introDone: false }; // menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
-  let nearSpot = null, wantLook = false;
+  let nearSpot = null, nearX = null, wantLook = false;
 
   function build() {
     if (built) return;
@@ -127,10 +127,15 @@ const Game = (() => {
     nearSpot = null;
     if (!locked) {
       for (const o of World.objects) {
-        if (o.special && Problems.available(o.special) && Math.hypot(p.x - o.x, p.y - o.y) < 22) { nearSpot = o; break; }
+        // problem spots stay usable after they're solved (X just comments), but not before they unlock
+        const d = o.special && Problems.defs[o.special];
+        if (d && (!d.needs || progress.solved[d.needs]) && Math.hypot(p.x - o.x, p.y - o.y) < 22) { nearSpot = o; break; }
       }
     }
+    nearX = null;
+    if (!locked && !nearSpot && flags.introDone && actors.x && Math.hypot(p.x - actors.x.x, p.y - actors.x.y) < 22) nearX = actors.x;
     if (wantLook && nearSpot) Cutscene.play(Problems.player(nearSpot.special));
+    else if (wantLook && nearX) Cutscene.play(Talk.chat());
     wantLook = false;
     for (const id in actors) {
       const a = actors[id];
@@ -268,6 +273,10 @@ const Game = (() => {
     if (nearSpot) {
       const ry = Math.round(nearSpot.y) - cy - 24 + (Math.floor(t * 3) % 2);
       PixelFont.draw(g, Problems.defs[nearSpot.special].prompt, Math.round(nearSpot.x) - cx, ry, { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
+    }
+    if (nearX) {
+      const ry = Math.round(nearX.y) - cy - 34 + (Math.floor(t * 3) % 2);
+      PixelFont.draw(g, 'E: Talk', Math.round(nearX.x) - cx, ry, { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
     }
   }
 

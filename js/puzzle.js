@@ -174,6 +174,7 @@ const Problems = (() => {
   // the cutscene that plays when you look closer at problem `id`
   function player(id) {
     const d = DEFS[id];
+    if (Game.progress.solved[id]) return Talk.revisit(id, d.picture);   // already solved: X just comments
     return {
       run: function* (D) {
         yield D.overlay(d.picture);
