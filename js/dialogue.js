@@ -12,7 +12,7 @@ const Dialogue = (() => {
   let lines = [], total = 0, shown = 0, finished = true, consumed = false;
   let options = [], sel = 0, picked = -1, rects = [];
   let lastTick = 0;
-  let passive = false, inlineOpts = null, stay = false; // passive: no wait-for-key arrow; inlineOpts: choices shown under the text
+  let natural = false, passive = false, inlineOpts = null, stay = false; // passive: no wait-for-key arrow; inlineOpts: choices shown under the text
 
   let board = null; // a big equation shown on a panel above the box
   let inputVal = '', answer = null, askPrompt = '';
@@ -73,7 +73,7 @@ const Dialogue = (() => {
     passive = !!o.passive; inlineOpts = o.options || null; stay = false; promptLines = null;
     const L = layout(o.text);
     lines = L.lines; total = L.total;
-    shown = 0; finished = false; consumed = false; picked = -1; lastTick = 0;
+    shown = 0; finished = false; natural = false; consumed = false; picked = -1; lastTick = 0;
   }
 
   let promptLines = null, promptH = 0;
@@ -107,7 +107,7 @@ const Dialogue = (() => {
     shown = Math.min(total, shown + SPEED * dt);
     const rev = Math.floor(shown);
     if (rev - lastTick >= 2) { lastTick = rev; if (!stage) Sound.talk(); }
-    if (shown >= total) finished = true;
+    if (shown >= total) { finished = true; natural = true; }
   }
 
   function init(canvas) {
@@ -255,7 +255,7 @@ const Dialogue = (() => {
   return {
     init, say, choose, ask, takeAnswer() { const a = answer; answer = null; return a; }, advance, update, draw,
     hide() { open = false; },
-    isOpen: () => open,
+    isOpen: () => open, natural: () => natural,
     mode: () => mode,
     consumed() { if (consumed) { consumed = false; return true; } return false; },
     picked: () => picked,

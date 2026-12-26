@@ -1,7 +1,7 @@
 // X walking you through the options menu: point at something and he describes it; click it and he describes
 // it and asks "Do you want to do this?"; click it again (or say yes) to do it, say no or click away to back off.
 const Guide = (() => {
-  let active = false, armed = false, pending = null, hoverId = null, intro = 0; // intro: how many times X has explained the menu so far (0 = done)
+  let active = false, armed = false, pending = null, hoverId = null, intro = 0, phase = 'explore', speaking = null, hint = false, heard = {}; // intro: how many times X has explained the menu so far (0 = done)
 
   // what X says about each menu item: on hover, on click (followed by the question), or when it can't be used yet
   const INFO = {
@@ -31,21 +31,23 @@ const Guide = (() => {
   }
 
   function start() {
-    active = true; armed = false; pending = null; hoverId = null; intro = 1;
+    active = true; armed = false; pending = null; hoverId = null; intro = 1; phase = 'explore'; speaking = null; hint = false; heard = {};
     explain();
   }
 
 
   function hover(id) {
-    if (!active || pending || intro || id === hoverId) return;
+    if (!active || pending || intro || phase === 'done' || id === hoverId) return;
     hoverId = id;
     const info = INFO[id];
-    if (info) speak(info.n, info.hover || info.off);
+    if (info) { speak(info.n, info.hover || info.off); if (phase === 'explore') speaking = id; }
   }
 
   // called when an item is activated; true means "I've handled it, don't do it yet"
   function intercept(id, enabled) {
     const info = INFO[id];
+    if (phase === 'done') return false;
+    speaking = null;
     if (intro) return true;                                          // X is still explaining the menu
     if (!info) return false;
     if (!enabled) { hoverId = id; speak(info.n, info.off); return true; }
@@ -64,14 +66,36 @@ const Guide = (() => {
   }
 
   function onScreen(s) {
-    const line = SCREENS[s];
+    const line = phase === 'done' ? null : SCREENS[s];
     if (line) { pending = null; hoverId = null; speak(line[0], line[1]); }
   }
 
-  // runs every frame while the scene waits on the guide; returns true when the menu has been closed
+  // runs every frame while the scene waits on the guide; returns true when the tour is over
   function update() {
     if (!active) return true;
-    if (!Options.isOpen()) { active = false; pending = null; intro = 0; return true; }
+    if (phase === 'end') { if (Dialogue.consumed()) { active = false; return true; } return false; }
+    if (!Options.isOpen()) {
+      pending = null; intro = 0; speaking = null;
+      if (phase === 'done') { active = false; return true; }                // heard everything: closing the menu just ends it
+      if (phase === 'explore') {
+        phase = 'wait';
+        Dialogue.say({ n: 66, who: 'X', face: 'worried', text: "Wait! There's more.", passive: true, options: [{ t: 'Okay' }, { t: "I'm good" }] });
+      }
+      if (phase === 'wait' && Dialogue.picked() >= 0) {
+        const okay = Dialogue.picked() === 0;
+        Dialogue.clearPick();
+        if (okay) {
+          phase = 'explore'; hint = true; hoverId = null;
+          Options.show('root');
+          speak(67, 'Look at the yellow arrows. Point at each of those and let me finish.', 'normal');
+        } else {
+          phase = 'end'; hint = false;
+          Options.setHighlight(true);
+          Dialogue.say({ n: 68, who: 'X', face: 'normal', text: 'Alright. You can always access the menu here.' });
+        }
+      }
+      return false;
+    }
     if (intro && Dialogue.picked() >= 0) {
       const okay = Dialogue.picked() === 0;
       Dialogue.clearPick();
@@ -87,13 +111,23 @@ const Guide = (() => {
       if (yes) Options.perform(id);
       else speak(62, 'Alright. Take your time.');
     }
+    // a description only counts once it has typed out on its own, without being skipped or replaced
+    if (phase === 'explore' && speaking && Dialogue.natural()) {
+      heard[speaking] = true; speaking = null;
+      if (Options.rootIds().every((id) => heard[id])) {
+        phase = 'done'; hint = false; pending = null;
+        Options.setHighlight(true);
+        speak(65, 'That should be everything for now. You can always access the menu here.', 'happy');
+      }
+    }
     return false;
   }
 
   return {
-    start, hover, intercept, cancel, onScreen, update, arm() { armed = true; }, reset() { armed = false; active = false; pending = null; intro = 0; },
+    start, hover, intercept, cancel, onScreen, update, arm() { armed = true; }, reset() { armed = false; active = false; pending = null; intro = 0; phase = 'explore'; hint = false; },
     get armed() { return armed; },
     get active() { return active; },
     get pending() { return pending || intro > 0; },
+    isHint: (id) => hint && !heard[id],
   };
 })();

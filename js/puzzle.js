@@ -96,7 +96,6 @@ const ShellPuzzle = (() => {
     yield D.sayPassive(47, 'X', 'happy', 'Click the options button in the upper left corner.');
     yield D.waitOptions();
     yield D.guide();                                                     // X narrates the menu while you try it
-    yield D.say(63, 'X', 'happy', "That's the whole menu. Come back to it whenever you like, and check the scroll often.");
     yield D.hide();
   };
 

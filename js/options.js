@@ -213,11 +213,19 @@ const Options = (() => {
     if (!guided) PixelFont.draw(g, screen === 'root' ? 'Options' : 'Settings', W / 2, top - 14, { align: 'center', color: '#ffd23f', shadow: '#0a0e26', so: 1 });
     const box = UI.list(g, t, items(), sel, top);
     rects = box.rects;
+    if (guided && screen === 'root') { // yellow triangles mark the items X still needs to finish explaining
+      rects.forEach((r) => {
+        if (!Guide.isHint(items()[r.idx].id)) return;
+        const ax = r.x + r.w + 5 + (Math.floor(t * 3) % 2);
+        g.fillStyle = '#ffd23f';
+        g.fillRect(ax + 3, r.y, 1, 7); g.fillRect(ax + 2, r.y + 1, 1, 5); g.fillRect(ax + 1, r.y + 2, 1, 3); g.fillRect(ax, r.y + 3, 1, 1);
+      });
+    }
     if (!guided) PixelFont.draw(g, screen === 'root' ? 'Esc: close' : 'Left/Right changes a value', W / 2, top + box.h + 8, hint);
   }
 
   return {
-    init, draw, show, isOpen: () => open, inButton, setHighlight(v) { highlight = v; },
+    init, draw, show, isOpen: () => open, rootIds: () => rootItems().map((it) => it.id), inButton, setHighlight(v) { highlight = v; },
     isGuided: () => Guide.active || Guide.armed,
     perform(id) { const i = items().findIndex((it) => it.id === id); if (i >= 0) { sel = i; activate(i, true); } },
   };
