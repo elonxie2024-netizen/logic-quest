@@ -75,16 +75,43 @@ const Problems = (() => {
   }
 
 
-  // the tide pool: dark rim, water, 5 starfish clinging on and 3 pale ones being carried off by a wave
-  const STARS = [[96, 50], [124, 66], [146, 36], [186, 62], [114, 34]];
-  const GHOSTS = [[216, 38], [236, 56], [208, 68]];
-  function tideCloseup(g, early) {
+  // the tide pool. Eight starfish at first; a wave covers the pool with foam and carries three of them off. The foam
+  // stays over the pool while you work it out, so the five can't just be counted, and clears when you're right.
+  const STARS = [[96, 50], [124, 66], [146, 36], [186, 62], [117, 40]];
+  const TAKEN = [[213, 40], [236, 56], [208, 68]];
+  const tide = { k: 0, front: 999, foam: 0, taken: 'here' };   // front: the wave's edge (x); foam: 0..1; taken: here | riding | gone
+  const FOAM_LEVELS = 10;
+  let foams = null;
+  function foamAt(level) {                                     // the pool's surface hidden under foam, breaking up as level drops
+    if (!foams) {
+      foams = [];
+      const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+      for (let n = 0; n <= FOAM_LEVELS; n++) {
+        const c = document.createElement('canvas'); c.width = 192; c.height = 66;
+        const f = c.getContext('2d');
+        for (let y = 0; y < 66; y++) for (let x = 0; x < 192; x++) {
+          const ex = (x - 96) / 95, ey = (y - 33) / 32;
+          if (ex * ex + ey * ey > 1) continue;
+          const v = 0.5 + 0.25 * Math.sin(x * 0.21 + Math.sin(y * 0.3) * 1.6) + 0.25 * Math.sin(y * 0.37 - x * 0.09 + 2);
+          if (n < FOAM_LEVELS && v * 0.75 + (BAY[(y & 3) * 4 + (x & 3)] + 0.5) / 16 * 0.25 > n / FOAM_LEVELS) continue;
+          f.fillStyle = v > 0.68 ? '#ffffff' : v > 0.4 ? '#e8f6ff' : v > 0.24 ? '#cfe8fa' : '#b4daf4';
+          f.fillRect(x, y, 1, 1);
+        }
+        foams.push(c);
+      }
+    }
+    return foams[Math.max(0, Math.min(FOAM_LEVELS, Math.round(level * FOAM_LEVELS)))];
+  }
+  function drawTide(g, s) {
     g.imageSmoothingEnabled = false;
     g.fillStyle = 'rgba(8,12,32,0.55)';
     g.fillRect(0, 0, 320, 180);
     UI.frame(g, 42, 6, 236, 94);
-    const cx = 160, cy = 53;
-    ell(g, 'rgba(0,0,0,0.25)', cx + 2, cy + 6, 106, 40);
+    g.save(); g.beginPath(); g.rect(44, 8, 232, 90); g.clip();
+    g.fillStyle = '#e6c577'; g.fillRect(44, 8, 232, 90);       // wet sand around it
+    g.fillStyle = '#d3b062'; for (let i = 0; i < 70; i++) g.fillRect(44 + (i * 71) % 230, 9 + (i * 37) % 88, 2, 1);
+    const cx = 160, cy = 53, star = (x, y) => g.drawImage(Content.starfish(11, false), Math.round(x) - 12, Math.round(y) - 12);
+    ell(g, 'rgba(90,60,20,0.3)', cx + 2, cy + 4, 106, 40);
     ell(g, INK, cx, cy, 106, 40);
     ell(g, '#6b7080', cx, cy, 104, 38);
     ell(g, '#8d92a0', cx, cy - 1, 99, 34);
@@ -93,15 +120,35 @@ const Problems = (() => {
     ell(g, '#5cc8f2', cx - 14, cy - 8, 52, 12);
     g.fillStyle = '#bfe3ff';
     for (let i = 0; i < 6; i++) g.fillRect(cx - 70 + i * 22, cy + 14 + (i % 2) * 5, 10, 1);
-    if (!early) {                                              // the wave coming in from the right
-      g.fillStyle = '#e8f6ff';
-      for (let k = 0; k < 4; k++) for (let y = -26; y <= 26; y += 2) g.fillRect(cx + 54 + k * 5 + Math.round(Math.sin(y / 5 + k) * 2), cy + y, 2, 1);
+    for (const [x, y] of STARS) star(x, y);
+    if (s.taken === 'here') for (const [x, y] of TAKEN) star(x, y);
+    if (s.foam > 0) g.drawImage(foamAt(s.foam), cx - 96, cy - 33);
+    if (s.front < 300) {                                       // the wave, with a foamy edge
+      for (let y = 8; y < 98; y++) {
+        const x = Math.round(s.front + Math.sin(y / 9 + s.k * 3) * 5 + Math.sin(y / 4) * 2);
+        g.fillStyle = '#5cc8f2'; g.fillRect(x, y, 300 - x, 1);
+        g.fillStyle = '#7fd8f7'; if (y % 7 < 2) g.fillRect(x + 24 + (y * 13) % 60, y, 26, 1);
+        g.fillStyle = '#bfe3ff'; g.fillRect(x + 7, y, 5, 1);
+        g.fillStyle = '#ffffff'; g.fillRect(x, y, 7, 1);
+      }
+      if (s.taken === 'riding') TAKEN.forEach(([x, y], i) => star(Math.max(x, s.front + 24 + i * 7), y + Math.sin(s.k * 6 + i * 2) * 2));
     }
-    for (const [x, y] of STARS) g.drawImage(Content.starfish(11, false), x - 12, y - 12);
-    g.globalAlpha = early ? 1 : 0.85;                          // too early: all 8 are still there
-    for (const [x, y] of GHOSTS) g.drawImage(Content.starfish(11, false), x - 12, y - 12);
-    g.globalAlpha = 1;
+    g.restore();
   }
+  const calmTide = (n) => (g) => drawTide(g, { k: 0, front: 999, foam: 0, taken: n === 8 ? 'here' : 'gone' });
+  // one step: the wave rolls in, covers everything, and pulls back out with three of them
+  const waveStep = () => ({ init() { tide.k = 0; Sound.step('sand'); }, update(dt) {
+    tide.k += dt;
+    const k = tide.k, ease = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+    if (k < 1) tide.front = 300 - 275 * ease(k);
+    else {
+      tide.foam = 1;
+      tide.front = 25 + 285 * ease((k - 1.15) / 1.7);
+      tide.taken = tide.front < 300 ? 'riding' : 'gone';
+    }
+    return k >= 3.1;
+  } });
+  const clearStep = () => ({ t: 0, update(dt) { this.t += dt; tide.foam = Math.max(0, 1 - this.t / 1.1); return this.t >= 1.4; } });
 
   // looking up at the palms: three trees, each with its own bunch of 4 coconuts hanging clear of the trunk
   const BUNCH = [[-15, 9], [-5, 15], [6, 15], [16, 9]];
@@ -165,13 +212,17 @@ const Problems = (() => {
     },
     tide: {
       needs: 'shells', prompt: 'E: Look closer',
-      picture: tideCloseup,
-      intro: [
-        ['stage', 80, 'normal', '[You kneel by the tide pool. Starfish cling to the rocks, and a wave is rolling in.]'],
-        ['say', 81, 'normal', 'There were 8 starfish in this pool.'],
-        ['say', 82, 'normal', 'Then a wave came in and washed 3 of them away.'],
-        ['say', 83, 'normal', 'How many are left?'],
-      ],
+      picture: calmTide(5), early: calmTide(8),
+      * scene(D) {
+        Object.assign(tide, { k: 0, front: 999, foam: 0, taken: 'here' });
+        yield D.overlay((g) => drawTide(g, tide));
+        yield D.wait(0.4);
+        yield D.say(81, 'X', 'normal', 'There are 8 starfish in this pool.');
+        yield D.hide();
+        yield waveStep();
+        yield D.say(82, 'X', 'surprised', 'That wave just washed 3 of them away.');
+        yield D.say(83, 'X', 'normal', 'How many are left?');
+      },
       ask: 'How many starfish are left?',
       answer: 5,
       wrong: (n) => (n === 8 ? [84, 'normal', "That's how many there were at the start. Some got washed away."]
@@ -179,6 +230,8 @@ const Problems = (() => {
         : n === 11 ? [89, 'worried', "That's adding them up. Washed away means take away."]
         : [90, 'worried', 'Not quite. Start with 8 and take away the 3 that left.']),
       * reward(D) {
+        yield D.hide();
+        yield clearStep();                                               // the foam clears: there they are
         yield D.say(85, 'X', 'happy', 'Good. 8 take away 3 leaves 5.');
         yield D.hide();
         yield D.overlay(null);
@@ -212,7 +265,7 @@ const Problems = (() => {
         yield D.call(() => complete('palms', { entry: 'multiplication', item: 'coconut' }));
         yield D.itemGet({ name: 'Coconut', sprite: Content.sprite('coconut') });
         yield D.overlay(null);
-        yield D.say(178, 'X', 'happy', 'That one fell while you were counting. It goes in your inventory.');
+        yield D.say(178, 'X', 'happy', 'This one was on the ground. It goes in your inventory.');
         yield D.say(179, 'X', 'normal', "There's a new page in your scroll, too.");
         yield D.say(180, 'X', 'normal', "Come and find me at the shore when you're done here.");
         yield D.hide();
@@ -237,11 +290,12 @@ const Problems = (() => {
   function player(id) {
     const d = DEFS[id];
     if (Game.progress.solved[id]) return Talk.revisit(id, d.picture);   // already solved: X just comments
-    if (d.needs && !Game.progress.solved[d.needs]) return Talk.tooEarly(id, (g) => d.picture(g, true));   // not unlocked yet: X steers you away
+    if (d.needs && !Game.progress.solved[d.needs]) return Talk.tooEarly(id, d.early || d.picture);   // not unlocked yet: X steers you away
     return {
       run: function* (D) {
-        yield D.overlay(d.picture);
-        for (const [kind, n, face, text] of d.intro) yield kind === 'stage' ? D.stage(n, face, text) : D.say(n, 'X', face, text);
+        if (d.scene) yield* d.scene(D);
+        else yield D.overlay(d.picture);
+        for (const [kind, n, face, text] of d.intro || []) yield kind === 'stage' ? D.stage(n, face, text) : D.say(n, 'X', face, text);
         // multiple choice: shuffled once per visit; an answer that was already wrong is grayed out
         const opts = d.choices && d.choices.map((v) => ({ v, off: false }));
         if (opts) for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
@@ -281,6 +335,7 @@ const Problems = (() => {
       g.fillStyle = '#7fd8f7'; g.fillRect(rx - 4, ry - 4, 3, 1);
       g.fillStyle = '#f28c3a';
       for (const [dx, dy] of [[-4, -3], [-1, -2], [2, -4], [4, -2], [0, -5]]) g.fillRect(rx + dx, ry + dy, 1, 1);
+      if (!Game.progress.solved.tide) for (const [dx, dy] of [[-2, -4], [1, -3], [3, -3]]) g.fillRect(rx + dx, ry + dy, 1, 1);   // three more until the wave
       return true;
     }
     return false;

@@ -19,7 +19,7 @@ const Content = (() => {
 
   const items = {
     starfish: { name: 'Starfish', desc: 'A starfish the wave brought back. It looks pleased about it.' },
-    coconut: { name: 'Coconut', desc: 'It fell while you were counting. The answer is still 12.' },
+    coconut: { name: 'Coconut', desc: "It was on the ground, so it doesn't count. The answer is still 12." },
   };
 
   // dark outline around whatever has been drawn on a canvas
