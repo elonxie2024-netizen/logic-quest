@@ -1,12 +1,12 @@
 // The opening scene. Line numbers (the first argument of say/stage, the n: of choices) match the draft,
 // so "replace line 20" is a one-line change. Open the game with ?lines in the address to see them on screen.
 // Math inside dialogue is written between {{ and }} in plain text and drawn as proper notation.
-// What you see as you wake: your eyes blink open and someone is standing over you, reading a torn page as if it were
-// the morning paper. He sees you're awake and folds it away. About 3 seconds. No words; it is all in the picture.
+// What you see as you wake: your eyes blink open and someone is standing over you, reading a torn scroll as if it were
+// the morning paper. He sees you're awake and rolls it up. About 3 seconds. No words; it is all in the picture.
 const WakeView = (() => {
   const LIDS = [[0, 0], [0.12, 0], [0.38, 0.45], [0.52, 0.15], [0.95, 1.6]];   // [time, how open]
-  const REALISE = 1.35, FOLD = 1.6, FOLDING = 1.4, DONE = 3.1;
-  let k = 0, page = null, palm = null;
+  const REALISE = 1.35, ROLL = 1.6, ROLLING = 1.4, TUCK = 0.72, DONE = 3.1;
+  let k = 0, palm = null;
 
   function lids() {
     for (let i = 1; i < LIDS.length; i++) {
@@ -16,60 +16,52 @@ const WakeView = (() => {
     return 1.6;
   }
   function face() {
-    if (k >= FOLD + 0.7) return 'normal';
+    if (k >= ROLL + 0.7) return 'normal';
     if (k >= REALISE) return 'surprised';
     return 'read' + [0, 1, 2, 2, 0, 1, 2, 2][Math.floor(k * 6) % 8];                         // along a line, and on to the next
   }
 
-  // Folding: each fold swings one half of the sheet over onto the other half. `stages` holds the sheet before the
-  // first fold and after each one, built from the previous stage, so nothing is ever scaled down to look folded.
-  const FOLDS = [['x', 0, 0.19], ['y', 0.21, 0.4], ['x', 0.42, 0.57], ['y', 0.59, 0.72]];      // [across or up, start, end]
-  let stages = null;
-  const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-  function buildStages() {
-    let cur = canvasOf(84, 78), g = cur.getContext('2d');
-    g.imageSmoothingEnabled = false;
-    g.drawImage(page, 0, 0, 84, 78);
-    stages = [];
-    for (const [axis] of FOLDS) {
-      const w = cur.width, h = cur.height, X = axis === 'x', hw = X ? Math.ceil(w / 2) : w, hh = X ? h : Math.ceil(h / 2);
-      const keep = canvasOf(hw, hh), front = canvasOf(hw, hh), back = canvasOf(hw, hh);        // the half that stays; the half that swings, both sides
-      keep.getContext('2d').drawImage(cur, 0, 0);
-      front.getContext('2d').drawImage(cur, X ? -(w - hw) : 0, X ? 0 : -(h - hh));
-      const b = back.getContext('2d');
-      b.save();
-      if (X) { b.translate(hw, 0); b.scale(-1, 1); } else { b.translate(0, hh); b.scale(1, -1); }
-      b.drawImage(front, 0, 0); b.restore();
-      b.globalCompositeOperation = 'source-atop'; b.fillStyle = 'rgba(150,110,40,0.1)'; b.fillRect(0, 0, hw, hh);   // the back is a shade darker
-      stages.push({ X, cur, keep, front, back, hw, hh });
-      const next = canvasOf(hw, hh), n = next.getContext('2d');
-      n.drawImage(keep, 0, 0); n.drawImage(back, 0, 0);
-      n.globalCompositeOperation = 'source-atop'; n.fillStyle = '#4a2f10';                      // the crease
-      if (X) n.fillRect(hw - 2, 0, 2, hh); else n.fillRect(0, hh - 2, hw, 2);
-      cur = next;
+  // The scroll, in blocks of U pixels: a roll at the top, the open sheet, and a roll at the bottom. Rolling it up winds
+  // the bottom roll upward: the sheet is taken in from below (cut off, never squashed) and the roll gets thicker.
+  const U = 3, LEN = 16;
+  let sheet = null;
+  function buildSheet() {
+    sheet = document.createElement('canvas'); sheet.width = 23; sheet.height = LEN;
+    const g = sheet.getContext('2d'), edge = [19, 20, 19, 20, 18, 19, 16, 14, 17, 20, 19, 20, 18, 19, 20, 19];    // torn down the right side
+    for (let y = 0; y < LEN; y++) {
+      g.fillStyle = '#f2e2ae'; g.fillRect(1, y, edge[y], 1);
+      g.fillStyle = '#4a2f10'; g.fillRect(0, y, 1, 1);
+      const reach = Math.max(edge[y], Math.max(edge[y - 1] || 0, edge[y + 1] || 0));
+      g.fillRect(edge[y] + 1, y, Math.max(1, reach - edge[y]), 1);
+      g.fillStyle = '#fbf1cf'; g.fillRect(1, y, 1, 1);
     }
-    stages.push({ cur });
+    g.fillStyle = '#dcc78e'; g.fillRect(5, 10, 5, 2); g.fillRect(6, 9, 3, 4);
   }
-  // the sheet at fold progress f (0..1), centred on (mx, my)
-  function drawSheet(g, f, mx, my) {
-    if (!stages) buildStages();
-    let i = 0;
-    while (i < FOLDS.length && f >= FOLDS[i][2]) i++;
-    const s = stages[i];
-    const u = i < FOLDS.length ? Math.max(0, (f - FOLDS[i][1]) / (FOLDS[i][2] - FOLDS[i][1])) : 0;
-    if (u === 0) { g.drawImage(s.cur, Math.round(mx - s.cur.width / 2), Math.round(my - s.cur.height / 2)); return; }
-    const e = u * u * (3 - 2 * u), c = Math.cos(Math.PI * e);                                  // c: 1 = still flat, 0 = edge-on, -1 = folded over
-    const x = Math.round(mx - (s.X ? s.hw * (1 - e / 2) : s.hw / 2)), y = Math.round(my - (s.X ? s.hh / 2 : s.hh * (1 - e / 2)));
-    g.drawImage(s.keep, x, y);
-    const len = Math.max(1, Math.round((s.X ? s.hw : s.hh) * Math.abs(c))), lift = Math.round(Math.sin(Math.PI * e) * 5);
-    const img = c >= 0 ? s.front : s.back;                                                       // it rises toward you as it swings, so it looks a little bigger
-    if (s.X) g.drawImage(img, c >= 0 ? x + s.hw : x + s.hw - len, y - lift, len, s.hh + lift * 2);
-    else g.drawImage(img, x - lift, c >= 0 ? y + s.hh : y + s.hh - len, s.hw + lift * 2, len);
+  // one roll, h blocks thick, with its middle at (0, y); turn moves the seam so you can see it winding
+  function roll(g, y, h, turn) {
+    const W = 26 * U, H = Math.round(h * U), top = Math.round(y - H / 2), x = -W / 2;
+    g.fillStyle = '#4a2f10'; g.fillRect(x, top - U, W, H + U * 2); g.fillRect(x - U, top, W + U * 2, H);
+    g.fillStyle = '#ddb85f'; g.fillRect(x, top, W, H);
+    g.fillStyle = '#f6e29a'; g.fillRect(x, top, W, U);
+    g.fillStyle = '#b78c3a'; g.fillRect(x, top + H - U, W, U);
+    if (turn >= 0 && H > U * 3) { g.fillStyle = '#c39a48'; g.fillRect(x + U * 2, Math.round(top + U + (1 - turn % 1) * (H - U * 3)), W - U * 4, U); }
+    for (const e of [x, x + W - U * 2]) {                      // the wound-up ends
+      g.fillStyle = '#b78c3a'; g.fillRect(e, top, U * 2, H);
+      g.fillStyle = '#6e4a18'; g.fillRect(e + (e === x ? 0 : U), Math.round(y - U / 2), U, U);
+    }
+  }
+  // r: 0 = open, 1 = rolled up. The top roll's middle stays at (0, 0).
+  function drawScroll(g, r) {
+    if (!sheet) buildSheet();
+    const left = Math.round(LEN * U * (1 - r)), thick = 4 + 3 * Math.sqrt(r);
+    if (left > 0) g.drawImage(sheet, 0, 0, 23, left / U, Math.round(-11.5 * U), 2 * U, 23 * U, left);
+    if (r < 1) roll(g, 0, 4, -1);
+    roll(g, r < 1 ? 2 * U + left + thick * U / 2 - 2 * Math.min(1, r * 1.2) * U : thick * U / 2 - 1.5 * U, thick, r * 3.5);
   }
 
   function draw(g) {
     g.imageSmoothingEnabled = false;
-    if (!page) { page = ItemGet.tatteredSprite(); palm = Sprites.palmFrame(1); }
+    if (!palm) palm = Sprites.palmFrame(1);
     g.fillStyle = '#7cc8f2'; g.fillRect(0, 0, 320, 180);
     g.fillStyle = '#93d5f7'; g.fillRect(0, 60, 320, 50);
     g.fillStyle = '#b5e5fb'; g.fillRect(0, 100, 320, 30);
@@ -86,21 +78,21 @@ const WakeView = (() => {
 
     const px = 118, py = 40 + Math.round(Math.sin(k * 1.3));                                  // he sways a little, quite at ease
     g.fillStyle = 'rgba(120,90,30,0.35)'; g.fillRect(px + 4, 143, 98, 5); g.fillRect(px + 14, 148, 78, 2);
-    // the page: held up in front, then folded in half four times and tucked away behind him
-    const f = Math.max(0, Math.min(1, (k - FOLD) / FOLDING));
+    // the scroll: held open in front of him, rolled up, and tucked away behind him
+    const f = Math.max(0, Math.min(1, (k - ROLL) / ROLLING));
     const drawPage = () => {
       if (f >= 1) return;
-      const u = Math.max(0, (f - 0.76) / 0.24), slide = u * u * (3 - 2 * u);                     // then up behind the thick stroke, out of sight
-      const down = Math.min(1, f / 0.4) * 6;
+      const ease = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+      const r = ease(f / 0.66), slide = ease((f - TUCK) / (1 - TUCK));                          // rolled up, then tucked behind the thick stroke
       g.save();
-      g.translate(Math.round(px + 52 + slide * 17), Math.round(py + 93 - down - slide * 16 + (k % 2.7 < 0.12 ? -1 : 0)));
-      g.rotate(slide * Math.PI / 4);
-      drawSheet(g, f, 0, 0);
+      g.translate(Math.round(px + 52 + slide * 5), Math.round(py + 68 + r * 14 - slide * 32 + (k % 2.7 < 0.12 ? -1 : 0)));
+      g.rotate(slide * 0.86);
+      drawScroll(g, r);
       g.restore();
     };
-    if (f > 0.76) drawPage();
+    if (f > TUCK) drawPage();
     g.save(); g.translate(px, py); g.scale(2, 2); Portraits.draw(g, face(), 0, 0); g.restore();
-    if (f <= 0.76) drawPage();
+    if (f <= TUCK) drawPage();
 
     const o = lids();                                                                         // your eyelids
     if (o < 1.6) {
@@ -111,7 +103,7 @@ const WakeView = (() => {
       }
     }
   }
-  return { draw, step: () => ({ init() { k = 0; }, update(dt) { const was = k; k += dt; for (const [, c] of FOLDS) if (was < FOLD + c * FOLDING && k >= FOLD + c * FOLDING) Sound.move(); return k >= DONE; } }) };
+  return { draw, step: () => ({ init() { k = 0; }, update(dt) { const was = k; k += dt; for (const c of [0, 0.15, 0.3, 0.45, 0.6]) if (was < ROLL + c * ROLLING && k >= ROLL + c * ROLLING) Sound.move(); return k >= DONE; } }) };
 })();
 
 const Opening = {

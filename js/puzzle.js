@@ -200,7 +200,7 @@ const Problems = (() => {
         yield D.overlay(null);
         yield D.call(() => complete('shells', { entry: 'addition' }));
         yield D.call(() => { if (Game.actors.x) Game.actors.x.paper = false; });
-        yield D.itemGet({ name: 'Scroll', sprite: ItemGet.tatteredSprite() });
+        yield D.itemGet({ name: 'Scroll', sprite: ItemGet.blankSprite() });
         yield D.overlay(null);
         yield D.say(46, 'X', 'normal', 'It stores all your knowledge, so you can always check it.');
         yield D.call(() => { Options.setHighlight(true); Guide.arm(); });                  // the corner button starts flashing now

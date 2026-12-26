@@ -298,9 +298,10 @@ const Game = (() => {
       if (o.type === 'actor') {
         const a = actors[o.id], ax = Math.round(a.x) - cx, ay = Math.round(a.y) - cy;
         if (a.paper) {                                                 // a torn scrap held up in front of him
-          g.fillStyle = '#4a2f10'; g.fillRect(ax - 4, ay - 9, 9, 8);
-          g.fillStyle = '#f2e2ae'; g.fillRect(ax - 3, ay - 8, 7, 6);
-          g.fillStyle = '#4a2f10'; g.fillRect(ax + 3, ay - 8, 1, 1); g.fillRect(ax - 3, ay - 3, 2, 1); g.fillRect(ax + 1, ay - 3, 1, 1);
+          g.fillStyle = '#4a2f10'; g.fillRect(ax - 5, ay - 11, 11, 11);
+          g.fillStyle = '#ddb85f'; g.fillRect(ax - 4, ay - 10, 9, 2); g.fillRect(ax - 4, ay - 3, 9, 2);
+          g.fillStyle = '#f2e2ae'; g.fillRect(ax - 3, ay - 8, 7, 5);
+          g.fillStyle = '#4a2f10'; g.fillRect(ax + 3, ay - 6, 1, 1);
         }
       }
       if (o.special || o.coco) Problems.drawObject(g, o, Math.round(o.x) - cx, Math.round(o.y) - cy, [-1, 0, 1, 0][Math.floor(t * 2 + o.phase) % 4]);

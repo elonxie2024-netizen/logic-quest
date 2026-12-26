@@ -11,7 +11,8 @@ const ItemGet = (() => {
   let layer = null, lg = null, finalData = null;
   let wired = false;
 
-  function scrollSprite() {
+  // blank: as X hands it over, with nothing written on it yet and a rip in the side
+  function scrollSprite(blank) {
     const c = document.createElement('canvas');
     c.width = 28; c.height = 26;
     const g = c.getContext('2d');
@@ -19,8 +20,9 @@ const ItemGet = (() => {
     // the torn sheet
     R(5, 5, 18, 16, '#f2e2ae');
     R(5, 5, 18, 1, '#fff3cf'); R(5, 20, 18, 1, '#d8c283');
-    for (let i = 0; i < 4; i++) R(8, 8 + i * 3, i % 2 ? 9 : 13, 1, '#b79a58');
-    for (let y = 6; y < 20; y++) R(23, y, (y * 7) % 3, 1, '#f2e2ae'); // ragged torn edge
+    if (blank) { g.clearRect(20, 11, 6, 1); g.clearRect(18, 12, 8, 1); g.clearRect(21, 13, 5, 1); R(8, 15, 4, 2, '#dcc78e'); }
+    else for (let i = 0; i < 4; i++) R(8, 8 + i * 3, i % 2 ? 9 : 13, 1, '#b79a58');
+    for (let y = 6; y < 20; y++) if (!blank || y < 11 || y > 13) R(23, y, (y * 7) % 3, 1, '#f2e2ae'); // ragged torn edge
     // the two rolls
     for (const y of [2, 20]) {
       R(3, y, 22, 4, '#ddb85f'); R(3, y, 22, 1, '#f6e29a'); R(3, y + 3, 22, 1, '#b78c3a');
@@ -36,27 +38,6 @@ const ItemGet = (() => {
     return c;
   }
 
-  // the same scroll as X hands it over: a blank, ragged sheet with a torn corner. (The magic does the rest later.)
-  function tatteredSprite() {
-    const c = document.createElement('canvas');
-    c.width = 28; c.height = 26;
-    const g = c.getContext('2d');
-    // each row's left and right edge: mostly straight, with a torn-off top corner, a rip in the side and a ragged bottom
-    const L = [5, 4, 4, 4, 5, 4, 4, 4, 4, 5, 5, 4, 4, 4, 4, 5, 4, 4, 4, 4, 5];
-    const E = [14, 15, 15, 17, 18, 20, 23, 24, 24, 24, 23, 19, 21, 24, 24, 24, 24, 23, 24, 24, 24];
-    const BOT = [2, 1, 0, 0, 1, 1, 2, 4, 3, 1, 0, 0, 0, 1, 2, 1, 0, 0, 1, 3, 2];
-    for (let r = 0; r < L.length; r++) {
-      for (let x = L[r]; x < E[r]; x++) {
-        if (r >= L.length - BOT[x - 4]) continue;
-        g.fillStyle = r === 0 || x === L[r] ? '#fbf1cf' : r === 7 || r === 14 ? '#d3bd84' : x > E[r] - 3 ? '#dcc78e' : '#eedfae';
-        g.fillRect(x, 2 + r, 1, 1);
-      }
-    }
-    g.fillStyle = '#d3bd84'; g.fillRect(7, 18, 4, 2); g.fillRect(8, 17, 2, 4);   // a water stain
-    g.clearRect(16, 11, 2, 1); g.clearRect(16, 12, 1, 1);                         // a small hole
-    Content.outline(c, '#4a2f10');
-    return c;
-  }
 
   // the gold-framed navy box, drawn once; each item's sprite is composed onto a copy of it
   function build() {
@@ -151,5 +132,5 @@ const ItemGet = (() => {
     }
   }
 
-  return { start, update, draw, cancel, tatteredSprite, scrollSprite: () => { if (!frameImg) build(); return scrollImg; } };
+  return { start, update, draw, cancel, blankSprite: () => scrollSprite(true), scrollSprite: () => { if (!frameImg) build(); return scrollImg; } };
 })();
