@@ -35,6 +35,15 @@ const Voyage = (() => {
   function drawBoat(g, sx, sy, t, sprites) {
     if (!boatImg) boatImg = boatSprite();
     const bob = Math.round(Math.sin(t * 2) * 0.8);
+    if (boat.rope && Game.actors.x) {                                  // from X's side down to the bow, sagging a little
+      const ax = sx - boat.x + Game.actors.x.x - 4, ay = sy - boat.y + Game.actors.x.y - 6, bx = sx + 18, by = sy - 10;
+      const n = Math.max(8, Math.round(Math.hypot(bx - ax, by - ay)));
+      for (let i = 0; i <= n * boat.rope; i++) {
+        const u = i / n;
+        g.fillStyle = i % 3 ? '#e2c88c' : '#8a6a35';
+        g.fillRect(Math.round(ax + (bx - ax) * u), Math.round(ay + (by - ay) * u + Math.sin(u * Math.PI) * 5), 1, 1);
+      }
+    }
     g.fillStyle = 'rgba(16,40,90,0.35)';
     g.fillRect(sx - 18, sy + 1, 36, 2);
     if (boat.rider) g.drawImage(sprites.player[0][0], 0, 0, 16, 15, sx - 8, sy - 22 + bob, 16, 15);
@@ -163,14 +172,18 @@ const Voyage = (() => {
         } };
         X.dir = 0; D.facePlayer(0);
         yield D.wait(0.4);
-        yield D.stage(192, 'normal', '[X takes hold of a rope that runs out into the water, and pulls.]');
-        yield D.hide();
-        boat = { x: d.x, y: 500, rider: false };
+        X.dir = 0;
+        boat = { x: d.x, y: 500, rider: false, rope: 0 };
+        yield { update(dt) { boat.rope = Math.min(1, boat.rope + dt * 2.5); return boat.rope >= 1; } };   // he picks it up
+        yield D.wait(0.5);
         yield { t: 0, update(dt) {
           this.t += dt;
-          const pull = Math.max(0.25, Math.sin(this.t * 4));          // in tugs
+          const tug = Math.sin(this.t * 4), pull = Math.max(0.25, tug);
+          X.y = xs.y - (tug > 0 ? Math.round(tug * 2) : 0);             // leaning back with each tug
           boat.y = Math.max(d.y, boat.y - 42 * pull * dt);
-          return boat.y <= d.y;
+          if (boat.y > d.y) return false;
+          X.y = xs.y; boat.rope = 0;
+          return true;
         } };
         yield D.wait(0.5);
         yield D.say(193, 'X', 'happy', "It's my boat. It fits exactly one person. I measured.");

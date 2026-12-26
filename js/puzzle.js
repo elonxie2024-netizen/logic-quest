@@ -143,11 +143,16 @@ const Problems = (() => {
       wrong: (n) => (n === 3 || n === 4 ? [43, 'normal', "That's only one colour. Count both groups."]
         : [44, 'worried', 'Not quite. Count each colour, then put the groups together.']),
       * reward(D) {
-        yield D.stage(48, 'normal', '[X takes something out from behind his back. He looks at it for a moment too long.]');
+        // he takes the page out and looks at it a moment too long; no caption, you just see it
+        yield D.hide();
+        yield D.overlay(null);
+        yield D.call(() => { if (Game.actors.x) Game.actors.x.paper = true; });
+        yield D.wait(1.9);
         yield D.say(45, 'X', 'happy', 'Good. Now take this scroll.');
         yield D.hide();
         yield D.overlay(null);
         yield D.call(() => complete('shells', { entry: 'addition' }));
+        yield D.call(() => { if (Game.actors.x) Game.actors.x.paper = false; });
         yield D.itemGet({ name: 'Scroll', sprite: ItemGet.tatteredSprite() });
         yield D.overlay(null);
         yield D.say(46, 'X', 'normal', 'It stores all your knowledge, so you can always check it.');

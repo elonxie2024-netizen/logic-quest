@@ -1,25 +1,82 @@
 // The opening scene. Line numbers (the first argument of say/stage, the n: of choices) match the draft,
 // so "replace line 20" is a one-line change. Open the game with ?lines in the address to see them on screen.
 // Math inside dialogue is written between {{ and }} in plain text and drawn as proper notation.
+// What you see as you wake: your eyes blink open and someone is standing over you, reading a torn page as if it were
+// the morning paper. He glances over, carries on reading, realises, folds it away. No words; it is all in the picture.
+const WakeView = (() => {
+  const LIDS = [[0, 0], [0.9, 0], [1.7, 0.4], [2.1, 0.32], [2.4, 0], [2.6, 0], [3.5, 1.6]];   // [time, how open]
+  const GLANCE = 6.4, BACK = 6.95, REALISE = 8.1, FOLD = 8.8, DONE = 9.9;
+  let k = 0, page = null, palm = null;
+
+  function lids() {
+    for (let i = 1; i < LIDS.length; i++) {
+      const [t0, a] = LIDS[i - 1], [t1, b] = LIDS[i];
+      if (k < t1) { const u = (k - t0) / (t1 - t0); return a + (b - a) * u * u * (3 - 2 * u); }
+    }
+    return 1.6;
+  }
+  function face() {
+    if (k >= FOLD + 0.55) return 'normal';
+    if (k >= REALISE) return 'surprised';
+    if (k >= GLANCE && k < BACK) return 'glance';
+    return 'read' + [0, 1, 2, 2, 0, 1, 2, 2][Math.floor(k * 2.6) % 8];                         // along a line, and on to the next
+  }
+
+  function draw(g) {
+    g.imageSmoothingEnabled = false;
+    if (!page) { page = ItemGet.tatteredSprite(); palm = Sprites.palmFrame(1); }
+    g.fillStyle = '#7cc8f2'; g.fillRect(0, 0, 320, 180);
+    g.fillStyle = '#93d5f7'; g.fillRect(0, 60, 320, 50);
+    g.fillStyle = '#b5e5fb'; g.fillRect(0, 100, 320, 30);
+    g.fillStyle = '#ffffff';
+    for (const [x, y, w] of [[214, 34, 54], [226, 28, 30], [206, 40, 70], [60, 74, 34], [68, 70, 18]]) g.fillRect(x + Math.floor(k * 1.5), y, w, 6);
+    g.fillStyle = '#3a9ae0'; g.fillRect(0, 124, 320, 20);
+    g.fillStyle = '#5cc8f2'; g.fillRect(0, 134, 320, 10);
+    g.fillStyle = '#e8f6ff'; for (let i = 0; i < 12; i++) g.fillRect((i * 53 + Math.floor(k * 4)) % 330 - 8, 128 + (i * 5) % 12, 9, 1);
+    g.drawImage(palm, -34, -18, 160, 176);
+    g.fillStyle = '#f2d78b';                                                                  // the sand your head is lying on
+    for (let x = 0; x < 320; x += 2) { const y = 143 + Math.round(3 * Math.sin(x / 38) + 2 * Math.sin(x / 13)); g.fillRect(x, y, 2, 180 - y); }
+    g.fillStyle = '#e6c577'; for (let i = 0; i < 60; i++) g.fillRect((i * 67) % 320, 152 + (i * 29) % 28, 3, 1);
+    g.fillStyle = '#fff0b8'; for (let i = 0; i < 24; i++) g.fillRect((i * 97 + 20) % 320, 150 + (i * 37) % 30, 2, 1);
+
+    const px = 118, py = 40 + Math.round(Math.sin(k * 1.3));                                  // he sways a little, quite at ease
+    g.fillStyle = 'rgba(120,90,30,0.35)'; g.fillRect(px + 4, 143, 98, 5); g.fillRect(px + 14, 148, 78, 2);
+    // the page: held up in front, then folded in half, in half again, and tucked away behind him
+    const f = Math.max(0, Math.min(1, (k - FOLD) / 0.9));
+    const drawPage = () => {
+      if (f >= 1) return;
+      const rustle = k % 2.7 < 0.12 ? -1 : 0;
+      const w = f < 0.2 ? 84 : f < 0.4 ? 42 : 24, h = f < 0.3 ? 72 : f < 0.5 ? 36 : 24;
+      const slide = Math.max(0, (f - 0.5) / 0.5);
+      g.drawImage(page, Math.round(px + 52 - w / 2 + slide * 22), Math.round(py + 57 + (72 - h) / 3 + rustle + slide * 6), w, h);
+    };
+    if (f > 0.7) drawPage();
+    g.save(); g.translate(px, py); g.scale(2, 2); Portraits.draw(g, face(), 0, 0); g.restore();
+    if (f <= 0.7) drawPage();
+
+    const o = lids();                                                                         // your eyelids
+    if (o < 1.6) {
+      g.fillStyle = '#05060c';
+      for (let x = 0; x < 320; x += 2) {
+        const h = Math.round(o * 100 * Math.sqrt(1 - Math.pow((x - 159) / 200, 2)));
+        g.fillRect(x, 0, 2, Math.max(0, 90 - h)); g.fillRect(x, 90 + h, 2, Math.max(0, 90 - h));
+      }
+    }
+  }
+  return { draw, step: () => ({ init() { k = 0; }, update(dt) { const was = k; k += dt; if (was < FOLD && k >= FOLD) Sound.move(); return k >= DONE; } }) };
+})();
+
 const Opening = {
   *run(D, S) {
     D.setPose('lying');
-    D.showActor('x', S.meet.x, S.meet.y, 0);
-    Game.actors.x.paper = true;        // he caught up with you and is reading the page that fell out of your pocket
-    D.setFade(1);
+    D.showActor('x', S.meet.x, S.meet.y, Game.dirToward(S.meet.x, S.meet.y, S.player.x, S.player.y));
+    let name = '???';                  // you don't know who he is until he says so
 
-    yield D.wait(0.9);                 // 1. black screen, the sound of waves
-    yield D.fade(0, 2.4);              // 2. you wake on the sand
-    yield D.wait(1.6);
-    Game.actors.x.alert = true;        // 4. he notices, and hides it
-    Sound.move();
-    yield D.wait(0.7);
-    Game.actors.x.alert = false; Game.actors.x.paper = false;
-    D.faceActor('x', Game.dirToward(S.meet.x, S.meet.y, S.player.x, S.player.y));
-    yield D.stage(36, 'surprised', '[X was reading a torn scrap of paper. He sees you looking and puts it behind his back.]');
-
-    yield D.say(3, 'X', 'normal', "You're awake. Do you feel awake? You look awake, but I'm not sure. Okay, good.");
-    yield D.say(5, 'X', 'normal', "You've been lying here for approximately {{((sqrt(144) - (2^3 - 5)) / 3 + (15 - 3*(4 - 1)) / 2) * (sqrt(81) - (100 / (25 * 2))^2) - (7^2 - 43)}} hours, which is about a day.");
+    yield D.overlay(WakeView.draw);    // 1-2, 4. waking up, and the stranger with the page
+    yield WakeView.step();
+    yield D.say(3, name, 'normal', "You're awake. Do you feel awake? You look awake, but I'm not sure. Okay, good.");
+    yield D.overlay(null);
+    yield D.say(5, name, 'normal', "You've been lying here for approximately {{((sqrt(144) - (2^3 - 5)) / 3 + (15 - 3*(4 - 1)) / 2) * (sqrt(81) - (100 / (25 * 2))^2) - (7^2 - 43)}} hours, which is about a day.");
     yield D.hide();
     D.setPose('sit');                                                                // 6. control passes to you
     yield D.wait(0.5);
@@ -36,14 +93,15 @@ const Opening = {
     const asked = [false, false, false];
     while (!asked.every(Boolean)) {
       const opts = questions.map((q, i) => ({ ...q, done: asked[i] }));
-      if (asked.some(Boolean)) opts.push({ t: 'Never mind.' });
+      if (asked[1]) opts.push({ t: 'Never mind.' });
       const pick = yield D.choose(opts);
       if (pick === 3) break;
       asked[pick] = true;
-      for (const [n, face, text] of answers[pick]) yield D.say(n, 'X', face, text);
+      if (pick === 1) name = 'X';
+      for (const [n, face, text] of answers[pick]) yield D.say(n, name, face, text);
     }
 
-    yield D.say(15, 'X', 'normal', "That would imply that you don't remember. Do you know who you are? What you've accomplished?");
+    yield D.say(15, 'X', 'normal', "So you don't remember. Do you know who you are? What you've accomplished?");
     yield D.choose([
       { n: 16, t: 'No. Nothing.' },
       { n: 17, t: "A little. It's all blurry." },

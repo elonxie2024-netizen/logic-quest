@@ -295,7 +295,6 @@ const Game = (() => {
           g.fillStyle = '#f2e2ae'; g.fillRect(ax - 3, ay - 8, 7, 6);
           g.fillStyle = '#4a2f10'; g.fillRect(ax + 3, ay - 8, 1, 1); g.fillRect(ax - 3, ay - 3, 2, 1); g.fillRect(ax + 1, ay - 3, 1, 1);
         }
-        if (a.alert) PixelFont.draw(g, '!', ax, ay - 30, { align: 'center', color: '#ffd23f', shadow: '#0a0e26', so: 1 });
       }
       if (o.special || o.coco) Problems.drawObject(g, o, Math.round(o.x) - cx, Math.round(o.y) - cy, [-1, 0, 1, 0][Math.floor(t * 2 + o.phase) % 4]);
     }
