@@ -110,7 +110,7 @@ const Cutscene = (() => {
       if (!active) return;
       if (overlay) overlay(g, t);
       Dialogue.draw(g, t);
-      PixelFont.draw(g, 'Esc: options / skip', 317, 4, { align: 'right', color: '#c4c8d2', shadow: '#0a0e26', so: 1 });
+      PixelFont.draw(g, Encounter.fighting() ? 'Esc: options' : 'Esc: options / skip', 317, 4, { align: 'right', color: '#c4c8d2', shadow: '#0a0e26', so: 1 });
     },
   };
 })();

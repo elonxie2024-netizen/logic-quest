@@ -51,6 +51,11 @@ const Talk = (() => {
       ['normal', 'Shells, starfish, coconuts. That is everything on this beach. The boat is ready when you are.'],
       ['happy', 'Three pages in your scroll. Not bad for someone who forgot everything.'],
     ] },
+    // Puff is guarding the boat
+    chat_foe: { base: 145, lines: [
+      ['worried', 'It must have climbed in while I was looking for you.'],
+      ['normal', 'It wants to be asked about, so I am ignoring it. You could try answering it.'],
+    ] },
     // asking again straight away; these go in order, then he gives the recap again (150s)
     again: { base: 150, lines: [
       ['normal', 'I just told you that.'],
@@ -101,6 +106,7 @@ const Talk = (() => {
   // which recap fits where you are
   function situation() {
     const S = Game.progress.solved;
+    if (Game.flags.foe === 1) return 'chat_foe';
     return S.palms ? 'chat_done' : S.tide ? 'chat_tide' : S.shells ? 'chat_shells' : 'chat_start';
   }
 

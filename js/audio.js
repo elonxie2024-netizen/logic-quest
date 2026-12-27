@@ -105,6 +105,11 @@ const Sound = (() => {
     back() { blip(440, 0.07, 0.1, 'square', 330); },
     deny() { blip(160, 0.12, 0.12, 'square'); },
     toggle() { blip(880, 0.05, 0.1); },
+    growl() { blip(110 + Math.random() * 50, 0.05, 0.06, 'sawtooth'); },
+    laugh() { for (let i = 0; i < 4; i++) setTimeout(() => blip(260 - i * 30, 0.1, 0.09, 'sawtooth', 200 - i * 28), i * 110); },
+    hit() { blip(300, 0.16, 0.13, 'square', 90); },
+    nooo() { blip(330, 1.3, 0.12, 'sawtooth', 70); },
+    pop() { blip(180, 0.09, 0.2, 'square', 900); setTimeout(() => blip(1200, 0.2, 0.07, 'triangle', 300), 80); },
     talk() { blip(330 + Math.random() * 110, 0.035, 0.05, 'square'); },
 
     // a soft noise tick; sand is duller than grass

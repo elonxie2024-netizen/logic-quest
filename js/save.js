@@ -12,8 +12,9 @@ const Save = (() => {
     const data = {
       v: VERSION,
       x: Math.round(Game.p.x), y: Math.round(Game.p.y),
-      flags: { scroll: Game.flags.scroll, menuUnlocked: Game.flags.menuUnlocked, introDone: true, boatShown: Game.flags.boatShown },
+      flags: { scroll: Game.flags.scroll, menuUnlocked: Game.flags.menuUnlocked, introDone: true, boatShown: Game.flags.boatShown, foe: Game.flags.foe },
       solved: Game.progress.solved, entries: Game.progress.entries, items: Game.progress.items,
+      money: Game.progress.money, best: Game.progress.best,
     };
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { return false; }
     flash = 1.6;

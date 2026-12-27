@@ -13,9 +13,9 @@ const Game = (() => {
   const actors = {}; // other characters in the world, e.g. X: { x, y, dir, moving, t, frame }
   const cam = { x: 0, y: 0 };
   let dust = [], prints = [], dustSide = 1, lastFrame = 0;
-  const progress = { solved: {}, entries: [], items: [] }; // what you've solved, the scroll's pages (by id) and your items (by id)
-  const flags = { scroll: false, menuUnlocked: false, introDone: false, boatShown: false }; // boatShown: X has brought his boat in. menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
-  let nearSpot = null, nearX = null, nearBoat = false, wantLook = false, auto = false; // auto: a scene is walking the player
+  const progress = { solved: {}, entries: [], items: [], money: 0, best: {} }; // what you've solved, the scroll's pages (by id) and your items (by id)
+  const flags = { scroll: false, menuUnlocked: false, introDone: false, boatShown: false, foe: 0 }; // boatShown: X has brought his boat in. menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
+  let nearSpot = null, nearX = null, nearBoat = false, nearFoe = false, wantLook = false, auto = false; // auto: a scene is walking the player
   let tilt = 0, tiltTo = 0; // a scene can slide the view down toward the water, clear of the dialogue box
 
   function build() {
@@ -49,9 +49,9 @@ const Game = (() => {
     p.dir = 3; p.frame = 0; p.walk = 0; p.moving = false; p.pose = null;
     for (const k of Object.keys(actors)) delete actors[k];
     keys = {}; dust = []; prints = []; lastFrame = 0;
-    progress.solved = {}; progress.entries = []; progress.items = [];
-    flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false;
-    Voyage.reset(); Talk.reset();
+    progress.solved = {}; progress.entries = []; progress.items = []; progress.money = 0; progress.best = {};
+    flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false; flags.foe = 0;
+    Voyage.reset(); Talk.reset(); Encounter.reset();
     tilt = tiltTo = 0;
     snapCamera();
     active = true;
@@ -110,16 +110,20 @@ const Game = (() => {
     progress.solved = Object.assign({}, d.solved);
     progress.entries = (d.entries || []).slice();
     progress.items = (d.items || []).slice();
+    progress.money = d.money || 0;
+    progress.best = Object.assign({}, d.best);
+    if (!d.flags.foe) { flags.foe = 0; flags.boatShown = false; }     // saved before Puff existed: the boat scene plays again, with it in
+
     if (flags.introDone) {
       const s = xHome();
       showActor('x', s.x, s.y, dirToward(s.x, s.y, p.x, p.y));
     }
-    Voyage.restore();
+    Voyage.restore(); Encounter.stand();
     snapCamera();
   }
 
   function leave() {
-    Cutscene.stop();
+    Cutscene.stop(); Encounter.end();
     active = false;
     keys = {};
     Sound.stopWaves();
@@ -127,6 +131,7 @@ const Game = (() => {
   }
 
   function init() {
+    Encounter.init();                    // before Options, so a key that closes the menu isn't also typed into the fight
     addEventListener('keydown', (e) => {
       if (!active || Options.isOpen()) return;
       const k = KEYMAP[e.code];
@@ -145,7 +150,7 @@ const Game = (() => {
     const locked = Cutscene.isActive(); // during a scene the player can't walk
     // a spot that holds a problem: press E when you're next to it
     // spots stay usable before and after they're solved (X just comments). The closest thing wins, spot or X.
-    nearSpot = null; nearX = null; nearBoat = false;
+    nearSpot = null; nearX = null; nearBoat = false; nearFoe = false;
     if (!locked) {
       let best = 1e9;
       for (const o of World.objects) {
@@ -158,10 +163,13 @@ const Game = (() => {
         if (dist > 60) Talk.reset();                                  // you walked off: asking again later is a fresh question
         if (dist < 22 && dist < best) { nearX = actors.x; nearSpot = null; best = dist; }
       }
-      if (Voyage.distance(p) < Math.min(28, best)) { nearBoat = true; nearSpot = null; nearX = null; }
+      if (Voyage.distance(p) < Math.min(28, best)) { nearBoat = true; nearSpot = null; nearX = null; best = Voyage.distance(p); }
+      if (Encounter.distance(p) < Math.min(20, best)) { nearFoe = true; nearBoat = false; nearSpot = null; nearX = null; }
     }
-    if (wantLook && nearSpot) Cutscene.play(Problems.player(nearSpot.special));
-    else if (wantLook && nearX) Cutscene.play(progress.solved.palms && !flags.boatShown ? Voyage.show() : Talk.chat());
+    if (!locked && Encounter.bump(p)) Cutscene.play(Encounter.again());
+    else if (wantLook && nearFoe) Cutscene.play(flags.foe === 2 ? Encounter.visit() : Encounter.again());
+    else if (wantLook && nearSpot) Cutscene.play(Problems.player(nearSpot.special));
+    else if (wantLook && nearX) Cutscene.play(progress.solved.palms && !flags.foe ? Voyage.show() : Talk.chat());
     else if (wantLook && nearBoat) Cutscene.play(Voyage.board());
     wantLook = false;
     for (const id in actors) {
@@ -280,10 +288,12 @@ const Game = (() => {
     list.push({ type: 'player', x: p.x, y: p.y });
     if (Voyage.boat()) list.push({ type: 'boat', x: Voyage.boat().x, y: Voyage.boat().y });
     for (const id in actors) list.push({ type: 'actor', id, x: actors[id].x, y: actors[id].y });
+    if (Encounter.at()) list.push({ type: 'foe', x: Encounter.at().x, y: Encounter.at().y });
     list.sort((a, b) => a.y - b.y);
     for (const o of list) {
       let img, fx, fy;
       if (o.type === 'boat') { Voyage.drawBoat(g, Math.round(o.x) - cx, Math.round(o.y) - cy, t, spr); continue; }
+      if (o.type === 'foe') { Encounter.drawWorld(g, Math.round(o.x) - cx, Math.round(o.y) - cy, t); continue; }
       if (o.type === 'player') {
         if (p.pose === 'hidden') continue;
         if (p.pose === 'lying') { img = spr.lying; fx = 15; fy = 11; }
@@ -345,6 +355,10 @@ const Game = (() => {
     if (nearBoat) {
       const b = Voyage.boat();
       PixelFont.draw(g, 'E: Get in', Math.round(b.x) - cx, Math.round(b.y) - cy + 8 + (Math.floor(t * 3) % 2), { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
+    }
+    if (nearFoe && !Cutscene.isActive()) {
+      const f = Encounter.at();
+      PixelFont.draw(g, 'E: Talk', Math.round(f.x) - cx, Math.round(f.y) - cy - (flags.foe === 2 ? 22 : 38) + (Math.floor(t * 3) % 2), { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
     }
     if (nearX) {
       const ry = Math.round(nearX.y) - cy - 34 + (Math.floor(t * 3) % 2);

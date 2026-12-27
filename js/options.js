@@ -16,7 +16,7 @@ const Options = (() => {
   const unlocked = () => !!Game.flags.menuUnlocked;
   const rootItems = () => [
     { id: 'resume', label: 'RESUME', enabled: true },
-    ...(Cutscene.isActive() ? [{ id: 'skip', label: 'SKIP CUTSCENE', enabled: true }] : []),
+    ...(Cutscene.isActive() ? [{ id: 'skip', label: Encounter.fighting() ? 'RUN AWAY' : 'SKIP CUTSCENE', enabled: true }] : []),
     { id: 'scroll', label: unlocked() ? 'SCROLL' : '?', enabled: unlocked() },
     { id: 'inventory', label: unlocked() ? 'INVENTORY' : '?', enabled: unlocked() },
     { id: 'map', label: unlocked() ? 'MAP' : '?', enabled: unlocked() },
@@ -37,7 +37,7 @@ const Options = (() => {
     ['BACK', 'ESC'],
   ];
 
-  const PANELS = ['controls', 'scroll', 'inventory', 'map']; // full-panel screens: any key or click goes back
+  const PANELS = ['controls', 'scroll', 'inventory', 'map', 'nope']; // full-panel screens: any key or click goes back
   const items = () => (screen === 'root' ? rootItems() : screen === 'settings' ? settingsItems() : []);
 
   function show(which) {
@@ -64,7 +64,7 @@ const Options = (() => {
     Sound.back();
     if (screen === 'root') close();
     else {
-      sel = rootItems().findIndex((it) => it.id === screen);
+      sel = rootItems().findIndex((it) => it.id === (screen === 'nope' ? 'scroll' : screen));
       screen = 'root';
       if (Guide.active) Guide.backToRoot();
     }
@@ -93,7 +93,9 @@ const Options = (() => {
       case 'resume': Sound.select(); close(); break;
       case 'skip': Sound.select(); close(); Cutscene.skip(); break;
       case 'controls': Sound.select(); goto('controls'); break;
-      case 'scroll': Sound.select(); goto('scroll'); break;
+      case 'scroll':
+        if (Encounter.fighting()) { Sound.laugh(); goto('nope'); break; }   // the scroll would give the answer away
+        Sound.select(); goto('scroll'); break;
       case 'inventory': Sound.select(); goto('inventory'); break;
       case 'map': Sound.select(); goto('map'); break;
       case 'settings': Sound.select(); goto('settings'); sel = 0; break;
@@ -232,6 +234,14 @@ const Options = (() => {
       g.fillStyle = '#8a5a2b'; g.fillRect(15, dy - 11, 74, 13);
       g.fillStyle = '#a8713a'; g.fillRect(16, dy - 10, 72, 1);
       PixelFont.draw(g, 'INVENTORY', 52, dy - 8, { align: 'center', color: '#fbe7b8', shadow: '#2a1608', so: 0.75, scale: 0.75 });
+      if (Game.progress.money > 0) {                                                 // your coins, on a tab of their own
+        const n = String(Game.progress.money), tw = 22 + PixelFont.measure(n, 1);
+        g.fillStyle = '#2a1608'; g.fillRect(306 - tw, dy - 12, tw, 14);
+        g.fillStyle = '#8a5a2b'; g.fillRect(307 - tw, dy - 11, tw - 2, 13);
+        g.fillStyle = '#a8713a'; g.fillRect(308 - tw, dy - 10, tw - 4, 1);
+        g.drawImage(Monster.coin(4), 310 - tw, dy - 11);
+        PixelFont.draw(g, n, 324 - tw, dy - 8, { color: '#ffd23f', shadow: '#2a1608', so: 1 });
+      }
       g.fillStyle = '#2a1608'; g.fillRect(dx, dy, dw, dh);
       g.fillStyle = '#8a5a2b'; g.fillRect(dx + 1, dy + 1, dw - 2, dh - 2);
       g.fillStyle = '#a8713a'; g.fillRect(dx + 1, dy + 1, dw - 2, 1);
@@ -246,6 +256,17 @@ const Options = (() => {
         if (id) g.drawImage(Content.sprite(id), sx + 3.5, sy + 4, 14, 13);
       }
       if (!guided) PixelFont.draw(g, 'Esc: back', W / 2, 100, hint);
+      return;
+    }
+
+    if (screen === 'nope') {                                                           // Puff is in the way
+      g.fillStyle = '#141b4a'; g.fillRect(0, 0, W, H);
+      const s = 1.5, x = 98, y = 40;
+      PixelFont.draw(g, 'Nope!', W / 2, 20, { align: 'center', color: '#ffd23f', shadow: '#0a0e26', so: 1.5, scale: 1.5 });
+      g.drawImage(Monster.big('grin'), x, y, 72 * s, 66 * s);
+      g.drawImage(Monster.sign(null), x + 88, y + 26, 24 * 2.5, 34 * 2.5);
+      for (const [i, w] of ['Not', 'today'].entries()) PixelFont.draw(g, w, x + 118, y + 41 + i * 12, { align: 'center', color: '#c23a4c' });
+      PixelFont.draw(g, 'Esc: back', W / 2, 160, hint);
       return;
     }
 

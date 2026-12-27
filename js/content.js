@@ -20,6 +20,7 @@ const Content = (() => {
   const items = {
     starfish: { name: 'Starfish', desc: 'A starfish the wave brought back. It looks pleased about it.' },
     coconut: { name: 'Coconut', desc: "It was on the ground, so it doesn't count. The answer is still 12." },
+    sign: { name: 'Lying Sign', desc: 'A sign from the thing in my boat. It says to subtract. It is not to be trusted.' },
   };
 
   // dark outline around whatever has been drawn on a canvas
@@ -98,6 +99,7 @@ const Content = (() => {
     c.width = 28; c.height = 26;
     if (id === 'starfish') c.getContext('2d').drawImage(starfish(11), 1, 0);
     if (id === 'coconut') c.getContext('2d').drawImage(coconut(11), 1, 0);
+    if (id === 'sign') c.getContext('2d').drawImage(Monster.signItem(), 0, 0);
     sprites[id] = c;
     return c;
   }

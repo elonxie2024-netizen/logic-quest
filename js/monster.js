@@ -1,0 +1,123 @@
+// Monster: everything you see of Puff, the purple cloud with the signs. All drawn in code from overlapping puffs.
+//  - big(face): the close-up in a fight ('grin' or 'angry'), 72x66
+//  - small() / tiny(): how it stands on the beach, before and after it has been popped
+//  - sign(op): the sign it holds up; cloud(r): a loose bit of it; portrait(); coin(R)
+const Monster = (() => {
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const PAL = ['#b79be8', '#8a68c8', '#6444a4', '#452c7c', '#2f1c5a'];
+  const DARK = '#170d30', GLOW = '#ffe14a', RED = '#ff5a3c', TOOTH = '#fff6d8';
+  const cache = {};
+  const once = (key, make) => cache[key] || (cache[key] = make());
+  const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const rects = (g, l) => { for (const [x, y, w, h, c] of l) { g.fillStyle = c; g.fillRect(x, y, w, h); } };
+
+  // overlapping puffs [x, y, radius], lit from the upper left, with a ragged edge below `fade`
+  function body(W, H, puffs, fade, len) {
+    const c = canvas(W, H), g = c.getContext('2d');
+    const on = (i, j) => {
+      if (!puffs.some(([a, b, r]) => (i - a) ** 2 + (j - b) ** 2 <= r * r)) return false;
+      const f = (j - fade) / (len || 9);
+      return f <= 0 || BAY[(j & 3) * 4 + (i & 3)] / 16 > f;
+    };
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      if (!on(i, j)) {
+        if (j < fade && (on(i + 1, j) || on(i - 1, j) || on(i, j + 1) || on(i, j - 1))) { g.fillStyle = DARK; g.fillRect(i, j, 1, 1); }
+        continue;
+      }
+      let best = -9;
+      for (const [a, b, r] of puffs) if (Math.hypot(i - a, j - b) <= r) best = Math.max(best, ((a - i) * 0.6 + (b - j) * 0.8) / r);
+      const v = best + (BAY[(j & 3) * 4 + (i & 3)] / 16 - 0.5) * 0.22;
+      g.fillStyle = PAL[v > 0.68 ? 0 : v > 0.36 ? 1 : v > -0.05 ? 2 : v > -0.45 ? 3 : 4];
+      g.fillRect(i, j, 1, 1);
+    }
+    return c;
+  }
+
+  function face(g, cx, cy, kind) {
+    const angry = kind === 'angry';
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {             // slanted glowing eyes, low toward the middle
+      const x = s < 0 ? cx - 4 - i : cx + 3 + i, top = cy - Math.round(i * (angry ? 0.75 : 0.5)), bot = cy + 4 - (i > 6 ? i - 6 : i < 1 ? 1 : 0);
+      rects(g, [[x, top - 1, 1, bot - top + 3, DARK], [x, top, 1, Math.max(1, bot - top + 1), angry ? RED : GLOW]]);
+    }
+    rects(g, [[cx - 9, cy, 2, 3, DARK], [cx + 7, cy, 2, 3, DARK]]);
+    if (angry) {                                                       // yelling
+      [6, 9, 11, 12, 13, 13, 13, 13, 13, 12, 11, 9, 6].forEach((w, j) => rects(g, [[cx - w, cy + 8 + j, w * 2, 1, DARK]]));
+      for (let k = -5; k < 5; k++) rects(g, [[Math.floor(cx + k * 2.2), cy + 9, 2, k % 2 ? 2 : 3, TOOTH], [cx + k * 2, cy + 18 - (k % 2 ? 0 : 1), 2, 2, TOOTH]]);
+      rects(g, [[cx - 5, cy + 14, 10, 3, '#b8324a']]);
+      return;
+    }
+    for (let i = -13; i <= 13; i++) {                                  // a jagged grin, higher on one side
+      const y = cy + 9 + Math.round((169 - i * i) / 60) - (i > 6 ? 1 : 0), t = (i + 26) % 4;
+      rects(g, [[cx + i, y - 1, 1, 6, DARK]]);
+      if (Math.abs(i) < 12) rects(g, [[cx + i, y, 1, t === 0 ? 1 : t === 2 ? 4 : 2, TOOTH]]);
+    }
+  }
+
+  const big = (kind) => once('big' + kind, () => {
+    const c = body(72, 66, [[36, 30, 18], [20, 34, 12], [52, 34, 12], [26, 18, 11], [45, 17, 12], [36, 44, 16], [17, 45, 9], [55, 45, 9]], 52);
+    face(c.getContext('2d'), 36, 27, kind);
+    return c;
+  });
+  const cloud = (r) => once('cloud' + r, () => body(r * 2 + 4, r * 2 + 4, [[r + 1, r + 1, r]], 99));
+
+  // on the beach: about as tall as you are. Feet in the middle of the bottom edge.
+  const small = () => once('small', () => {
+    const c = body(30, 26, [[15, 13, 8], [8, 15, 5], [22, 15, 5], [11, 7, 5], [19, 7, 5], [15, 19, 6]], 21, 5), g = c.getContext('2d');
+    rects(g, [[9, 9, 4, 4, DARK], [17, 9, 4, 4, DARK], [9, 9, 1, 1, GLOW], [9, 10, 2, 1, GLOW], [9, 11, 3, 1, GLOW], [20, 9, 1, 1, GLOW], [19, 10, 2, 1, GLOW], [18, 11, 3, 1, GLOW],
+      [10, 15, 10, 1, DARK], [11, 16, 8, 1, TOOTH], [12, 17, 6, 1, DARK], [13, 16, 1, 1, DARK], [16, 16, 1, 1, DARK], [20, 14, 1, 1, DARK]]);
+    return c;
+  });
+  // what's left after the pop: a scrap with two cross eyes
+  const tiny = () => once('tiny', () => {
+    const c = body(14, 11, [[7, 6, 4], [4, 7, 3], [10, 7, 3]], 99), g = c.getContext('2d');
+    rects(g, [[4, 5, 2, 2, DARK], [8, 5, 2, 2, DARK], [4, 6, 1, 1, GLOW], [9, 6, 1, 1, GLOW]]);
+    return c;
+  });
+  const portrait = () => once('portrait', () => {
+    const c = body(52, 52, [[26, 30, 15], [13, 35, 9], [39, 35, 9], [20, 20, 8], [33, 21, 8]], 99), g = c.getContext('2d');
+    for (const s of [-1, 1]) for (let i = 0; i < 8; i++) {             // half-shut eyes
+      const x = s < 0 ? 22 - i : 29 + i, y = 26 - Math.round(i * 0.35);
+      rects(g, [[x, y - 1, 1, 7, DARK], [x, y + 2, 1, i === 0 || i === 7 ? 2 : 3, GLOW]]);
+    }
+    rects(g, [[19, 27, 2, 3, DARK], [31, 27, 2, 3, DARK], [22, 37, 8, 1, DARK], [20, 38, 2, 1, DARK], [30, 38, 2, 1, DARK], [19, 39, 1, 1, DARK], [32, 39, 1, 1, DARK]]);
+    return c;
+  });
+
+  // the sign on a stick. op: '+', '-', 'x' or null (blank, for words drawn on top)
+  const sign = (op) => once('sign' + op, () => {
+    const c = canvas(24, 34), g = c.getContext('2d'), C = '#c23a4c';
+    rects(g, [[11, 20, 3, 13, '#5b3818'], [11, 20, 1, 13, '#a8743a'], [2, 1, 20, 21, DARK], [1, 2, 22, 19, DARK], [2, 2, 20, 19, '#f4e6bd'], [2, 18, 20, 3, '#d3bd84'], [2, 2, 20, 2, '#fffaf0']]);
+    if (op === '-' || op === '+') rects(g, [[6, 10, 12, 3, C]]);
+    if (op === '+') rects(g, [[10, 6, 4, 11, C]]);
+    if (op === 'x') for (let i = 0; i < 9; i++) rects(g, [[7 + i, 7 + i, 2, 2, C], [15 - i, 7 + i, 2, 2, C]]);
+    return c;
+  });
+  // the sign as an item, 28x26
+  const signItem = () => once('signItem', () => {
+    const c = canvas(28, 26), g = c.getContext('2d'), C = '#c23a4c';
+    rects(g, [[13, 17, 3, 9, '#5b3818'], [13, 17, 1, 9, '#a8743a'], [5, 0, 18, 18, DARK], [4, 1, 20, 16, DARK], [5, 1, 18, 16, '#f4e6bd'], [5, 14, 18, 3, '#d3bd84'], [5, 1, 18, 2, '#fffaf0'], [9, 7, 10, 3, C]]);
+    return c;
+  });
+
+  const coin = (R) => once('coin' + R, () => {
+    const s = R * 2 + 3, m = s / 2, c = canvas(s, s), g = c.getContext('2d');
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const dx = x + 0.5 - m, dy = y + 0.5 - m, d = Math.hypot(dx, dy);
+      if (d > R) continue;
+      const rim = d > R * 0.72;
+      g.fillStyle = rim ? (dx + dy < 0 ? '#ffe98a' : '#c98a1c') : dx + dy > R * 0.5 ? '#e8ac2a' : '#ffd23f';
+      g.fillRect(x, y, 1, 1);
+    }
+    if (R > 6) rects(g, [[Math.floor(m) - 1, Math.floor(m) - 5, 3, 11, '#c98a1c'], [Math.floor(m) - 1, Math.floor(m) - 5, 1, 11, '#ffe98a']]);
+    Content.outline(c, '#5a3608');
+    return c;
+  });
+  // a little pile of coins, 28x26, for the item-get box
+  const coins = () => once('coins', () => {
+    const c = canvas(28, 26), g = c.getContext('2d');
+    g.drawImage(coin(7), 0, 8); g.drawImage(coin(7), 11, 9); g.drawImage(coin(7), 6, 0);
+    return c;
+  });
+
+  return { big, small, tiny, portrait, sign, signItem, cloud, coin, coins };
+})();

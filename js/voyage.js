@@ -1,6 +1,6 @@
 // Voyage: leaving the island. Nothing on the beach hints at a boat until X decides you're ready (all three puzzles
 // solved, then talk to him). He pulls his own boat in from the fog and you can take it, now or later.
-//  - show(): X's scene at the water; board(): press E at the boat; both can lead into the ride
+//  - show(): X's scene at the water, where Puff turns out to be in the boat (encounter.js); board(): press E at the boat; both can lead into the ride
 // The ride is drawn as a picture: you in the boat, looking back, X and the island shrinking until the fog closes.
 const Voyage = (() => {
   let boat = null;              // { x, y, rider } while the boat can be seen
@@ -135,11 +135,14 @@ const Voyage = (() => {
   // where everything stands after a scene, however it ended: back on the beach, or out at the title screen after the ride
   function settle() {
     const d = dock();
-    Game.flags.boatShown = true;
+    if (Game.flags.foe !== 2) Game.flags.foe = 1;            // Puff is on the beach until you beat it, and the boat is off limits
+    Game.flags.boatShown = Game.flags.foe === 2;
+    Encounter.end(); Encounter.stand(); Game.setPose(null);
     Game.tiltView(0);
     boat = { x: d.x, y: d.y, rider: false };
     const s = Game.xHome();
-    const at = Game.findStand(Game.p.x, Game.p.y);           // a skip can catch you mid-walk
+    const near = Game.flags.foe === 1 && Encounter.distance(Game.p) < 45;
+    const at = near ? Game.findStand(d.x + 40, d.shoreY - 16) : Game.findStand(Game.p.x, Game.p.y);   // chased off, or a skip caught you mid-walk
     Game.p.x = at.x; Game.p.y = at.y;
     Game.showActor('x', s.x, s.y, Game.dirToward(s.x, s.y, Game.p.x, Game.p.y));
     if (left) {                           // the mainland doesn't exist yet: keep the save on the island and go to the title
@@ -161,7 +164,7 @@ const Voyage = (() => {
         yield D.say(191, 'X', 'normal', "Come with me. There's something I want to show you.");
         yield D.hide();
         Game.tiltView(40);
-        const xs = { x: d.x + 18, y: d.shoreY - 1 }, ps = Game.findStand(d.x - 6, d.shoreY - 12);
+        const xs = { x: d.x + 18, y: d.shoreY - 1 }, ps = Game.findStand(d.x + 1, d.shoreY - 15);
         // X leads, you follow
         const via = Game.xHome().via; let xVia = false, youVia = Game.p.x < via.x;
         let there = false;
@@ -190,16 +193,36 @@ const Voyage = (() => {
           return true;
         } };
         yield D.wait(0.5);
-        yield D.say(193, 'X', 'happy', "It's my boat. It fits exactly one person. I measured.");
-        yield D.say(194, 'X', 'normal', "Everything else is across that water. The problems are bigger over there.");
-        yield D.choose([{ n: 195, t: "You're not coming?" }]);
-        yield D.say(196, 'X', 'normal', 'No. Sometimes the best way to learn is to try it yourself.');
-        const pick = yield D.choose(CHOICES);
-        if (pick === 0) { left = true; yield* sail(D); return; }
-        yield D.say(199, 'X', 'normal', "Take your time. It'll be here when you want it.");
-        yield D.hide();
+        yield Encounter.leap(boat);
+        X.dir = 1; D.facePlayer(1);
+        yield D.say(200, 'X', 'surprised', "That's not mine.");
+        if (yield* Encounter.fight(D, Encounter.INTRO)) yield* boatTalk(D, false);
       },
     };
+  }
+
+  // Puff is gone, so X can finish what he wanted to say. gather: this wasn't the first try, so he has to walk over
+  function* boatTalk(D, gather) {
+    const d = dock();
+    Game.tiltView(40);
+    if (gather) {
+      const via = Game.xHome().via, ps = Game.findStand(d.x + 1, d.shoreY - 15); let round = false, there = false;
+      yield { update(dt) {
+        if (!round) round = Game.moveActor('x', via.x, via.y, 60, dt);
+        else there = there || Game.moveActor('x', d.x + 18, d.shoreY - 1, 60, dt);
+        return Game.walkPlayer(ps.x, ps.y, 50, dt) && there;
+      } };
+    }
+    D.facePlayer(0);
+    yield D.wait(0.3);
+    yield D.say(193, 'X', 'happy', "It's my boat. It fits exactly one person. I measured.");
+    yield D.say(194, 'X', 'normal', "Everything else is across that water. The problems are bigger over there.");
+    yield D.choose([{ n: 195, t: "You're not coming?" }]);
+    yield D.say(196, 'X', 'normal', 'No. Sometimes the best way to learn is to try it yourself.');
+    const pick = yield D.choose(CHOICES);
+    if (pick === 0) { left = true; yield* sail(D); return; }
+    yield D.say(199, 'X', 'normal', "Take your time. It'll be here when you want it.");
+    yield D.hide();
   }
 
   function board() {
@@ -215,11 +238,11 @@ const Voyage = (() => {
   }
 
   return {
-    show, board, drawBoat, dock,
+    show, board, boatTalk, settle, drawBoat, dock,
     boat: () => boat,
     reset() { boat = null; left = false; },
     // after loading a save
-    restore() { const d = dock(); boat = Game.flags.boatShown ? { x: d.x, y: d.y, rider: false } : null; },
+    restore() { const d = dock(); boat = Game.flags.foe ? { x: d.x, y: d.y, rider: false } : null; },
     // distance from the player to the boat, for the E prompt
     distance: (p) => (boat && Game.flags.boatShown ? Math.hypot(p.x - boat.x, p.y - boat.y) : 1e9),
   };
