@@ -341,9 +341,10 @@ const Game = (() => {
     // puzzle is off screen the arrow waits at the edge, pointing the way, and turns downward right where it is
     // once the real spot scrolls into view.
     if (!Cutscene.isActive()) {
-      for (const o of World.objects) {
-        if (!o.special || o === nearSpot || !Problems.available(o.special)) continue;
-        const x = Math.round(o.x) - cx, y = Math.round(o.y) - cy - (o.type === 'palm' ? 45 : 24);
+      const targets = World.objects.filter((o) => o.special && o !== nearSpot && Problems.available(o.special)).map((o) => ({ x: o.x, y: o.y, lift: o.type === 'palm' ? 45 : 24 }));
+      if (flags.foe === 1 && Encounter.at() && !nearFoe) targets.push({ x: Encounter.at().x, y: Encounter.at().y, lift: 36 });   // Puff still has the boat
+      for (const o of targets) {
+        const x = Math.round(o.x) - cx, y = Math.round(o.y) - cy - o.lift;
         const ax = Math.max(12, Math.min(VW - 12, x)), ay = Math.max(34, Math.min(VH - 14, y));   // 34: clear of the options button
         const dir = x < ax ? 'left' : x > ax ? 'right' : o.y - cy < 8 ? 'up' : 'down';
         drawArrow(g, ax, ay, dir, Math.round(Math.sin(t * 4) * 2));

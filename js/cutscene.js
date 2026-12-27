@@ -92,6 +92,7 @@ const Cutscene = (() => {
   return {
     D,
     play(d) {
+      if (Game.flags.introDone) Dialogue.speaker('X', 'normal');   // or a choice without a line would keep the last speaker's picture
       def = d; scene = sceneInfo(); active = true; fade = 0;
       gen = def.run(D, scene);
       task = null;

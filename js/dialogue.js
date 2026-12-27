@@ -302,6 +302,7 @@ const Dialogue = (() => {
   return {
     init, say, choose, ask, quiz, takeAnswer() { const a = answer; answer = null; return a; }, advance, update, draw,
     hide() { open = false; },
+    speaker(w, f) { who = w; face = f; stage = false; },   // whose picture shows when a choice comes without a line before it
     isOpen: () => open, natural: () => natural,
     mode: () => mode,
     consumed() { if (consumed) { consumed = false; return true; } return false; },

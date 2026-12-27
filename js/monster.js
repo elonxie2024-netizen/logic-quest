@@ -53,8 +53,10 @@ const Monster = (() => {
     }
   }
 
-  const big = (kind) => once('big' + kind, () => {
-    const c = body(72, 66, [[36, 30, 18], [20, 34, 12], [52, 34, 12], [26, 18, 11], [45, 17, 12], [36, 44, 16], [17, 45, 9], [55, 45, 9]], 52);
+  // PIECES come off one per right answer, in this order; the rest holds together until the pop
+  const PIECES = [[[26, 18, 11]], [[45, 17, 12]], [[20, 34, 12], [17, 45, 9]]];
+  const big = (kind, lost) => once('big' + kind + (lost || 0), () => {
+    const c = body(72, 66, [[36, 30, 18], [36, 44, 16], [52, 34, 12], [55, 45, 9], ...PIECES.slice(lost || 0).flat()], 52);
     face(c.getContext('2d'), 36, 27, kind);
     return c;
   });
@@ -119,5 +121,5 @@ const Monster = (() => {
     return c;
   });
 
-  return { big, small, tiny, portrait, sign, signItem, cloud, coin, coins };
+  return { big, PIECES, small, tiny, portrait, sign, signItem, cloud, coin, coins };
 })();

@@ -3,6 +3,7 @@
 //  - show(): X's scene at the water, where Puff turns out to be in the boat (encounter.js); board(): press E at the boat; both can lead into the ride
 // The ride is drawn as a picture: you in the boat, looking back, X and the island shrinking until the fog closes.
 const Voyage = (() => {
+  const OUT = 48;               // how far off the shore the boat floats on Puff's rope
   let boat = null;              // { x, y, rider } while the boat can be seen
   let boatImg = null, spr = null;
 
@@ -35,14 +36,19 @@ const Voyage = (() => {
   function drawBoat(g, sx, sy, t, sprites) {
     if (!boatImg) boatImg = boatSprite();
     const bob = Math.round(Math.sin(t * 2) * 0.8);
-    if (boat.rope && Game.actors.x) {                                  // from X's side down to the bow, sagging a little
-      const ax = sx - boat.x + Game.actors.x.x - 4, ay = sy - boat.y + Game.actors.x.y - 6, bx = sx + 18, by = sy - 10;
+    const foe = boat.by === 'foe', who = foe ? (Game.flags.foe !== 2 ? Encounter.at() : null) : Game.actors.x;
+    if (boat.rope && who) {                                            // from whoever is holding it down to the bow, sagging a little
+      const ax = sx - boat.x + who.x + (foe ? 8 : -4), ay = sy - boat.y + who.y - (who.up || 0) - 6, bx = sx + (foe ? -18 : 18), by = sy - 10;
       const n = Math.max(8, Math.round(Math.hypot(bx - ax, by - ay)));
       for (let i = 0; i <= n * boat.rope; i++) {
         const u = i / n;
         g.fillStyle = i % 3 ? '#e2c88c' : '#8a6a35';
         g.fillRect(Math.round(ax + (bx - ax) * u), Math.round(ay + (by - ay) * u + Math.sin(u * Math.PI) * 5), 1, 1);
       }
+    }
+    if (boat.rope && who && foe) for (const u of [0.25, 0.55, 0.85]) {   // Puff's rope has the three knots from the fight
+      const ax = sx - boat.x + who.x + 8, ay = sy - boat.y + who.y - (who.up || 0) - 6, x = Math.round(ax + (sx - 18 - ax) * u), y = Math.round(ay + (sy - 10 - ay) * u + Math.sin(u * Math.PI) * 5);
+      g.fillStyle = '#3a220d'; g.fillRect(x - 2, y - 2, 4, 4); g.fillStyle = '#e2b866'; g.fillRect(x - 1, y - 1, 2, 2);
     }
     g.fillStyle = 'rgba(16,40,90,0.35)';
     g.fillRect(sx - 18, sy + 1, 36, 2);
@@ -133,13 +139,19 @@ const Voyage = (() => {
   let left = false;                       // did this scene end with you sailing away?
 
   // where everything stands after a scene, however it ended: back on the beach, or out at the title screen after the ride
+  // tied up at the shore, or out on the water at the end of Puff's rope while it holds the beach
+  function moor() {
+    const d = dock(), foe = Game.flags.foe === 1;
+    boat = { x: d.x, y: d.y + (foe ? OUT : 0), rider: false, rope: foe ? 1 : 0, by: foe ? 'foe' : 'x' };
+  }
+
   function settle() {
     const d = dock();
     if (Game.flags.foe !== 2) Game.flags.foe = 1;            // Puff is on the beach until you beat it, and the boat is off limits
     Game.flags.boatShown = Game.flags.foe === 2;
     Encounter.end(); Encounter.stand(); Game.setPose(null);
     Game.tiltView(0);
-    boat = { x: d.x, y: d.y, rider: false };
+    moor();
     const s = Game.xHome();
     const near = Game.flags.foe === 1 && Encounter.distance(Game.p) < 45;
     const at = near ? Game.findStand(d.x + 40, d.shoreY - 16) : Game.findStand(Game.p.x, Game.p.y);   // chased off, or a skip caught you mid-walk
@@ -152,6 +164,23 @@ const Voyage = (() => {
       Save.write();
       App.toMenu();
     }
+  }
+
+  // X, standing at the water, picks up the rope and brings the boat to the shore
+  function* pullIn(D) {
+    const d = dock(), X = Game.actors.x, y0 = X.y;
+    X.dir = 0; Object.assign(boat, { by: 'x', rope: 0 });
+    yield { update(dt) { boat.rope = Math.min(1, boat.rope + dt * 2.5); return boat.rope >= 1; } };
+    yield D.wait(0.5);
+    yield { t: 0, update(dt) {
+      this.t += dt;
+      const tug = Math.sin(this.t * 4), pull = Math.max(0.25, tug);
+      X.y = y0 - (tug > 0 ? Math.round(tug * 2) : 0);               // leaning back with each tug
+      boat.y = Math.max(d.y, boat.y - 42 * pull * dt);
+      if (boat.y > d.y) return false;
+      X.y = y0; boat.rope = 0;
+      return true;
+    } };
   }
 
   function show() {
@@ -180,20 +209,12 @@ const Voyage = (() => {
         X.dir = 0; D.facePlayer(0);
         yield D.wait(0.4);
         X.dir = 0;
-        boat = { x: d.x, y: 500, rider: false, rope: 0 };
-        yield { update(dt) { boat.rope = Math.min(1, boat.rope + dt * 2.5); return boat.rope >= 1; } };   // he picks it up
+        boat = { x: d.x, y: 500, rider: false, rope: 0, by: 'x' };
+        yield* pullIn(D);
         yield D.wait(0.5);
-        yield { t: 0, update(dt) {
-          this.t += dt;
-          const tug = Math.sin(this.t * 4), pull = Math.max(0.25, tug);
-          X.y = xs.y - (tug > 0 ? Math.round(tug * 2) : 0);             // leaning back with each tug
-          boat.y = Math.max(d.y, boat.y - 42 * pull * dt);
-          if (boat.y > d.y) return false;
-          X.y = xs.y; boat.rope = 0;
-          return true;
-        } };
-        yield D.wait(0.5);
-        yield Encounter.leap(boat);
+        const leap = Encounter.leap({ x: boat.x, y: boat.y });                               // off it jumps, and the boat shoots back out
+        Object.assign(boat, { by: 'foe', rope: 1 });
+        yield { update(dt) { boat.y = Math.min(d.y + OUT, boat.y + 60 * dt); return leap.update(dt) && boat.y >= d.y + OUT; } };
         X.dir = 1; D.facePlayer(1);
         yield D.say(200, 'X', 'surprised', "That's not mine.");
         if (yield* Encounter.fight(D, Encounter.INTRO)) yield* boatTalk(D, false);
@@ -215,6 +236,7 @@ const Voyage = (() => {
     }
     D.facePlayer(0);
     yield D.wait(0.3);
+    yield* pullIn(D);
     yield D.say(193, 'X', 'happy', "It's my boat. It fits exactly one person. I measured.");
     yield D.say(194, 'X', 'normal', "Everything else is across that water. The problems are bigger over there.");
     yield D.choose([{ n: 195, t: "You're not coming?" }]);
@@ -238,11 +260,11 @@ const Voyage = (() => {
   }
 
   return {
-    show, board, boatTalk, settle, drawBoat, dock,
+    show, board, boatTalk, settle, drawBoat, boatSprite: () => boatImg || (boatImg = boatSprite()), dock,
     boat: () => boat,
     reset() { boat = null; left = false; },
     // after loading a save
-    restore() { const d = dock(); boat = Game.flags.foe ? { x: d.x, y: d.y, rider: false } : null; },
+    restore() { if (Game.flags.foe) moor(); else boat = null; },
     // distance from the player to the boat, for the E prompt
     distance: (p) => (boat && Game.flags.boatShown ? Math.hypot(p.x - boat.x, p.y - boat.y) : 1e9),
   };

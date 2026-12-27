@@ -24,7 +24,7 @@ Or download the repo and open `index.html` in a browser. There is nothing to ins
 - Title screen with a main menu, settings and credits placeholder
 - A walkable island with a natural coastline, groves of trees, rocks, bushes and a beach
 - Animated water, foam, swaying trees and grass, footsteps, dust and footprints
-- After the third puzzle X pulls in his boat, and Puff is in it: a fight where the sign and the wording push you toward the wrong operation. Right answers drive it back, wrong ones let it closer. Winning earns its sign and 10 coins, winning without a mistake 10 more, once each; losing costs nothing.
+- After the third puzzle X pulls in his boat, and Puff is in it: a fight where the sign and the wording push you toward the wrong operation. Right answers pop its clouds off; each wrong one lets it haul the boat in by one knot on the rope. Winning earns its sign and 10 coins, winning without a mistake 10 more, once each; losing costs nothing.
 - Sailing away ends the prototype with "To be continued"; Continue puts you back on the island.
 - Three puzzles, one after another: a shell rock (addition), a tide pool (subtraction) and coconut palms (multiplication, multiple choice). Each unlocks a page in the scroll. X comments if you look too early or come back later.
 - Solving it earns the scroll (item-get animation), then X walks you through the options menu: hover for a description, click to be asked "Do you want to do this?"
