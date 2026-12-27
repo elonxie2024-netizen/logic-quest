@@ -48,6 +48,7 @@ const App = {
   Game.init();
   Dialogue.init(canvas); // before Options, so it sees the options panel still open when a key closes it
   Options.init(canvas);
+  Dev.init(canvas);
 
   // Test links: index.html#menu / #settings / #credits skip the title prompt and intro;
   // #game or #game:x,y starts on the island (optionally at a world position) without the cutscene;
@@ -68,12 +69,13 @@ const App = {
     last = now;
     const t = Math.max(0, (now - start) / 1000); // the first frame's timestamp can precede `start`
     if (App.mode === 'game') {
-      if (!Options.isOpen() || Options.isGuided()) Game.update(dt); // options pauses the world (except while X guides you through it)
+      if (!Dev.isOpen() && (!Options.isOpen() || Options.isGuided())) Game.update(dt); // options pauses the world (except while X guides you through it)
       Save.tick(dt, wasInScene); wasInScene = Cutscene.isActive();
       Game.draw(ctx, t);
       if (Options.isGuided()) { Options.draw(ctx, t); Cutscene.draw(ctx, t); } // X's box sits on top of the menu he is explaining
       else { Cutscene.draw(ctx, t); Options.draw(ctx, t); }
       Save.draw(ctx);
+      Dev.draw(ctx);
     } else {
       Menu.draw(ctx, t + skip);
     }

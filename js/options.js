@@ -370,7 +370,7 @@ const Options = (() => {
   }
 
   return {
-    init, draw, show, isOpen: () => open, rootIds: () => rootItems().map((it) => it.id), inButton, setHighlight(v) { highlight = v; },
+    init, draw, show, close, isOpen: () => open, rootIds: () => rootItems().map((it) => it.id), inButton, setHighlight(v) { highlight = v; },
     isGuided: () => Guide.active || Guide.armed,
     perform(id) { const i = items().findIndex((it) => it.id === id); if (i >= 0) { sel = i; activate(i, true); } },
   };
