@@ -4,27 +4,40 @@ const Sound = (() => {
   let ctx = null;
   let master = null;
   let musicBus = null;
+  let sfxBus = null;
+  const MASTER = 0.4, SFX = 0.5;                     // the overall level, and the effects next to the music
   let noiseBuf = null;
   let muted = false;
-  let musicLevel = 1;
+  let musicLevel = 0.8;
   let musicRunning = false;
   let timer = null;
   let nextTime = 0;
   let step = 0;
   let waves = null;
 
-  const STEP = 0.27; // seconds per eighth note
+  // ---- the music: a written piece, about a minute and three quarters, then round again ----
+  const STEP = 0.27;                                 // seconds per eighth note
+  const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const midi = (s) => NOTE[s[0]] + 12 * (+s[1] + 1);
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
-
-  // C, Am, F, G
-  const ARP = [[72, 76, 79], [69, 72, 76], [65, 69, 72], [67, 71, 74]];
-  const BASS = [48, 45, 41, 43];
-  const ARP_PATTERN = [0, 1, 2, 1, 0, 1, 2, 1];
-  const MELODY = [
-    79, 0, 0, 0, 76, 0, 79, 0,
-    81, 0, 0, 0, 76, 0, 72, 0,
-    77, 0, 0, 0, 81, 0, 84, 0,
-    83, 0, 81, 0, 79, 0, 0, 0,
+  const CHORDS = { C: [72, 76, 79], Am: [69, 72, 76], F: [65, 69, 72], G: [67, 71, 74], Em: [64, 67, 71], Dm: [62, 65, 69] };
+  const ROOTS = { C: 48, Am: 45, F: 41, G: 43, Em: 40, Dm: 38 };
+  // one bar per string, eight eighth notes each; a dot lets the note before it ring on, a dash is silence
+  const TUNES = {
+    home: { chords: 'C Am F G C Am F C', bars: ['G5 . . . E5 . G5 .', 'A5 . . . E5 . C5 .', 'F5 . . . A5 . C6 .', 'B5 . A5 . G5 . . .',
+      'G5 . . . E5 . G5 .', 'A5 . . . C6 . B5 A5', 'A5 . G5 . F5 . E5 D5', 'E5 . D5 . C5 . . .'] },
+    away: { chords: 'F G Em Am F G C C', bars: ['C6 . . A5 . . F5 .', 'D6 . . B5 . . G5 .', 'B5 . . G5 . . E5 .', 'C6 . B5 . A5 . . .',
+      'A5 . . C6 . . A5 .', 'B5 . . D6 . . B5 .', 'C6 . . . G5 . E5 .', 'C5 . . . - . . .'] },
+    calm: { chords: 'Am F C G Am F Dm G', bars: ['E5 . . . . . . .', 'F5 . . . C5 . . .', 'E5 . . . G5 . . .', 'D5 . . . . . . .',
+      'E5 . . . . . A5 .', 'A5 . . . G5 . F5 .', 'F5 . . . D5 . F5 .', 'G5 . . . . . . .'] },
+  };
+  for (const k in TUNES) { TUNES[k].chords = TUNES[k].chords.split(' '); TUNES[k].notes = TUNES[k].bars.join(' ').split(' '); }
+  // the running notes underneath: which chord note on each eighth (3 = the lowest one an octave up, null = none)
+  const ARPS = [[0, 1, 2, 1, 0, 1, 2, 1], [0, 2, 1, 2, 0, 2, 1, 2], [0, 1, 2, 3, 2, 1, 2, 1], [0, null, null, 1, null, null, 2, null]];
+  // the order it's played in: which running pattern, whether the shaker plays, whether a second voice sings below
+  const FORM = [
+    { tune: 'home', arp: 0 }, { tune: 'home', arp: 1, beat: true, second: true }, { tune: 'away', arp: 2, beat: true },
+    { tune: 'home', arp: 0, beat: true, second: true }, { tune: 'calm', arp: 3 }, { tune: 'away', arp: 1, beat: true, second: true },
   ];
 
   function ensure() {
@@ -33,11 +46,15 @@ const Sound = (() => {
       if (!AC) return false;
       ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = muted ? 0 : 0.5;
+      master.gain.value = muted ? 0 : MASTER;
       master.connect(ctx.destination);
       musicBus = ctx.createGain();
       musicBus.gain.value = musicLevel;
       musicBus.connect(master);
+      // every effect goes through here: quieter than the music, with the harsh top taken off
+      sfxBus = ctx.createGain(); sfxBus.gain.value = SFX;
+      const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 2200; soft.Q.value = 0.3;
+      sfxBus.connect(soft); soft.connect(master);
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = noiseBuf.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -56,26 +73,54 @@ const Sound = (() => {
     g.gain.linearRampToValueAtTime(vol, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g);
-    g.connect(out || master);
+    g.connect(out || sfxBus);
     o.start(t);
     o.stop(t + dur + 0.03);
   }
 
   function blip(freq, dur, vol, type, slideTo) {
     if (muted || !ensure()) return;
-    tone(freq, ctx.currentTime, dur || 0.06, vol || 0.12, type || 'square', slideTo);
+    tone(freq, ctx.currentTime, dur || 0.06, vol || 0.12, type || 'triangle', slideTo);
   }
 
   function scheduleStep(i, t) {
-    const bar = Math.floor(i / 8) % 4;
-    const pos = i % 8;
-    tone(mtof(ARP[bar][ARP_PATTERN[pos]]), t, STEP * 0.9, 0.035, 'square', null, musicBus);
-    if (pos === 0 || pos === 4) tone(mtof(BASS[bar]), t, STEP * 1.8, 0.11, 'triangle', null, musicBus);
-    const m = MELODY[i % MELODY.length];
-    if (m) tone(mtof(m), t, STEP * 1.6, 0.07, 'triangle', null, musicBus);
+    const part = FORM[Math.floor(i / 64) % FORM.length], T = TUNES[part.tune], pass = Math.floor(i / (64 * FORM.length));
+    const at = i % 64, bar = at >> 3, pos = at % 8, name = T.chords[bar], chord = CHORDS[name];
+    if (pos % 2) t += 0.018;                                            // a slight lilt instead of clockwork
+    const accent = pos === 0 ? 1.15 : pos === 4 ? 1.05 : 0.9;
+    const pat = part.arp === 3 ? ARPS[3] : ARPS[(part.arp + pass) % 3], n = pat[pos];      // the pattern shifts each time round
+    if (n !== null) tone(mtof(n === 3 ? chord[0] + 12 : chord[n]), t, STEP * (part.arp === 3 ? 2.6 : 0.9), 0.026 * accent, part.arp === 3 ? 'triangle' : 'square', null, musicBus);
+
+    const root = ROOTS[name];
+    if (pos === 0) tone(mtof(root), t, STEP * (part.arp === 3 ? 6 : 2.6), 0.12, 'triangle', null, musicBus);
+    else if (pos === 4 && part.arp !== 3) tone(mtof(bar % 2 ? root + 7 : root), t, STEP * 1.8, 0.1, 'triangle', null, musicBus);
+    else if (pos === 7 && part.beat) tone(mtof(root + 7), t, STEP * 0.8, 0.06, 'triangle', null, musicBus);
+    if (part.beat && pos % 2) shaker(t, pos === 3 || pos === 7 ? 0.022 : 0.012);
+
+    const note = T.notes[at];
+    if (note === '.' || note === '-') return;
+    let len = 1;
+    while (len < 8 && T.notes[at + len] === '.') len++;
+    const m = midi(note), dur = STEP * Math.min(len + 0.6, 6);
+    tone(mtof(m), t, dur, 0.075 * accent, 'triangle', null, musicBus);
+    tone(mtof(m), t + STEP * 1.5, dur * 0.7, 0.016, 'triangle', null, musicBus);            // a faint echo
+    if (part.second && len > 1) {                                       // the nearest chord note underneath
+      let low = m - 3;
+      while (!chord.some((c) => (c - low) % 12 === 0)) low--;
+      tone(mtof(low), t, dur, 0.032, 'triangle', null, musicBus);
+    }
+  }
+
+  function shaker(t, vol) {
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 5000;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    src.connect(f); f.connect(g); g.connect(musicBus);
+    src.start(t, 0.3); src.stop(t + 0.06);
   }
 
   function pump() {
+    if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.05;   // the tab was asleep: carry on from here instead of rushing to catch up
     while (nextTime < ctx.currentTime + 0.25) {
       scheduleStep(step, nextTime);
       step++;
@@ -98,22 +143,22 @@ const Sound = (() => {
     },
     setMuted(m) {
       muted = m;
-      if (master) master.gain.value = m ? 0 : 0.5;
+      if (master) master.gain.value = m ? 0 : MASTER;
     },
-    move() { blip(660, 0.04, 0.08); },
+    move() { blip(660, 0.05, 0.08); },
     select() { blip(523, 0.07, 0.12); setTimeout(() => blip(784, 0.1, 0.12), 70); },
-    back() { blip(440, 0.07, 0.1, 'square', 330); },
-    deny() { blip(160, 0.12, 0.12, 'square'); },
+    back() { blip(440, 0.08, 0.12, 'triangle', 330); },
+    deny() { blip(160, 0.14, 0.16, 'triangle', 130); },
     toggle() { blip(880, 0.05, 0.1); },
     haul() { for (let i = 0; i < 3; i++) setTimeout(() => blip(95 + i * 12, 0.14, 0.12, 'triangle', 70), 450 + i * 190); },
-    dance() { [392, 494, 587, 494, 392, 494, 659, 587].forEach((f, i) => setTimeout(() => blip(f, 0.09, 0.08, 'square'), i * 125)); },
+    dance() { [392, 494, 587, 494, 392, 494, 659, 587].forEach((f, i) => setTimeout(() => blip(f, 0.1, 0.08, 'square'), i * 125)); },
     gold() { [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => blip(f, 0.22, 0.06, 'triangle'), 300 + i * 330)); },
-    growl() { blip(110 + Math.random() * 50, 0.05, 0.06, 'sawtooth'); },
+    growl() { blip([110, 123, 98][Math.floor(Math.random() * 3)], 0.06, 0.05, 'sawtooth'); },
     laugh() { for (let i = 0; i < 4; i++) setTimeout(() => blip(260 - i * 30, 0.1, 0.09, 'sawtooth', 200 - i * 28), i * 110); },
     hit() { blip(300, 0.16, 0.13, 'square', 90); },
     nooo() { blip(330, 1.3, 0.12, 'sawtooth', 70); },
     pop() { blip(180, 0.09, 0.2, 'square', 900); setTimeout(() => blip(1200, 0.2, 0.07, 'triangle', 300), 80); },
-    talk() { blip(330 + Math.random() * 110, 0.035, 0.05, 'square'); },
+    talk() { blip([294, 330, 294, 262][Math.floor(Math.random() * 4)], 0.055, 0.07, 'triangle'); },   // a few close notes, so it sounds like one voice
 
     // a soft noise tick; sand is duller than grass
     step(surface) {
@@ -130,7 +175,7 @@ const Sound = (() => {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(surface === 'sand' ? 0.09 : 0.07, t + 0.01);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
-      src.connect(f); f.connect(g); g.connect(master);
+      src.connect(f); f.connect(g); g.connect(sfxBus);
       src.start(t, Math.random() * 1.5);
       src.stop(t + 0.09);
     },
@@ -151,7 +196,7 @@ const Sound = (() => {
       const depth = ctx.createGain();
       depth.gain.value = 0.035;
       lfo.connect(depth); depth.connect(g.gain);
-      src.connect(lp); lp.connect(g); g.connect(master);
+      src.connect(lp); lp.connect(g); g.connect(sfxBus);
       src.start(); lfo.start();
       waves = { src, lfo };
     },

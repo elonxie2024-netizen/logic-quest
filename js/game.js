@@ -55,7 +55,7 @@ const Game = (() => {
     tilt = tiltTo = 0;
     snapCamera();
     active = true;
-    Sound.setMusicLevel(0.4);
+    Sound.setMusicLevel(0.42);
     Sound.startWaves();
   }
 
@@ -128,7 +128,7 @@ const Game = (() => {
     active = false;
     keys = {};
     Sound.stopWaves();
-    Sound.setMusicLevel(1);
+    Sound.setMusicLevel(0.8);
   }
 
   function init() {

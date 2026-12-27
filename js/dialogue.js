@@ -128,7 +128,7 @@ const Dialogue = (() => {
     if (!open || mode !== 'text' || finished) return;
     shown = Math.min(total, shown + SPEED * dt);
     const rev = Math.floor(shown);
-    if (rev - lastTick >= 2) { lastTick = rev; if (!stage) Sound.talk(); }
+    if (rev - lastTick >= 4) { lastTick = rev; if (!stage) Sound.talk(); }
     if (shown >= total) { finished = true; natural = true; }
   }
 

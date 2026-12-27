@@ -132,7 +132,7 @@ const Encounter = (() => {
     F.black = Math.max(0, F.black - dt * 3);
     if (F.shown < F.text.length) {
       F.shown = Math.min(F.text.length, F.shown + 56 * dt);
-      if (F.shown - F.tick >= 3) { F.tick = F.shown; Sound.growl(); }
+      if (F.shown - F.tick >= 5) { F.tick = F.shown; Sound.growl(); }
     }
     if (F.mode === 'angry' && F.t > 1.5) { F.mode = 'pop'; F.t = 0; Sound.pop(); }
     if (F.mode === 'pop' && F.t > 1.5) F.mode = 'out';
