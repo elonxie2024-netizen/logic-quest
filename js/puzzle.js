@@ -239,7 +239,8 @@ const Problems = (() => {
         yield D.itemGet({ name: 'Starfish', sprite: Content.sprite('starfish') });
         yield D.overlay(null);
         yield D.say(86, 'X', 'happy', 'That one washed back in. Keep it, it goes in your inventory.');
-        yield D.say(87, 'X', 'normal', "I've added what you just learned to your scroll.");
+        yield D.say(87, 'X', 'normal', "I've started a page about it in your scroll. I left the rest for you to fill in.");
+        yield D.call(() => Options.setHighlight(true));
         yield D.hide();
       },
     },
@@ -267,6 +268,7 @@ const Problems = (() => {
         yield D.overlay(null);
         yield D.say(178, 'X', 'happy', 'This one was on the ground. It goes in your inventory.');
         yield D.say(179, 'X', 'normal', "There's a new page in your scroll, too.");
+        yield D.call(() => Options.setHighlight(true));
         yield D.say(180, 'X', 'normal', "Come and find me at the shore when you're done here.");
         yield D.hide();
       },

@@ -13,7 +13,7 @@ const Game = (() => {
   const actors = {}; // other characters in the world, e.g. X: { x, y, dir, moving, t, frame }
   const cam = { x: 0, y: 0 };
   let dust = [], prints = [], dustSide = 1, lastFrame = 0;
-  const progress = { solved: {}, entries: [], items: [], money: 0, best: {} }; // what you've solved, the scroll's pages (by id) and your items (by id)
+  const progress = { solved: {}, entries: [], items: [], money: 0, best: {}, notes: {} }; // what you've solved, the scroll's pages (by id) and your items (by id)
   const flags = { scroll: false, menuUnlocked: false, introDone: false, boatShown: false, foe: 0 }; // boatShown: X has brought his boat in. menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
   let nearSpot = null, nearX = null, nearBoat = false, nearFoe = false, wantLook = false, auto = false; // auto: a scene is walking the player
   let tilt = 0, tiltTo = 0; // a scene can slide the view down toward the water, clear of the dialogue box
@@ -49,7 +49,7 @@ const Game = (() => {
     p.dir = 3; p.frame = 0; p.walk = 0; p.moving = false; p.pose = null;
     for (const k of Object.keys(actors)) delete actors[k];
     keys = {}; dust = []; prints = []; lastFrame = 0;
-    progress.solved = {}; progress.entries = []; progress.items = []; progress.money = 0; progress.best = {};
+    progress.solved = {}; progress.entries = []; progress.items = []; progress.money = 0; progress.best = {}; progress.notes = {};
     flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false; flags.foe = 0;
     Voyage.reset(); Talk.reset(); Encounter.reset();
     tilt = tiltTo = 0;
@@ -112,6 +112,7 @@ const Game = (() => {
     progress.items = (d.items || []).slice();
     progress.money = d.money || 0;
     progress.best = Object.assign({}, d.best);
+    progress.notes = JSON.parse(JSON.stringify(d.notes || {}));
     if (!d.flags.foe) { flags.foe = 0; flags.boatShown = false; }     // saved before Puff existed: the boat scene plays again, with it in
 
     if (flags.introDone) {

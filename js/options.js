@@ -47,7 +47,7 @@ const Options = (() => {
     sel = 0;
     Game.clearKeys();
   }
-  function close() { open = false; }
+  function close() { open = false; Notes.close(); }
 
   function move(dir) {
     const list = items();
@@ -61,7 +61,7 @@ const Options = (() => {
   }
 
   function back() {
-    Sound.back();
+    Sound.back(); Notes.close();
     if (screen === 'root') close();
     else {
       sel = rootItems().findIndex((it) => it.id === (screen === 'nope' ? 'scroll' : screen));
@@ -72,7 +72,7 @@ const Options = (() => {
 
   function goto(s) {
     screen = s;
-    if (s === 'scroll') scrollPage = Math.max(0, Game.progress.entries.length - 1); // open on the newest page
+    if (s === 'scroll') { const u = Notes.unfinished(); scrollPage = u >= 0 ? u : Math.max(0, Game.progress.entries.length - 1); }   // a page with gaps, or else the newest
     if (s === 'inventory') invHover = -1;
     if (Guide.active) Guide.onScreen(s);
   }
@@ -129,6 +129,7 @@ const Options = (() => {
         if (c === 'Escape' || c === 'Backspace' || c === 'KeyX') { Guide.cancel(); e.preventDefault(); }
         return;
       }
+      if (screen === 'scroll' && Notes.key(c)) { e.preventDefault(); return; }
       if (c === 'ArrowUp' || c === 'KeyW') move(-1);
       else if (c === 'ArrowDown' || c === 'KeyS') move(1);
       else if (c === 'ArrowLeft' || c === 'KeyA') { if (screen === 'scroll') flip(-1); else adjust(-1); }
@@ -159,11 +160,13 @@ const Options = (() => {
         canvas.style.cursor = invHover >= 0 ? 'pointer' : 'default';
         return;
       }
+      if (screen === 'scroll' && !Guide.active) { canvas.style.cursor = Notes.move(p); return; }
       const r = hit(p);
       if (r && screen === 'root' && Guide.active) Guide.hover(items()[r.idx].id);
       if (r && r.enabled && sel !== r.idx) { sel = r.idx; Sound.move(); }
       canvas.style.cursor = r ? 'pointer' : 'default';
     });
+    addEventListener('mouseup', () => { if (open && screen === 'scroll') Notes.up(); });
     canvas.addEventListener('mousedown', (e) => {
       if (!Game.isActive()) return;
       const p = toCanvas(e);
@@ -177,6 +180,7 @@ const Options = (() => {
         if (inR(pageRects.prev)) { flip(-1); return; }
         if (inR(pageRects.next)) { flip(1); return; }
       }
+      if (screen === 'scroll' && (Notes.down(p) || (Notes.working() && p.x >= 24 && p.x < 296 && p.y < 142))) return;   // a near miss doesn't close the page
       if (PANELS.includes(screen)) { back(); return; }
       const r = hit(p);
       if (Guide.active && Guide.pending && !r) { Guide.cancel(); return; } // clicking away says no
@@ -309,7 +313,10 @@ const Options = (() => {
     }
 
     if (screen === 'scroll') {
-      const x = 24, y = 6, w = 272, h = 94;
+      const x = 24, y = 6, w = 272;
+      const cur = Game.progress.entries[Math.max(0, Math.min(Game.progress.entries.length - 1, scrollPage))];
+      if (cur) Notes.open(cur);
+      const gaps = cur && Notes.gapped(cur), h = !gaps ? 94 : Notes.finished(cur) && !Notes.talking() ? 118 : 134;
       UI.frame(g, x, y, w, h);
       g.drawImage(ItemGet.scrollSprite(), x + 8, y + 5);
       PixelFont.draw(g, 'Scroll', x + 40, y + 11, { color: '#8a93c8', scale: 0.75 });
@@ -323,7 +330,10 @@ const Options = (() => {
       const eq = MathText.render(en.eq, Settings.values.eqDetail, 200, { digit: 8 });
       MathText.draw(g, eq, x + 26 + 1, y + 58 + 1, '#0a0e26');
       MathText.draw(g, eq, x + 26, y + 58, '#ffffff');
-      en.note.forEach((ln, i) => PixelFont.draw(g, ln, x + 26, y + 58 + Math.ceil(eq.h) + 4 + i * 9, { color: '#c9d0f0', shadow: '#0a0e26', so: 0.75, scale: 0.75 }));
+      if (gaps) Notes.draw(g, t, x + 26, y + 58 + Math.ceil(eq.h) + 6, w - 52, y + h - 17);
+      else en.note.forEach((ln, i) => PixelFont.draw(g, ln, x + 26, y + 58 + Math.ceil(eq.h) + 4 + i * 9, { color: '#c9d0f0', shadow: '#0a0e26', so: 0.75, scale: 0.75 }));
+      Notes.drawMarks(g, t, x + w - 54, y + 20);
+      Notes.drawX(g, t);
       // page turner: little triangles either side of "2/3" (only when there is more than one page)
       pageRects = null;
       if (n > 1) {
@@ -350,6 +360,11 @@ const Options = (() => {
         g.fillStyle = '#ffd23f';
         g.fillRect(ax + 3, r.y, 1, 7); g.fillRect(ax + 2, r.y + 1, 1, 5); g.fillRect(ax + 1, r.y + 2, 1, 3); g.fillRect(ax, r.y + 3, 1, 1);
       });
+    }
+    if (!guided && screen === 'root' && unlocked() && Notes.unfinished() >= 0) {        // a page in the scroll still has gaps
+      const r = rects.find((q) => items()[q.idx].id === 'scroll'), ax = r.x + r.w + 5 + (Math.floor(t * 3) % 2);
+      g.fillStyle = '#ffd23f';
+      for (let i = 0; i < 4; i++) g.fillRect(ax + 3 - i, r.y + i, 1, 7 - i * 2);
     }
     if (!guided) PixelFont.draw(g, screen === 'root' ? 'Esc: close' : 'Left/Right changes a value', W / 2, top + box.h + 8, hint);
   }

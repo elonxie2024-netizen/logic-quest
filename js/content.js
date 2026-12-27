@@ -9,11 +9,32 @@ const Content = (() => {
     },
     subtraction: {
       topic: 'ARITHMETIC', title: 'Subtraction', eq: '8 - 3 = 5',
-      note: ['Take away the ones that left.', 'What is still there is the answer.'],
+      note: 'Start with the {whole} amount. Take away the {part} that is gone, and what is {left} is your answer.',
+      bank: ['smallest', 'equal'],                        // words that don't belong anywhere
+      hints: [                                            // X's line for a wrong word, per gap
+        { smallest: [270, 'normal', 'Not quite. Think of the pool before the wave came. Was that the small number?'],
+          left: [271, 'normal', "Not quite. That's where you end up. Where do you begin?"],
+          other: [272, 'normal', 'Not quite. Think about the pool before the wave came.'] },
+        { whole: [273, 'normal', 'Not quite. If the whole amount was gone, there would be nothing to count.'],
+          left: [274, 'normal', 'Not quite. The ones that are left are the ones that stayed.'],
+          other: [275, 'normal', 'Not quite. The wave took some of the starfish, but not all of them.'] },
+        { whole: [276, 'normal', "Not quite. That's what you had before anything was gone."],
+          other: [277, 'normal', 'Not quite. Think about what you counted once the water was calm again.'] },
+      ],
     },
     multiplication: {
       topic: 'ARITHMETIC', title: 'Multiplication', eq: '3 * 4 = 12',
-      note: ['3 groups with 4 in each group.', 'It is the same as 4 + 4 + 4.'],
+      note: 'When every group is the {same} size, count the {groups}, count how many are in {each} one, and multiply.',
+      bank: ['total', 'different'],
+      hints: [
+        { different: [278, 'normal', 'Not quite. If one tree had 5 coconuts and the others had 4, would 3 times 4 still work?'],
+          other: [279, 'normal', 'Not quite. What did all of the trees have in common?'] },
+        { total: [280, 'normal', "Not quite. The total is what you're trying to find."],
+          other: [281, 'normal', 'Not quite. Think of the coconuts. What were there 3 of?'] },
+        { groups: [282, 'normal', "Not quite. You've counted those already. Now look inside one of them."],
+          total: [283, 'normal', "Not quite. One tree didn't have all 12."],
+          other: [284, 'normal', 'Not quite. Think of the coconuts. Where did the 4 come from?'] },
+      ],
     },
   };
 

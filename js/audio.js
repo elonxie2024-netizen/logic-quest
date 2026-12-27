@@ -105,6 +105,7 @@ const Sound = (() => {
     back() { blip(440, 0.07, 0.1, 'square', 330); },
     deny() { blip(160, 0.12, 0.12, 'square'); },
     toggle() { blip(880, 0.05, 0.1); },
+    gold() { [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => blip(f, 0.22, 0.06, 'triangle'), 300 + i * 330)); },
     growl() { blip(110 + Math.random() * 50, 0.05, 0.06, 'sawtooth'); },
     laugh() { for (let i = 0; i < 4; i++) setTimeout(() => blip(260 - i * 30, 0.1, 0.09, 'sawtooth', 200 - i * 28), i * 110); },
     hit() { blip(300, 0.16, 0.13, 'square', 90); },
