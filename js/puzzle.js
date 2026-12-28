@@ -229,7 +229,7 @@ const Problems = (() => {
         yield D.say(83, 'X', 'normal', 'How many are left?');
       },
       asking() { Object.assign(tide, { k: 0, front: 310, foam: 1, taken: 'gone' }); return (g) => drawTide(g, tide); },   // the wave has been and gone, the foam still covers what's left
-      ask: 'How many starfish are left?',
+      ask: 'There were 8 starfish and the wave took 3. How many are left?',
       answer: 5,
       wrong: (n) => (n === 8 ? [84, 'normal', "That's how many there were at the start. Some got washed away."]
         : n === 3 ? [88, 'normal', "That's how many left. How many are still here?"]

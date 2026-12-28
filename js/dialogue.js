@@ -244,11 +244,13 @@ const Dialogue = (() => {
       }
       if (SHOW_LINES && lineNo) PixelFont.draw(g, String(lineNo), BOX.x + BOX.w - 4, BOX.y + 3, { align: 'right', color: '#6f7aa8' });
     } else if (mode === 'input') {
-      PixelFont.draw(g, askPrompt, TX, TY + 2, { color: body, shadow: sh, so: S, scale: S });
-      UI.frame(g, TX, TY + 16, 44, 14);
-      PixelFont.draw(g, inputVal, TX + 6, TY + 20, { color: '#ffd23f', shadow: sh, so: 1 });
-      if (Math.floor(t * 2) % 2 === 0) { g.fillStyle = '#ffd23f'; g.fillRect(TX + 6 + inputVal.length * 6, TY + 27, 5, 1); }
-      PixelFont.draw(g, 'Type a number, then press Enter', TX, TY + 36, { color: '#8a93c8', scale: S });
+      // a question too long for one line puts each sentence on its own, and the rest moves down
+      const rows = askPrompt.length * CW > TW ? askPrompt.split(/(?<=[.!?]) /) : [askPrompt], y = TY + (rows.length - 1) * 10;
+      rows.forEach((r, i) => PixelFont.draw(g, r, TX, TY + 2 + i * 10, { color: body, shadow: sh, so: S, scale: S }));
+      UI.frame(g, TX, y + 16, 44, 14);
+      PixelFont.draw(g, inputVal, TX + 6, y + 20, { color: '#ffd23f', shadow: sh, so: 1 });
+      if (Math.floor(t * 2) % 2 === 0) { g.fillStyle = '#ffd23f'; g.fillRect(TX + 6 + inputVal.length * 6, y + 27, 5, 1); }
+      PixelFont.draw(g, 'Type a number, then press Enter', TX, y + 36, { color: '#8a93c8', scale: S });
     } else if (mode === 'quiz') {
       PixelFont.draw(g, quizPrompt, TX, TY, { color: body, shadow: sh, so: S, scale: S });
       quizOpts.forEach((o, i) => {
