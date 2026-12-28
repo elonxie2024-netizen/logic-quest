@@ -163,15 +163,17 @@ const Opening = {
     } else {
       yield D.say(27, 'X', 'normal', "That's a logical question. And logically, the best answer is to let you work it out.");
     }
-    yield D.say(29, 'X', 'normal', "It's the logical thing to do. If you can't remember the big things, start with the small ones.");
+    if (squint === 2) yield D.say(36, 'X', 'normal', "Anyway. If you can't remember the big things, start with the small ones. It's the logical thing to do.");
+    else yield D.say(29, 'X', 'normal', "It's the logical thing to do. If you can't remember the big things, start with the small ones.");
 
     yield D.say(30, 'X', 'normal', "That's fine. That's completely fine. Not knowing is where everything starts.");
     yield D.say(31, 'X', 'normal', "Besides, there's a world past those trees and beyond this ocean, full of problems waiting to be solved, and you look like someone who solves them.");
-    yield D.choose([
+    const doubt = yield D.choose([
       { n: 32, t: 'Why do you say that?' },
       { n: 32, t: "I'm not sure that's true." },
     ]);
-    yield D.say(33, 'X', 'normal', "I can't say yet. Call it a hunch.");
+    if (doubt === 1) yield D.say(37, 'X', 'normal', "That's fair. I'm only mostly sure. There's one way to find out.");
+    else yield D.say(33, 'X', 'normal', "I can't say yet. Call it a hunch.");
     yield D.say(34, 'X', 'happy', "Come on. Stand up. Let's see if your legs still work.");
     yield D.hide();
     D.setPose(null);                                                                 // you get up
