@@ -278,7 +278,7 @@ const Game = (() => {
       if (Bag.nutAt(p) < 16) { nearNut = true; nearFoe = nearBoat = false; nearSpot = nearX = null; }
     }
     if (!locked && Encounter.bump(p)) Cutscene.play(Encounter.again());
-    else if (wantLook && nearNut) { Bag.pickUp(); nearNut = false; }
+    else if (wantLook && nearNut) { Cutscene.play(Bag.pickUp()); nearNut = false; }
     else if (wantLook && nearFoe) Cutscene.play(flags.foe === 2 ? Encounter.visit() : Encounter.again());
     else if (wantLook && nearSpot) Cutscene.play(Problems.player(nearSpot.special));
     else if (wantLook && nearX) Cutscene.play(progress.solved.palms && !flags.foe ? Voyage.show() : Talk.chat());
@@ -405,7 +405,7 @@ const Game = (() => {
     if (Voyage.boat()) list.push({ type: 'boat', x: Voyage.boat().x, y: Voyage.boat().y });
     for (const id in actors) list.push({ type: 'actor', id, x: actors[id].x, y: actors[id].y });
     if (Encounter.at()) list.push({ type: 'foe', x: Encounter.at().x, y: Encounter.at().y });
-    list.push(...Reactions.things());
+    list.push(...Reactions.things(), ...Bag.things());
     list.sort((a, b) => a.y - b.y);
     const sway = (o, speed) => { const k = Reactions.frame(o); return k === null ? Math.floor(t * speed + o.phase) % 4 : k; };   // the wind, or you shaking it
     for (const o of list) {
@@ -418,7 +418,7 @@ const Game = (() => {
         if (p.pose === 'lying') { img = spr.lying; fx = 15; fy = 11; }
         else {
           g.drawImage(spr.playerShadow, Math.round(p.x) - 8 - cx, Math.round(p.y) - 3 - cy);
-          if (!p.pose && Reactions.drawPlayer(g, spr.player, Math.round(p.x) - 8 - cx, Math.round(p.y) - 18 - cy)) continue;
+          if (!p.pose && (Bag.drawPlayer(g, spr.player, Math.round(p.x) - 8 - cx, Math.round(p.y) - 18 - cy) || Reactions.drawPlayer(g, spr.player, Math.round(p.x) - 8 - cx, Math.round(p.y) - 18 - cy))) continue;
           if (p.pose === 'sit') { img = spr.sit; fx = 8; fy = 18; }
           else { img = spr.player[p.dir][p.frame]; fx = 8; fy = 18; }
         }

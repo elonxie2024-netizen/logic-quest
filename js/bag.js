@@ -96,9 +96,23 @@ const Bag = (() => {
   }
 
   // ---- things flying through the world ----
-  // fly: what's in the air ({ x, y, up, spin, id }); bits: little splashes and stars; landed: the starfish is in the water
-  let fly = null, bits = [], held = false;
-  const picture = (id) => (id === 'starfish' ? Content.starfish(5) : Content.coconut(3));
+  // fly: what's in the air, in your hand or lying there as a gift ({ x, y, up, spin, id, still, inHand }); bits: little splashes and stars
+  // hand: where your raised hand is, from your feet ({ x, up, lean: [x, y], bow }), or null when your arms hang down
+  let fly = null, bits = [], held = false, hand = null;
+  const small = {};
+  function picture(id) {
+    if (id === 'starfish') return Content.starfish(5);
+    if (!F().bitten) return Content.coconut(3);
+    if (!small.bitten) {                                   // a pale bite out of the top right, two teeth wide
+      const c = small.bitten = document.createElement('canvas'), n = Content.coconut(3); c.width = n.width; c.height = n.height;
+      const g = c.getContext('2d'); g.drawImage(n, 0, 0);
+      g.fillStyle = '#f6e6c4'; g.fillRect(5, 2, 2, 2); g.fillRect(4, 1, 1, 1); g.fillRect(7, 4, 1, 1);
+      g.fillStyle = '#3a220d'; g.fillRect(6, 1, 1, 1); g.fillRect(7, 3, 1, 1); g.fillRect(4, 3, 1, 1); g.fillRect(5, 4, 1, 1);
+    }
+    return small.bitten;
+  }
+  const ease = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+  const AHEAD = [[0, 1], [-1, 0], [1, 0], [0, -1]];        // by p.dir
   function burst(x, y, up, col, n, force) {
     for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; bits.push({ x: x + Math.cos(a) * 2, y, up, vx: Math.cos(a) * force, vu: force * (0.9 + (i % 3) * 0.35), col, t: 0 }); }
   }
@@ -106,19 +120,58 @@ const Bag = (() => {
     for (const b of bits) { b.t += dt; b.x += b.vx * dt; b.up += b.vu * dt; b.vu -= 130 * dt; }
     bits = bits.filter((b) => b.t < 0.7 && b.up > -2);
   }
-  // a step for a scene: `id` flies from one place to another and the view goes with it
-  function toss(id, from, to, topUp, toUp) {
-    const dist = Math.hypot(to.x - from.x, to.y - from.y), secs = Math.min(2.2, 0.45 + dist / 230), high = topUp || Math.min(70, 16 + dist * 0.25);
+  // put what you're holding where your hand is
+  function carry() { const p = Game.p; if (fly && hand) { fly.x = p.x + hand.x; fly.y = p.y + 1; fly.up = hand.up; } }
+  // a step for a scene: your hand moves from where it is to `to`
+  const reach = (to, secs) => { let u = 0, a; return { init() { a = hand; }, update(dt) {
+    u = Math.min(1, u + dt / secs); const k = ease(u), m = (p, q) => p + (q - p) * k;
+    hand = { x: m(a.x, to.x), up: m(a.up, to.up), lean: k > 0.5 ? to.lean : a.lean, bow: k > 0.5 ? to.bow : a.bow };
+    carry(); tick(dt);
+    return u >= 1;
+  } }; };
+  // you hold it up, lean back, and let go
+  function* windUp(D, id) {
+    const p = Game.p, [vx, vy] = AHEAD[p.dir], side = vx ? -vx * 4 : 6;
+    hand = { x: side, up: 9, lean: [0, 0] }; fly = { id, x: p.x, y: p.y, up: 9, spin: 0, inHand: true }; carry();
+    yield reach({ x: side, up: 20, lean: [0, 0] }, 0.22);
+    yield D.wait(0.3);
+    yield reach({ x: side - vx * 5, up: 16 - vy * 2, lean: [-vx * 2, -vy] }, 0.24);
+    yield D.wait(0.1);
+    yield reach({ x: side + vx * 13, up: 17 - vy * 4, lean: [vx * 2, vy] }, 0.07);
+    fly.inHand = false;
+  }
+  // a step for a scene: what you just let go of flies to a place and comes down there. Far away, the view goes with it.
+  function toss(to, toUp) {
+    const from = { x: fly.x, y: fly.y, up: fly.up }, dx = to.x - from.x, dy = to.y - from.y, dist = Math.hypot(dx, dy);
+    const secs = Math.min(2.6, 0.6 + dist / 170), high = Math.min(48, 20 + dist * 0.2), far = Math.abs(dx) > 110 || Math.abs(dy) > 55;
     let u = 0;
     return {
-      init() { fly = { id, x: from.x, y: from.y, up: 14, spin: 0 }; Game.watch(fly); Sound.toss(); },
+      init() { Sound.toss(); if (far) Game.watch(fly); },
       update(dt) {
         u = Math.min(1, u + dt / secs);
-        fly.x = from.x + (to.x - from.x) * u; fly.y = from.y + (to.y - from.y) * u;
-        fly.up = 14 + ((toUp || 0) - 14) * u + Math.sin(u * Math.PI) * high; fly.spin += dt * 9;
+        if (hand && u * secs > 0.25) hand = null;          // your arm comes down again
+        fly.x = from.x + dx * u; fly.y = from.y + dy * u;
+        fly.up = from.up + ((toUp || 0) - from.up) * u + Math.sin(u * Math.PI) * high; fly.spin += dt * 11;
         return u >= 1;
       },
     };
+  }
+  // it hits the ground at (from), hops twice and rolls on to `to`
+  function tumble(to) {
+    const from = { x: fly.x, y: fly.y }, HOPS = [[0.34, 11], [0.24, 5]], ROLL = 0.55, all = HOPS[0][0] + HOPS[1][0] + ROLL, way = to.x < from.x ? -1 : 1;
+    let t = 0, n = 0;
+    const touch = () => { Sound.thud(); burst(fly.x, fly.y, 1, World.surfaceAt(fly.x, fly.y) === 'sand' ? '#f7ecc4' : '#86e07a', 6, n ? 9 : 16); };
+    return { init: touch, update(dt) {
+      t = Math.min(all, t + dt); tick(dt);
+      const v = t / all, k = 1 - (1 - v) * (1 - v);        // slower and slower
+      fly.x = from.x + (to.x - from.x) * k; fly.y = from.y + (to.y - from.y) * k; fly.spin += way * dt * 12 * (1 - v);
+      let s = t, h = 0, i = 0;
+      while (i < HOPS.length && s > HOPS[i][0]) s -= HOPS[i++][0];
+      if (i < HOPS.length) h = Math.sin(s / HOPS[i][0] * Math.PI) * HOPS[i][1];
+      if (i > n) { n = i; if (n <= HOPS.length) touch(); }
+      fly.up = h;
+      return t >= all;
+    } };
   }
   const linger = (s) => ({ t: 0, update(dt) { this.t += dt; tick(dt); return this.t >= s; } });
   // the view travels back to you
@@ -130,26 +183,33 @@ const Bag = (() => {
     this.at.x += dx / d * this.v * dt; this.at.y += dy / d * this.v * dt;
     return false;
   } });
+  // nothing in the air or in your hands any more
+  function clear() { fly = null; bits = []; held = false; hand = null; }
   // however one of these scenes ends
-  function tidy() { fly = null; bits = []; held = false; L = null; Game.watch(null); Encounter.end(); Encounter.calm(); }
+  function tidy() { clear(); L = null; Game.watch(null); Encounter.end(); Encounter.calm(); }
 
-  // the starfish goes home. It counts as gone from the moment it leaves your hand.
+  // the starfish goes home. It counts as gone from the moment you decide to throw it.
   function throwStar() {
     return {
       finalState: tidy,
       run: function* (D) {
         const o = World.objects.find((q) => q.special === 'tide'), p = Game.p;
         lose('starfish'); F().starBack = true;
-        fly = { id: 'starfish', x: p.x, y: p.y, up: 14, spin: 0 };
         D.facePlayer(Game.dirToward(p.x, p.y, o.x, o.y));
-        yield D.wait(0.25);
-        yield toss('starfish', { x: p.x, y: p.y }, { x: o.x, y: o.y - 2 });
-        fly = null; Sound.plop(); burst(o.x, o.y, 2, '#d6f0ff', 9, 26);
-        yield linger(1);
+        yield* windUp(D, 'starfish');
+        yield toss({ x: o.x, y: o.y - 1 });
+        fly = null; Sound.plop(); burst(o.x, o.y - 1, 2, '#ffffff', 12, 34); burst(o.x, o.y - 1, 2, '#7fd8f7', 8, 20);
+        yield linger(1.1);
         yield back();
       },
     };
   }
+
+  // ---- where things come to lie ----
+  // would something this small be out of sight here, behind a trunk, a crown or a rock?
+  const TALL = { palm: [21, 46], tree: [14, 34], rock: [10, 13], bush: [10, 13], pool: [14, 10] };
+  const hidden = (x, y) => World.objects.some((o) => { const [w, h] = TALL[o.type] || [0, 0]; return Math.abs(o.x - x) < w + 3 && o.y >= y - 1 && o.y - y < h; });
+  const clearAt = (x, y) => Game.canStandAt(x, y) && !hidden(x, y);
 
   // where a thrown coconut comes down: a stone's throw ahead of you, on sand if there is any, and not on top of anything
   // you'd rather press E at
@@ -160,10 +220,17 @@ const Bag = (() => {
       const off = k * Math.PI / 12, x = Math.round(p.x + Math.cos(ahead + off) * r), y = Math.round(p.y + Math.sin(ahead + off) * r * 0.8);
       if (!Game.canStandAt(x, y)) continue;
       const turn = Math.min(off, Math.PI * 2 - off), near = Math.min(...busy.map((o) => Math.hypot(o.x - x, o.y - y)));
-      const s = -turn * 12 + (World.surfaceAt(x, y) === 'sand' ? 30 : 0) - (near < 42 ? 200 - near : 0) + Math.random() * 8;
+      const s = -turn * 12 + (World.surfaceAt(x, y) === 'sand' ? 30 : 0) - (near < 42 ? 200 - near : 0) - (hidden(x, y) ? 400 : 0) + Math.random() * 8;
       if (s > bs) { bs = s; best = { x, y }; }
     }
     return best || Game.findStand(p.x, p.y);
+  }
+  // the last stretch before `to` it can bounce and roll along: where it first touches the ground
+  function touchdown(to) {
+    const p = Game.p, d = Math.hypot(to.x - p.x, to.y - p.y) || 1, vx = (to.x - p.x) / d, vy = (to.y - p.y) / d;
+    let k = 0;
+    while (k < Math.min(24, d - 16) && Game.canStandAt(to.x - vx * (k + 1), to.y - vy * (k + 1))) k++;
+    return { x: to.x - vx * k, y: to.y - vy * k };
   }
   let luck = () => Math.random() < LUCK;
   function throwNut() {
@@ -172,23 +239,23 @@ const Bag = (() => {
       run: function* (D) {
         const p = Game.p, foe = Encounter.at(), hit = F().foe === 2 && !!foe && luck();
         lose('coconut');
-        const from = { x: p.x, y: p.y }, to = hit ? { x: foe.x, y: foe.y + 1 } : landing();
-        const rest = hit ? Game.findStand(foe.x - 22, foe.y - 14) : to;               // off his head and onto the sand
+        const to = hit ? { x: foe.x, y: foe.y + 1 } : landing();
+        const rest = hit ? Game.findStand(foe.x - 24, foe.y - 6) : to;               // off his head and onto the sand
         P().nut = { x: Math.round(rest.x), y: Math.round(rest.y) };
-        fly = { id: 'coconut', x: p.x, y: p.y, up: 14, spin: 0 };
         D.facePlayer(Game.dirToward(p.x, p.y, to.x, to.y));
-        yield D.wait(0.25);
-        yield toss('coconut', from, to, 0, hit ? 9 : 0);
+        yield* windUp(D, 'coconut');
+        yield toss(hit ? to : touchdown(to), hit ? 8 : 0);
         if (!hit) {
-          Sound.thud(); burst(to.x, to.y, 1, '#f7ecc4', 5, 14);
-          fly = null;
-          yield linger(0.5);
+          yield tumble(P().nut);
+          fly = null;                                      // from here on it's the one lying there
+          yield linger(0.6);
           yield back();
           return;
         }
         clonk(foe);
+        yield linger(0.12);                                // right on his head
         const h = fly; let u = 0;
-        yield { update(dt) { u = Math.min(1, u + dt / 0.5); tick(dt); h.x = to.x + (rest.x - to.x) * u; h.y = to.y + (rest.y - to.y) * u; h.up = 9 * (1 - u) + Math.sin(u * Math.PI) * 14; return u >= 1; } };
+        yield { update(dt) { u = Math.min(1, u + dt / 0.55); tick(dt); h.x = to.x + (P().nut.x - to.x) * u; h.y = to.y + (P().nut.y - to.y) * u; h.up = 8 * (1 - u) + Math.sin(u * Math.PI) * 18; h.spin -= dt * 11; return u >= 1; } };
         fly = null; Sound.thud();
         yield* wake(D, true);
       },
@@ -242,23 +309,105 @@ const Bag = (() => {
         D.facePlayer(2);
         yield D.wait(0.6);
         // up it goes, and down
-        held = false; fly = { id: 'coconut', x: p.x + 3, y: p.y + 2, up: 22, spin: 0 };
+        held = false; fly = { id: 'coconut', x: p.x + 1, y: p.y + 1, up: 22, spin: 0, inHand: true }; hand = { x: 1, up: 22, lean: [0, 0] };
         let u = 0;
-        yield { update(dt) { u = Math.min(1, u + dt / 0.35); fly.up = 22 + u * 7; return u >= 1; } };
+        yield { update(dt) { u = Math.min(1, u + dt / 0.35); fly.up = 21 + u * 5; hand.up = fly.up; return u >= 1; } };
         yield D.wait(0.35);
         const x0 = fly.x; u = 0;
-        yield { update(dt) { u = Math.min(1, u + dt / 0.12); fly.x = x0 + (foe.x - x0) * u; fly.up = 29 - 20 * u * u; return u >= 1; } };
+        yield { update(dt) { u = Math.min(1, u + dt / 0.12); fly.x = x0 + (foe.x - x0) * u; fly.up = 26 - 17 * u * u; hand = { x: Math.min(12, fly.x - p.x), up: Math.max(14, fly.up), lean: [2, 0] }; return u >= 1; } };
         clonk(foe);
         yield linger(0.25);
-        fly = null;
+        fly = null; hand = null;
         yield* wake(D, false);
       },
     };
   }
 
-  // walk up to the coconut you threw and take it back
+  // ---- picking things up off the ground ----
   const nutAt = (p) => { const n = P().nut; return n ? Math.hypot(n.x - p.x, n.y - p.y) : 1e9; };
-  function pickUp() { P().nut = null; if (!has('coconut')) P().items.push('coconut'); Sound.select(); }
+  // bend down to what's lying there, take it, look at it, put it away
+  function* scoop(D) {
+    const p = Game.p, dx = fly.x - p.x, dy = fly.y - p.y;
+    D.facePlayer(Game.dirToward(p.x, p.y, fly.x, fly.y));
+    const [vx] = AHEAD[p.dir], side = vx ? -vx * 4 : 6, stay = fly;
+    const down = { x: Math.max(-11, Math.min(11, dx)), up: Math.max(-3, Math.min(9, 3 - dy)), lean: [Math.sign(vx), 0], bow: true };
+    fly = null; hand = { x: side, up: 9, lean: [0, 0] };
+    yield D.call(() => { fly = stay; });
+    yield { t: 0, update(dt) { this.t += dt; const k = ease(this.t / 0.22); hand = { x: side + (down.x - side) * k, up: 9 + (down.up - 9) * k, lean: k > 0.5 ? down.lean : [0, 0], bow: k > 0.3 }; return this.t >= 0.22; } };
+    yield D.wait(0.12);
+    Sound.select();
+    const a = { x: fly.x, y: fly.y, up: fly.up }; let u = 0;
+    fly.inHand = true;
+    yield { update(dt) {                                   // up it comes, from where it lay to over your head
+      u = Math.min(1, u + dt / 0.3); const k = ease(u);
+      hand = { x: down.x + (side - down.x) * k, up: down.up + (20 - down.up) * k, lean: [0, 0], bow: k < 0.4 };
+      fly.x = a.x + (p.x + hand.x - a.x) * k; fly.y = Math.max(p.y + 1, a.y + (p.y + 1 - a.y) * k); fly.up = a.up + (hand.up - a.up) * k + (fly.y - a.y) * (1 - k);
+      return u >= 1;
+    } };
+    yield D.wait(0.35);
+    yield reach({ x: side / 2, up: 7, lean: [0, 0] }, 0.18);
+    fly = null; hand = null;
+  }
+  // walk up to the coconut you threw and take it back. It's yours again from the moment you press E.
+  function pickUp() {
+    const n = P().nut;
+    return {
+      finalState: tidy,
+      run: function* (D) {
+        fly = { id: 'coconut', x: n.x, y: n.y, up: 0, spin: 0 };
+        P().nut = null; if (!has('coconut')) P().items.push('coconut');
+        yield* scoop(D);
+      },
+    };
+  }
+
+  // something you're about to be given is lying on the sand near you: you see it, walk over and pick it up.
+  // fromSea: it's about to come in on a little wave, so it lies where a wave can get to it without going through you or the pool
+  const walkable = (a, b, stop) => { const d = Math.hypot(b.x - a.x, b.y - a.y); for (let q = 0; q <= d - stop; q += 2) if (!Game.canStandAt(a.x + (b.x - a.x) * q / d, a.y + (b.y - a.y) * q / d)) return false; return true; };
+  function layOut(id, by, fromSea) {
+    const p = Game.p, X = Game.actors.x, o = World.objects.find((q) => q.special === by);
+    let best = null, bs = -1e9;
+    for (let r = 18; r <= 60; r += 3) for (let k = 0; k < 32; k++) {
+      const x = Math.round(p.x + Math.cos(k * Math.PI / 16) * r), y = Math.round(p.y + Math.sin(k * Math.PI / 16) * r);
+      if (!clearAt(x, y) || (X && Math.hypot(X.x - x, X.y - y) < 20)) continue;
+      const sea = fromSea ? seaFrom(x, y, o) : null;
+      const s = (World.surfaceAt(x, y) === 'sand' ? 60 : 0) - r - Math.hypot(o.x - x, o.y - y) * 0.7 - (y < p.y && Math.abs(x - p.x) < 12 ? 40 : 0) - (fromSea ? (sea ? World.distToWater(x, y) * 0.5 : 100) : 0) - (walkable(p, { x, y }, 10) ? 0 : 70);
+      if (s > bs) { bs = s; best = { x, y, sea }; }
+    }
+    if (!best) best = Game.findStand(p.x + 14, p.y + 4);
+    fly = { id, x: best.x, y: best.y, up: 0, spin: 0, sea: best.sea };
+  }
+  // the nearest bit of open water with a straight way to (x, y), or null
+  function seaFrom(x, y, pool) {
+    const p = Game.p;
+    for (let r = 4; r <= 44; r += 2) for (let k = 0; k < 32; k++) {
+      const vx = Math.cos(k * Math.PI / 16), vy = Math.sin(k * Math.PI / 16);
+      if (!World.isWater(Math.round(x + vx * r), Math.round(y + vy * r))) continue;
+      let ok = true;
+      for (let q = 0; q <= r + 8 && ok; q += 2) { const ax = x + vx * q, ay = y + vy * q; ok = !(Math.abs(ax - p.x) < 12 && ay > p.y - 20 && ay < p.y + 9) && Math.hypot(ax - pool.x, (ay - pool.y) * 1.4) > 15; }
+      if (ok) return { x: x + vx * (r + 8), y: y + vy * (r + 8) };
+    }
+    return null;
+  }
+  function* find(D) {
+    const p = Game.p, g = fly, end = { x: g.x, y: g.y }, sea = g.sea;
+    if (sea) {
+      g.x = sea.x; g.y = sea.y; g.wet = true;
+      let u = 0, n = 0; Sound.splash(0.7);
+      yield { update(dt) {
+        u = Math.min(1, u + dt / 1.2); tick(dt); const k = 1 - (1 - u) * (1 - u);
+        g.x = sea.x + (end.x - sea.x) * k; g.y = sea.y + (end.y - sea.y) * k; g.foam = 1 - u; g.spin = (1 - k) * -5;
+        if (u > n * 0.2) { n++; burst(g.x, g.y, 1, '#ffffff', 5, 14); }
+        return u >= 1;
+      } };
+      g.wet = false; g.foam = 0; g.spin = 0;
+    }
+    yield linger(0.9);                                     // there it is
+    const d = Math.hypot(g.x - p.x, g.y - p.y) || 1, to = Game.findStand(g.x + (p.x - g.x) / d * 11, g.y + (p.y - g.y) / d * 9), way = Game.route(p, to);
+    yield { t: 0, update(dt) { this.t += dt; return Game.followPlayer(way, 60, dt) || this.t > 4; } };
+    yield D.wait(0.1);
+    yield* scoop(D);
+  }
 
   // ---- lifting weights ----
   // How fast you tap decides which way the coconut goes: from UP taps a second it rises, between HOLD and UP it stays
@@ -338,18 +487,58 @@ const Bag = (() => {
   }
 
   // ---- drawing and wiring ----
-  // everything here that stands or flies in the world, sorted with the rest by its feet
+  // one of your things at a spot on the ground, `up` above it, turned in eighths
+  function drawThing(g, id, x, y, up, spin) {
+    const img = picture(id);
+    g.save(); g.translate(x, y - 4 - Math.round(up)); g.rotate(Math.round((spin || 0) / (Math.PI / 4)) * Math.PI / 4); g.drawImage(img, -Math.floor(img.width / 2), -Math.floor(img.height / 2)); g.restore();
+  }
+  // its shadow gets smaller and fainter the higher it is
+  function drawShadow(g, x, y, up) {
+    const w = up > 30 ? 2 : up > 8 ? 3 : 5;
+    g.fillStyle = 'rgba(50,35,15,' + (up > 30 ? 0.3 : 0.42) + ')'; g.fillRect(x - w, y - 1, w * 2 + 1, 2); g.fillRect(x - w + 1, y - 2, w * 2 - 1, 4);
+  }
+  // everything here that stands or flies in the world, sorted with the rest by its feet. What's in the air goes over everything.
   function things() {
-    const out = [], n = P().nut;
-    if (n && !(fly && fly.id === 'coconut')) out.push({ type: 'bag', x: n.x, y: n.y, draw(g, x, y) { g.fillStyle = 'rgba(90,60,20,0.3)'; g.fillRect(x - 4, y - 1, 8, 2); g.drawImage(picture('coconut'), x - 4, y - 8); } });
-    if (held) out.push({ type: 'bag', x: Game.p.x, y: Game.p.y + 1, draw(g, x, y) { g.drawImage(picture('coconut'), x - 5, y - 27); } });
-    if (fly) out.push({ type: 'bag', x: fly.x, y: fly.y + 2, draw(g, x, y) {
-      const img = picture(fly.id), up = Math.round(fly.up);
-      g.fillStyle = 'rgba(40,40,40,0.25)'; g.fillRect(x - 3, y - 3, 6, 2);
-      g.save(); g.translate(x, y - 5 - up); g.rotate(Math.round(fly.spin / (Math.PI / 4)) * Math.PI / 4); g.drawImage(img, -Math.floor(img.width / 2), -Math.floor(img.height / 2)); g.restore();
-    } });
-    for (const b of bits) out.push({ type: 'bag', x: b.x, y: b.y + 3, draw(g, x, y) { g.fillStyle = b.col; g.fillRect(x, y - 3 - Math.round(b.up), 2, 2); } });
+    const out = [], n = P().nut, OVER = 1000;
+    if (n && !(fly && fly.id === 'coconut')) out.push({ type: 'react', x: n.x, y: n.y, draw(g, x, y) { drawShadow(g, x, y, 0); drawThing(g, 'coconut', x, y, 0, 0); } });
+    if (held) out.push({ type: 'react', x: Game.p.x, y: Game.p.y + 1, draw(g, x, y) { drawThing(g, 'coconut', x + (AHEAD[Game.p.dir][0] ? -AHEAD[Game.p.dir][0] * 3 : 5), y, 20, 0); } });
+    if (fly) {
+      const f = fly, high = f.up > (f.inHand ? 11 : 3) ? OVER : 0;
+      if (!f.inHand && !f.wet) out.push({ type: 'react', x: f.x, y: f.y, draw(g, x, y) { drawShadow(g, x, y, f.up); } });
+      out.push({ type: 'react', x: f.x, y: f.y + 0.1 + high, draw(g, x, y) {
+        y -= high;
+        drawThing(g, f.id, x, y, f.up, f.spin);
+        if (f.foam) { g.fillStyle = '#ffffff'; g.fillRect(x - 8, y, 17, 1); g.fillRect(x - 6, y + 1, 13, 1); g.fillStyle = '#bfe3ff'; g.fillRect(x - 5, y + 2, 11, 1); }
+      } });
+    }
+    for (const b of bits) out.push({ type: 'react', x: b.x, y: b.y + 3, draw(g, x, y) { g.fillStyle = b.col; g.fillRect(x, y - 3 - Math.round(b.up), 2, 2); } });
     return out;
+  }
+  // You, with one arm up. Returns false when both arms hang down, and Game draws you as usual. (x, y): the frame's top left corner.
+  const armless = {};
+  function body(frames, dir, f) {
+    const k = dir * 4 + f;
+    if (armless[k]) return armless[k];
+    const c = armless[k] = document.createElement('canvas'); c.width = 16; c.height = 20;
+    const g = c.getContext('2d'); g.drawImage(frames[dir][f], 0, 0);
+    if (dir === 0 || dir === 3) { g.clearRect(12, 8, 4, 8); g.fillStyle = '#1a1a2e'; g.fillRect(12, 9, 1, 5); }
+    else { g.fillStyle = '#3aa0e8'; g.fillRect(5, 9, 6, 4); g.fillStyle = '#2a7ac0'; g.fillRect(5, 13, 6, 1); }
+    return c;
+  }
+  function drawPlayer(g, frames, x, y) {
+    const p = Game.p, h = hand || (held ? { x: AHEAD[p.dir][0] ? -AHEAD[p.dir][0] * 3 : 5, up: 20, lean: [0, 0] } : null);
+    if (!h) return false;
+    const img = body(frames, p.dir, p.frame), [lx, ly] = h.lean || [0, 0], low = h.bow ? 2 : 0;
+    g.drawImage(img, 0, 14, 16, 6, x, y + 14, 16, 6);                      // your feet stay where they are
+    g.drawImage(img, 0, 9, 16, 6, x + lx, y + 9 + (low ? 1 : 0), 16, 6);
+    g.drawImage(img, 0, 0, 16, 9, x + lx + (h.bow ? AHEAD[p.dir][0] : 0), y + ly + low, 16, 9);
+    const sx = x + 8 + lx + (AHEAD[p.dir][0] ? 0 : 4), sy = y + 10 + low / 2, hx = x + 8 + h.x, hy = y + 18 - h.up + 1, n = Math.max(1, Math.round(Math.hypot(hx - sx, hy - sy)));
+    for (const pass of [0, 1]) for (let i = 0; i <= n; i++) {
+      const ax = Math.round(sx + (hx - sx) * i / n), ay = Math.round(sy + (hy - sy) * i / n);
+      if (!pass) { g.fillStyle = '#1a1a2e'; g.fillRect(ax - 1, ay - 1, 4, 4); }
+      else { g.fillStyle = i > n - 3 ? '#f5c9a0' : '#3aa0e8'; g.fillRect(ax, ay, 2, 2); }
+    }
+    return true;
   }
 
   function init() {
@@ -367,7 +556,7 @@ const Bag = (() => {
   }
 
   return {
-    init, open, key, move, down, shut, drawThought, drawMenu, things, nutAt, pickUp,
+    init, open, key, move, down, shut, drawThought, drawMenu, things, drawPlayer, nutAt, pickUp, layOut, find, clear,
     isOpen: () => !!m, thinking: () => !!(m && m.text), current: () => m && m.id,
     can: (id) => !!MENUS[id],
     lifting: () => !!L,
@@ -375,7 +564,7 @@ const Bag = (() => {
     starBack: () => !!F().starBack && !(fly && fly.id === 'starfish'),
     name: (id) => (id === 'coconut' && F().bitten ? 'Coconut with teeth marks' : Content.items[id].name),
     sprite: (id) => Content.sprite(id === 'coconut' && F().bitten ? 'bitten' : id),
-    reset() { m = null; fly = null; bits = []; held = false; L = null; },
+    reset() { m = null; clear(); L = null; },
     _test: { menu: () => m, weights: () => L, setLuck(f) { luck = f; }, throwNut, throwStar, bonk, lift, rate },
   };
 })();

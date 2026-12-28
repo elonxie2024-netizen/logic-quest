@@ -175,11 +175,6 @@ const Sound = (() => {
     pop() { blip(180, 0.09, 0.2, 'square', 900); setTimeout(() => blip(1200, 0.2, 0.07, 'triangle', 300), 80); },
     talk() { blip([294, 330, 294, 262][Math.floor(Math.random() * 4)], 0.055, 0.07, 'triangle'); },   // a few close notes, so it sounds like one voice
 
-    rustle() { hush(1900, 0.7, 0.05, 0.22); },
-    splash(k) { hush(900, 0.5, 0.08 * (k || 1), 0.3); blip(420, 0.09, 0.04 * (k || 1), 'triangle', 700); },
-    thud() { blip(150, 0.12, 0.1, 'triangle', 80); },
-    clack() { blip(900, 0.03, 0.05); setTimeout(() => blip(760, 0.03, 0.05), 90); },
-
     // walking up to things: leaves, water, a coconut landing, claws
     rustle() { hush(1900, 0.7, 0.05, 0.22); },
     splash(k) { hush(900, 0.5, 0.07 * (k || 1), 0.3); blip(420, 0.09, 0.04 * (k || 1), 'triangle', 700); },

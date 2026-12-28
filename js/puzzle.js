@@ -240,7 +240,9 @@ const Problems = (() => {
         yield clearStep();                                               // the foam clears: there they are
         yield D.say(85, 'X', 'happy', 'Good. 8 take away 3 leaves 5.');
         yield D.hide();
+        Bag.layOut('starfish', 'tide', true);                           // the one that washed back in: you see it before you get it
         yield D.overlay(null);
+        yield* Bag.find(D);
         yield D.call(() => complete('tide'));
         yield D.itemGet({ name: 'Starfish', sprite: Content.sprite('starfish') });
         yield D.overlay(null);
@@ -270,7 +272,9 @@ const Problems = (() => {
         yield D.say(176, 'X', 'happy', 'Good. 4 and 4 and 4 makes 12.');
         yield D.say(177, 'X', 'normal', "That's 3 groups of 4. When every group is the same size, there's a shorter way to write it: {{3 * 4}}.");
         yield D.hide();
+        Bag.layOut('coconut', 'palms');                                // lying on the sand all along, not one of the 12
         yield D.overlay(null);
+        yield* Bag.find(D);
         yield D.call(() => complete('palms'));
         yield D.itemGet({ name: 'Coconut', sprite: Content.sprite('coconut') });
         yield D.overlay(null);
@@ -327,6 +331,7 @@ const Problems = (() => {
     }
     return {
       finalState() {
+        Bag.clear();
         settle();
         if (Game.progress.solved.shells) Game.flags.menuUnlocked = true;    // you have the scroll, so the menu can't still be all question marks
         if (unseen) nudge();
