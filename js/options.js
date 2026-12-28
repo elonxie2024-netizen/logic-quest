@@ -24,11 +24,7 @@ const Options = (() => {
     { id: 'settings', label: 'SETTINGS', enabled: true },
     { id: 'menu', label: 'MAIN MENU', enabled: true },
   ];
-  const settingsItems = () => [
-    { id: 'sound', label: 'SOUND: ' + (Settings.values.sound ? 'ON' : 'OFF'), enabled: true },
-    { id: 'eq', label: 'EQUATION DETAIL: ' + Settings.values.eqDetail + 'X', enabled: true },
-    { id: 'back', label: 'BACK', enabled: true },
-  ];
+  const settingsItems = Settings.items;
   const CONTROLS = [
     ['MOVE', 'ARROWS / WASD'],
     ['LOOK CLOSER', 'E / ENTER / SPACE'],
@@ -98,6 +94,7 @@ const Options = (() => {
     if (!it) return;
     if (Guide.active && screen === 'root' && !force && Guide.intercept(it.id, it.enabled)) return;
     if (!it.enabled) { Sound.deny(); return; }
+    if (Settings.isSlider(it.id)) return;                                 // moved with left and right, or the mouse
     switch (it.id) {
       case 'resume': Sound.select(); close(); break;
       case 'skip': Sound.select(); close(); Cutscene.skip(); break;
@@ -118,7 +115,8 @@ const Options = (() => {
   function adjust(dir) {
     if (screen !== 'settings') return;
     const it = items()[sel];
-    if (it.id === 'sound') { Settings.toggleSound(); Sound.toggle(); }
+    if (Settings.isSlider(it.id)) Settings.nudge(it.id, dir);
+    else if (it.id === 'sound') { Settings.toggleSound(); Sound.toggle(); }
     else if (it.id === 'eq') { Settings.cycleEq(dir); Sound.toggle(); }
   }
 
@@ -172,12 +170,13 @@ const Options = (() => {
         return;
       }
       if (screen === 'scroll' && !Guide.active) { canvas.style.cursor = Notes.move(p); return; }
+      if (screen === 'settings' && Settings.drag(p.x, e.buttons)) return;
       const r = hit(p);
       if (r && screen === 'root' && Guide.active) Guide.hover(items()[r.idx].id);
       if (r && r.enabled && sel !== r.idx) { sel = r.idx; Sound.move(); }
       canvas.style.cursor = r ? 'pointer' : 'default';
     });
-    addEventListener('mouseup', () => { if (open && screen === 'scroll') Notes.up(); });
+    addEventListener('mouseup', () => { if (Game.isActive()) Settings.drop(); if (open && screen === 'scroll') Notes.up(); });
     canvas.addEventListener('mousedown', (e) => {
       if (!Game.isActive()) return;
       const p = toCanvas(e);
@@ -200,7 +199,7 @@ const Options = (() => {
       if (PANELS.includes(screen)) { back(); return; }
       const r = hit(p);
       if (Guide.active && Guide.pending && !r) { Guide.cancel(); return; } // clicking away says no
-      if (r) { sel = r.idx; activate(r.idx); }
+      if (r) { sel = r.idx; if (r.bar) Settings.grab(items()[r.idx].id, r.bar, p.x); else activate(r.idx); }
     });
   }
 

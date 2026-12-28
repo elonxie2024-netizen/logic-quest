@@ -31,7 +31,7 @@ Or download the repo and open `index.html` in a browser. There is nothing to ins
 - Solving it earns the scroll (item-get animation), then X walks you through the options menu: hover for a description, click to be asked "Do you want to do this?"
 - Scroll pages from subtraction on have gaps to fill in: drag words into them (or click, or arrow keys and Enter). A wrong word falls back out and X says why; a finished page gets a check mark and a white badge
 - Things you can do with what you carry: click an item in the inventory to throw it away, use it or eat it. A thrown starfish goes back to the tide pool, a thrown coconut can be picked up again, and coconuts are also good for lifting weights
-- In-game options: scroll (one page per thing you have learned, turn pages with the arrows), inventory (X reports on what you carry), map (the island, grey fog beyond), controls and settings
+- In-game options: scroll (one page per thing you have learned, turn pages with the arrows), inventory (X reports on what you carry), map (the island, grey fog beyond), controls and settings (separate volume sliders for music and sounds, 0 is silent)
 - Saving: the game saves itself every few seconds, when a scene ends and when you leave. CONTINUE on the title screen picks it up; NEW GAME asks before erasing it
 - New Game starts an opening cutscene with X (dialogue, portraits, choices, equations in proper notation). Skip it from the options menu (Esc).
 

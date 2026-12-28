@@ -21,11 +21,7 @@ const Menu = (() => {
     { id: 'settings', label: 'SETTINGS', enabled: true },
     { id: 'credits', label: 'CREDITS', enabled: true },
   ];
-  const settingsItems = () => [
-    { id: 'sound', label: 'SOUND: ' + (settings.sound ? 'ON' : 'OFF'), enabled: true },
-    { id: 'eq', label: 'EQUATION DETAIL: ' + settings.eqDetail + 'X', enabled: true },
-    { id: 'back', label: 'BACK', enabled: true },
-  ];
+  const settingsItems = Settings.items;
   const confirmItems = () => [
     { id: 'newyes', label: 'YES, START OVER', enabled: true },
     { id: 'newno', label: 'NO, GO BACK', enabled: true },
@@ -53,6 +49,7 @@ const Menu = (() => {
     const it = items[idx];
     if (!it) return;
     if (!it.enabled) { Sound.deny(); return; }
+    if (Settings.isSlider(it.id)) return;                                 // moved with left and right, or the mouse
     Sound.select();
     switch (it.id) {
       case 'new': if (hasSave()) { go('confirm'); sel = 1; } else App.startGame(undefined, undefined, true); break;
@@ -77,7 +74,8 @@ const Menu = (() => {
   function adjust(dir) {
     const it = currentItems()[sel];
     if (!it) return;
-    if (it.id === 'sound') { activate(sel); }
+    if (Settings.isSlider(it.id)) Settings.nudge(it.id, dir);
+    else if (it.id === 'sound') { activate(sel); }
     else if (it.id === 'eq') {
       Settings.cycleEq(dir);
       Sound.toggle();
@@ -129,15 +127,17 @@ const Menu = (() => {
 
     canvas.addEventListener('mousemove', (e) => {
       if (!active) return;
-      const r = hit(toCanvas(e));
+      const p = toCanvas(e), r = hit(p);
+      if (scene === 'settings' && Settings.drag(p.x, e.buttons)) return;
       if (r && r.enabled && sel !== r.idx) { sel = r.idx; Sound.move(); }
     });
+    addEventListener('mouseup', () => { if (active) Settings.drop(); });
     canvas.addEventListener('mousedown', (e) => {
       if (!active) return;
       if (scene === 'press') { begin(); return; }
       if (scene === 'menu' || scene === 'settings' || scene === 'confirm') {
-        const r = hit(toCanvas(e));
-        if (r) { sel = r.idx; activate(r.idx); }
+        const p = toCanvas(e), r = hit(p);
+        if (r) { sel = r.idx; if (r.bar) Settings.grab(currentItems()[r.idx].id, r.bar, p.x); else activate(r.idx); }
       } else {
         back();
       }
@@ -172,9 +172,8 @@ const Menu = (() => {
       PixelFont.draw(g, 'Your saved game will be erased.', W / 2, 115, { align: 'center', color: '#ffffff', scale: 0.75 });
       drawList(g, t, confirmItems(), 132);
     } else if (scene === 'settings') {
-      const box = drawList(g, t, settingsItems(), 108);
-      PixelFont.draw(g, 'Left/Right changes a value', W / 2, box.h + 108 + 6, { align: 'center', color: '#e8f2ff', shadow: '#141b4a', so: 1 });
-      PixelFont.draw(g, 'Detail is used by math text later', W / 2, box.h + 108 + 16, { align: 'center', color: '#c4c8d2', shadow: '#141b4a', so: 1 });
+      const box = drawList(g, t, settingsItems(), 98);
+      PixelFont.draw(g, 'Left/Right changes a value', W / 2, box.h + 98 + 6, { align: 'center', color: '#e8f2ff', shadow: '#141b4a', so: 1 });
     } else if (scene === 'credits') {
       frame(g, 80, 112, 160, 46);
       PixelFont.draw(g, 'Credits', W / 2, 120, { align: 'center', color: '#ffd23f' });

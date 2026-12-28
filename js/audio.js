@@ -5,10 +5,13 @@ const Sound = (() => {
   let master = null;
   let musicBus = null;
   let sfxBus = null;
+  let musicVol = null, sfxVol = null;                // the player's own two sliders, after everything else
   const MASTER = 0.4, SFX = 0.5;                     // the overall level, and the effects next to the music
   let noiseBuf = null;
   let muted = false;
   let musicLevel = 0.8;
+  const NORMAL = 5, volume = { music: NORMAL, sounds: NORMAL };       // slider positions, 0-10; NORMAL is the mix as it was written
+  const loud = (v) => Math.pow(v / NORMAL, 1.5);      // silent at 0, about 9 dB up at 10
   let musicRunning = false;
   let timer = null;
   let nextTime = 0;
@@ -50,11 +53,13 @@ const Sound = (() => {
       master.connect(ctx.destination);
       musicBus = ctx.createGain();
       musicBus.gain.value = musicLevel;
-      musicBus.connect(master);
+      musicVol = ctx.createGain(); musicVol.gain.value = loud(volume.music);
+      sfxVol = ctx.createGain(); sfxVol.gain.value = loud(volume.sounds);
+      musicBus.connect(musicVol); musicVol.connect(master); sfxVol.connect(master);
       // every effect goes through here: quieter than the music, with the harsh top taken off
       sfxBus = ctx.createGain(); sfxBus.gain.value = SFX;
       const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 2200; soft.Q.value = 0.3;
-      sfxBus.connect(soft); soft.connect(master);
+      sfxBus.connect(soft); soft.connect(sfxVol);
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = noiseBuf.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -150,6 +155,14 @@ const Sound = (() => {
     setMusicLevel(v) {
       musicLevel = v;
       if (musicBus) musicBus.gain.value = v;
+    },
+    // which: 'music' or 'sounds'; v: 0-10. A very short slide to the new level, so it never clicks
+    setVolume(which, v) {
+      volume[which] = v;
+      const node = which === 'music' ? musicVol : sfxVol;
+      if (!node) return;
+      const t = ctx.currentTime, g = node.gain, now = g.value;
+      g.cancelScheduledValues(t); g.setValueAtTime(now, t); g.linearRampToValueAtTime(loud(v), t + 0.03);
     },
     setMuted(m) {
       muted = m;
