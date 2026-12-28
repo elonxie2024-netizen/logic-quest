@@ -190,12 +190,17 @@ const Voyage = (() => {
         yield D.hide();
         Game.tiltView(40);
         const xs = { x: d.x + 18, y: d.shoreY - 1 }, ps = Game.findStand(d.x + 1, d.shoreY - 15);
-        // X leads, you follow. From further round the island you set off together and the walk is cut short by a fade.
+        // X leads at your own walking speed and you follow once he is a few steps ahead. From further round the island you
+        // set off together and the walk is cut short by a fade.
+        const far = (at, way) => way.reduce((s, q, i) => s + Math.hypot(q.x - (i ? way[i - 1] : at).x, q.y - (i ? way[i - 1] : at).y), 0);
         const lead = (secs) => {
           const xWay = Game.route(X, xs), youWay = Game.route(Game.p, ps);
+          let go = false;
           return { t: 0, update(dt) {
             this.t += dt;
-            const there = Game.followActor('x', xWay, 48, dt), you = this.t > 0.5 && Game.followPlayer(youWay, 50, dt);
+            const there = Game.followActor('x', xWay, Game.WALK, dt);
+            go = go || this.t > 2 || (this.t > 0.3 && far(Game.p, youWay) - far(X, xWay) > 24 && Math.hypot(X.x - Game.p.x, X.y - Game.p.y) > 15);
+            const you = go && Game.followPlayer(youWay, Game.WALK, dt);
             if (secs) { D.setFade(Math.max(0, Math.min(1, (this.t - secs + 0.6) / 0.6))); return this.t >= secs; }
             D.setFade(Math.max(0, fadeIn -= dt * 2));
             return there && you;
@@ -235,9 +240,9 @@ const Voyage = (() => {
     let round = !gather, there = false;
     Game.tiltView(40);
     yield { update(dt) {
-      if (!round) round = Game.moveActor('x', via.x, via.y, 60, dt);
-      else there = there || Game.moveActor('x', d.x + 18, d.shoreY - 1, 60, dt);
-      return Game.walkPlayer(ps.x, ps.y, 50, dt) && there;
+      if (!round) round = Game.moveActor('x', via.x, via.y, Game.WALK, dt);
+      else there = there || Game.moveActor('x', d.x + 18, d.shoreY - 1, Game.WALK, dt);
+      return Game.walkPlayer(ps.x, ps.y, Game.WALK, dt) && there;
     } };
     D.facePlayer(0); D.faceActor('x', Game.dirToward(Game.actors.x.x, Game.actors.x.y, ps.x, ps.y));
     yield D.wait(0.4);

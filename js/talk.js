@@ -144,8 +144,8 @@ const Talk = (() => {
         yield D.hide();
         if (state === 'chat_start') {                                  // nothing solved yet: straight to the rock with him
           const r = rock();
-          if (Game.p.x > r.x + 4) yield { update: (dt) => Game.walkPlayer(r.x, r.y - 11, 60, dt) };
-          yield { update: (dt) => Game.walkPlayer(r.x - 13, r.y + 1, 60, dt) };
+          if (Game.p.x > r.x + 4) yield { update: (dt) => Game.walkPlayer(r.x, r.y - 11, Game.WALK, dt) };
+          yield { update: (dt) => Game.walkPlayer(r.x - 13, r.y + 1, Game.WALK, dt) };
           yield D.call(() => Game.facePlayer(2));
           yield D.wait(0.25);
           lastState = null;

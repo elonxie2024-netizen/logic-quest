@@ -2,6 +2,7 @@
 const Game = (() => {
   const VW = 320, VH = 180;
   const SPEED = 60; // px per second (3.75 tiles/s): exactly one pixel per frame at 60 fps
+  const WALK = 'walk'; // as a speed for moveActor, walkPlayer and the follow functions: exactly how fast you walk yourself
   const KEYMAP = {
     ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
@@ -166,7 +167,6 @@ const Game = (() => {
   }
   // While you're free to walk, X heads for his next spot on his own whenever he isn't there. Nothing has to send him,
   // so it comes out right however the last scene ended.
-  const X_SPEED = 80;
   let xWay = null;
   function updateX(dt, locked) {
     const a = actors.x;
@@ -176,7 +176,7 @@ const Game = (() => {
       if (Math.hypot(a.x - s.x, a.y - s.y) < 1) return;
       xWay = route(a, s);
     }
-    if (followActor('x', xWay, X_SPEED, dt)) { xWay = null; a.dir = dirToward(a.x, a.y, p.x, p.y); }
+    if (followActor('x', xWay, WALK, dt)) { xWay = null; a.dir = dirToward(a.x, a.y, p.x, p.y); }
   }
   // a puzzle is starting and he's still on his way: he's there
   function settleX() {
@@ -184,13 +184,15 @@ const Game = (() => {
     if (a && flags.introDone && Math.hypot(a.x - s.x, a.y - s.y) >= 1) { xWay = null; showActor('x', s.x, s.y, dirToward(s.x, s.y, p.x, p.y)); }
   }
   function showActor(id, x, y, dir) { actors[id] = { x, y, dir: dir || 0, moving: false, t: 0, frame: 0 }; }
+  // how far one step goes toward (dx, dy). Your own diagonals are not slowed down (see update), so neither are these.
+  const stride = (speed, dx, dy, dt) => (speed === WALK ? SPEED * Math.hypot(dx, dy) / Math.max(Math.abs(dx), Math.abs(dy), 1e-6) : speed) * dt;
   function moveActor(id, x, y, speed, dt) {
     const a = actors[id];
     if (!a) return true;
-    const dx = x - a.x, dy = y - a.y, dist = Math.hypot(dx, dy);
-    if (dist <= speed * dt) { a.x = x; a.y = y; a.moving = false; return true; }
-    a.x += dx / dist * speed * dt;
-    a.y += dy / dist * speed * dt;
+    const dx = x - a.x, dy = y - a.y, dist = Math.hypot(dx, dy), by = stride(speed, dx, dy, dt);
+    if (dist <= by) { a.x = x; a.y = y; a.moving = false; return true; }
+    a.x += dx / dist * by;
+    a.y += dy / dist * by;
     a.dir = dirToward(0, 0, dx, dy);
     a.moving = true;
     return false;
@@ -198,9 +200,9 @@ const Game = (() => {
 
   // walk the player for a scene (straight line, no collision); true once there
   function walkPlayer(x, y, speed, dt) {
-    const dx = x - p.x, dy = y - p.y, dist = Math.hypot(dx, dy);
-    if (dist <= speed * dt) { p.x = x; p.y = y; return true; }
-    p.x += dx / dist * speed * dt; p.y += dy / dist * speed * dt;
+    const dx = x - p.x, dy = y - p.y, dist = Math.hypot(dx, dy), by = stride(speed, dx, dy, dt);
+    if (dist <= by) { p.x = x; p.y = y; return true; }
+    p.x += dx / dist * by; p.y += dy / dist * by;
     p.dir = dirToward(0, 0, dx, dy);
     auto = true;
     return false;
@@ -496,7 +498,7 @@ const Game = (() => {
     isActive: () => active,
     clearKeys: () => { keys = {}; },
     p, actors, progress, flags, dirToward, findStand, xHome, showActor, moveActor, walkPlayer,
-    route, followActor, followPlayer, settleX,
+    WALK, route, followActor, followPlayer, settleX,
     sprites: () => spr,
     tiltView(px) { tiltTo = px; },
     watch(o) { watching = o; }, watched: () => watching,
