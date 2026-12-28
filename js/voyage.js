@@ -3,7 +3,6 @@
 //  - show(): X's scene at the water, where Puff turns out to be in the boat (encounter.js); board(): press E at the boat; both can lead into the ride
 // The ride is drawn as a picture: you in the boat, looking back, X and the island shrinking until the fog closes.
 const Voyage = (() => {
-  const OUT = 48;               // how far off the shore the boat floats on Puff's rope
   let boat = null;              // { x, y, rider } while the boat can be seen
   let boatImg = null, spr = null;
 
@@ -36,19 +35,15 @@ const Voyage = (() => {
   function drawBoat(g, sx, sy, t, sprites) {
     if (!boatImg) boatImg = boatSprite();
     const bob = Math.round(Math.sin(t * 2) * 0.8);
-    const foe = boat.by === 'foe', who = foe ? (Game.flags.foe !== 2 ? Encounter.at() : null) : Game.actors.x;
-    if (boat.rope && who) {                                            // from whoever is holding it down to the bow, sagging a little
-      const ax = sx - boat.x + who.x + (foe ? 8 : -4), ay = sy - boat.y + who.y - (who.up || 0) - 6, bx = sx + (foe ? -18 : 18), by = sy - 10;
+    const who = Game.actors.x;
+    if (boat.rope && who) {                                            // X hauling it in: from him down to the bow, sagging a little
+      const ax = sx - boat.x + who.x - 4, ay = sy - boat.y + who.y - 6, bx = sx + 18, by = sy - 10;
       const n = Math.max(8, Math.round(Math.hypot(bx - ax, by - ay)));
       for (let i = 0; i <= n * boat.rope; i++) {
         const u = i / n;
         g.fillStyle = i % 3 ? '#e2c88c' : '#8a6a35';
         g.fillRect(Math.round(ax + (bx - ax) * u), Math.round(ay + (by - ay) * u + Math.sin(u * Math.PI) * 5), 1, 1);
       }
-    }
-    if (boat.rope && who && foe) for (const u of [0.25, 0.55, 0.85]) {   // Puff's rope has the three knots from the fight
-      const ax = sx - boat.x + who.x + 8, ay = sy - boat.y + who.y - (who.up || 0) - 6, x = Math.round(ax + (sx - 18 - ax) * u), y = Math.round(ay + (sy - 10 - ay) * u + Math.sin(u * Math.PI) * 5);
-      g.fillStyle = '#3a220d'; g.fillRect(x - 2, y - 2, 4, 4); g.fillStyle = '#e2b866'; g.fillRect(x - 1, y - 1, 2, 2);
     }
     g.fillStyle = 'rgba(16,40,90,0.35)';
     g.fillRect(sx - 18, sy + 1, 36, 2);
@@ -139,10 +134,10 @@ const Voyage = (() => {
   let left = false;                       // did this scene end with you sailing away?
 
   // where everything stands after a scene, however it ended: back on the beach, or out at the title screen after the ride
-  // tied up at the shore, or out on the water at the end of Puff's rope while it holds the beach
+  // the boat is tied up at the shore from the moment X brings it in; while Puff stands in front of it you can't get to it
   function moor() {
-    const d = dock(), foe = Game.flags.foe === 1;
-    boat = { x: d.x, y: d.y + (foe ? OUT : 0), rider: false, rope: foe ? 1 : 0, by: foe ? 'foe' : 'x' };
+    const d = dock();
+    boat = { x: d.x, y: d.y, rider: false, rope: 0 };
   }
 
   function settle() {
@@ -170,7 +165,7 @@ const Voyage = (() => {
   // X, standing at the water, picks up the rope and brings the boat to the shore
   function* pullIn(D) {
     const d = dock(), X = Game.actors.x, y0 = X.y;
-    X.dir = 0; Object.assign(boat, { by: 'x', rope: 0 });
+    X.dir = 0; boat.rope = 0;
     yield { update(dt) { boat.rope = Math.min(1, boat.rope + dt * 2.5); return boat.rope >= 1; } };
     yield D.wait(0.5);
     yield { t: 0, update(dt) {
@@ -217,34 +212,35 @@ const Voyage = (() => {
         X.dir = 0; D.facePlayer(0);
         yield D.wait(0.4);
         X.dir = 0;
-        boat = { x: d.x, y: 500, rider: false, rope: 0, by: 'x' };
+        boat = { x: d.x, y: d.y + 115, rider: false, rope: 0 };
         yield* pullIn(D);
         yield D.wait(0.5);
-        const leap = Encounter.leap({ x: boat.x, y: boat.y });                               // off it jumps, and the boat shoots back out
-        Object.assign(boat, { by: 'foe', rope: 1 });
-        yield { update(dt) { boat.y = Math.min(d.y + OUT, boat.y + 60 * dt); return leap.update(dt) && boat.y >= d.y + OUT; } };
-        X.dir = 1; D.facePlayer(1);
+        // out he jumps, right in front of it. You and X get out of his way.
+        const leap = Encounter.leap({ x: boat.x, y: boat.y }), back = Game.findStand(d.x + 1, d.shoreY - 38);
+        yield { update(dt) {
+          const a = leap.update(dt), b = Game.walkPlayer(back.x, back.y, 60, dt), c = Game.moveActor('x', d.x + 36, d.shoreY - 4, 60, dt);
+          D.facePlayer(0);
+          return a && b && c;
+        } };
+        X.dir = 1; D.facePlayer(0);
         yield D.say(200, 'X', 'surprised', "That's not mine.");
         if (yield* Encounter.fight(D, Encounter.INTRO)) yield* boatTalk(D, false);
       },
     };
   }
 
-  // Puff is gone, so X can finish what he wanted to say. gather: this wasn't the first try, so he has to walk over
+  // Puff is out of the way, so X can finish what he wanted to say. gather: this wasn't the first try, so he has to walk over
   function* boatTalk(D, gather) {
-    const d = dock();
+    const d = dock(), via = Game.xHome().via, ps = Game.findStand(d.x + 1, d.shoreY - 15);
+    let round = !gather, there = false;
     Game.tiltView(40);
-    if (gather) {
-      const via = Game.xHome().via, ps = Game.findStand(d.x + 1, d.shoreY - 15); let round = false, there = false;
-      yield { update(dt) {
-        if (!round) round = Game.moveActor('x', via.x, via.y, 60, dt);
-        else there = there || Game.moveActor('x', d.x + 18, d.shoreY - 1, 60, dt);
-        return Game.walkPlayer(ps.x, ps.y, 50, dt) && there;
-      } };
-    }
-    D.facePlayer(0);
-    yield D.wait(0.3);
-    yield* pullIn(D);
+    yield { update(dt) {
+      if (!round) round = Game.moveActor('x', via.x, via.y, 60, dt);
+      else there = there || Game.moveActor('x', d.x + 18, d.shoreY - 1, 60, dt);
+      return Game.walkPlayer(ps.x, ps.y, 50, dt) && there;
+    } };
+    D.facePlayer(0); D.faceActor('x', Game.dirToward(Game.actors.x.x, Game.actors.x.y, ps.x, ps.y));
+    yield D.wait(0.4);
     yield D.say(193, 'X', 'happy', "It's my boat. It fits exactly one person. I measured.");
     yield D.say(194, 'X', 'normal', "Everything else is across that water. The problems are bigger over there.");
     yield D.choose([{ n: 195, t: "You're not coming?" }]);

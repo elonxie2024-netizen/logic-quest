@@ -1,11 +1,11 @@
-// Encounter: the fight with Puff, who has taken over X's boat. It holds up a sign with the wrong operation and words
-// its questions to match; you type the real answer. Every right answer pops one of its clouds off; four and it's gone.
-// Every wrong one lets it haul the boat in by a knot on the rope; when the last knot is through, it gets in, dances
-// and you've lost. Taking your time costs nothing.
+// Encounter: the fight with Puff, who jumped out of X's boat and stands in front of it. It holds up a sign with the wrong
+// operation and words its questions to match; you type the real answer. Puff is a heap of clouds and that's all there is
+// to count: it starts with START, a right answer pops one off, a wrong one makes it puff up one more. None left: you've
+// won. FULL: it blocks the boat completely, dances, and lets itself back down to START. Taking your time costs nothing.
 //  - Voyage plays fight() in the scene where the boat comes in; again(): you walk up to it after losing; visit(): the
 //    scrap that's left after you beat it, which will fight you again if you ask
 //  - Rewards are paid once each: the sign and 10 coins for winning, 10 more for winning without a mistake
-// Flags: Game.flags.foe is 0 (not met), 1 (guarding the boat) or 2 (beaten). Best result: progress.best.puff, 0-2.
+// Flags: Game.flags.foe is 0 (not met), 1 (in front of the boat) or 2 (beaten). Best result: progress.best.puff, 0-2.
 const Encounter = (() => {
   const NAME = 'Puff', COINS = 10;
   const SHOW_LINES = /[?&]lines\b/.test(location.search);
@@ -45,7 +45,7 @@ const Encounter = (() => {
   const AGAIN = { '+': [255, 'Rats! Addition again!'], '-': [256, 'Rats! Subtraction again!'], x: [257, 'Rats! Multiplication again!'] };
 
   // ---- the fight ----
-  const HITS = 4, LIVES = 3, BOARD = 0.6;   // right answers to win, wrong ones to lose, seconds to leap into the boat
+  const START = 3, FULL = Monster.CLOUDS, PUFF = 0.45, DEFLATE = 1.6;   // clouds at the start, clouds to lose, seconds to gain or lose one, seconds to let the air out
   let F = null;                      // the running fight, or null
   let wired = false;
 
@@ -75,14 +75,21 @@ const Encounter = (() => {
 
   function speak(n, text, mode) { F.line = n; F.text = text; F.shown = 0; F.tick = 0; F.mode = mode; }
 
-  // a new question: the first three each need a different operation, after that anything but the last one again
+  // from one number of clouds to another; `secs` is how long the change takes to see
+  function clouds(n, secs) { F.from = F.n; F.n = n; F.u = 0; F.secs = secs || PUFF; F.lost = null; }
+
+  // a new question: the first three each need a different operation, and all seven come round before any returns.
+  // A long fight never asks the same question with the same numbers twice.
   function ask() {
+    if (F.rising) { F.rising = false; if (F.n < START) clouds(START); }
     let pool = QUESTIONS.filter((q) => !F.used.includes(q) && !F.ops.includes(q.op));
     if (!pool.length) { F.ops = []; pool = QUESTIONS.filter((q) => !F.used.includes(q)); }
     if (!pool.length) { F.used = [F.q]; pool = QUESTIONS.filter((q) => q !== F.q); }
     const q = any(pool);
-    let a, b;
-    do { [a, b] = q.make(); } while (['+', '-', 'x'].some((o) => o !== q.op && work(o, a, b) === work(q.op, a, b)) || a === b);
+    let a, b, tries = 0, key;
+    do { [a, b] = q.make(); key = q.n + ':' + a + ',' + b; }
+    while (['+', '-', 'x'].some((o) => o !== q.op && work(o, a, b) === work(q.op, a, b)) || a === b || (F.asked.has(key) && tries++ < 300));
+    F.asked.add(key);
     F.q = q; F.a = a; F.b = b; F.used.push(q); F.ops.push(q.op);
     F.sign = q.sign; F.typed = '';
     speak(q.n, q.q(a, b), 'ask');
@@ -92,26 +99,28 @@ const Encounter = (() => {
   function answer(v) {
     const q = F.q;
     if (v === work(q.op, F.a, F.b)) {
-      F.lost = { t: 0, piece: Monster.PIECES[F.hits] || [] };
-      F.hits++; F.hurt = 0.5; Sound.hit();
+      F.hurt = 0.5; Sound.hit();
       const l = F.told[q.op] ? AGAIN[q.op] : q.right;
       F.told[q.op] = true;
-      if (F.hits >= HITS) { F.hits = HITS - 1; win(); return; }
+      if (F.n <= 1) { win(); return; }                                  // the last one goes with the big pop
+      clouds(F.n - 1);
+      F.lost = { t: 0, i: F.n, c: Monster.spot(F.n, F.from, F.from, 1) };
       speak(l[0], l[1], 'right');
     } else {
       F.wrong++;
-      Sound.laugh(); Sound.haul();
+      clouds(F.n + 1);
+      Sound.laugh(); Sound.inflate();
       const l = v === work(q.sign, F.a, F.b) ? q.bait : any(WRONG);
       speak(l[0], l[1], 'wrong');
     }
   }
 
   function next() {
-    if (F.mode === 'angry' || F.mode === 'pop' || F.mode === 'board' || F.mode === 'out' || F.black > 0.5) return;
+    if (F.mode === 'angry' || F.mode === 'pop' || F.mode === 'deflate' || F.mode === 'out' || F.black > 0.5) return;
     if (F.shown < F.text.length) { F.shown = F.text.length; return; }
     if (F.mode === 'talk' && F.intro.length) speak(...F.intro.shift(), 'talk');
-    else if (F.mode === 'lost') F.mode = 'out';
-    else if (F.mode === 'wrong' && F.wrong >= LIVES) { F.mode = 'board'; F.t = 0; Sound.laugh(); }
+    else if (F.mode === 'lost') { F.mode = 'deflate'; F.t = 0; Sound.deflate(); }
+    else if (F.mode === 'wrong' && F.n >= FULL) { speak(204, "Mwahaha! I win! You can try again as many times as you like! Wait, why am I getting smaller?", 'lost'); F.t = 0; Sound.dance(); }
     else if (F.mode === 'wrong') repeat();
     else ask();
   }
@@ -125,9 +134,12 @@ const Encounter = (() => {
     F.clock += dt; F.t += dt;
     F.hurt = Math.max(0, F.hurt - dt);
     if (F.lost) F.lost.t += dt;
-    F.pulled = Math.min(F.wrong, F.pulled + dt * 1.3);                // hauling in one knot
-    if (F.mode === 'board' && F.t >= BOARD) { speak(204, "Mwahaha! I win! You can try again as many times as you like! Wait, why is it floating away?", 'lost'); F.t = 0; Sound.dance(); }
-    if (F.mode === 'lost' && F.shown >= F.text.length) F.drift = Math.min(45, F.drift + dt * 14);
+    F.u = Math.min(1, F.u + dt / F.secs);
+    if (F.rising && F.clock > 0.8 && F.u >= 1) { if (F.n < START) { clouds(F.n + 1); Sound.inflate(); } else F.rising = false; }     // the scrap puffs itself back up
+    if (F.mode === 'deflate') {                                         // the air goes out, a cloud at a time
+      if (F.n > F.rest && F.u >= 1) { clouds(F.n - 1, DEFLATE / (FULL - F.rest)); F.t = 0; }
+      else if (F.u >= 1 && F.t > 1) F.mode = 'out';
+    }
     if (F.mode === 'out') { F.black = Math.min(1, F.black + dt * 2.5); return F.black >= 1; }
     F.black = Math.max(0, F.black - dt * 3);
     if (F.shown < F.text.length) {
@@ -141,17 +153,18 @@ const Encounter = (() => {
 
   // the step for a scene: resolves to true if you won
   function* fight(D, intro) {
+    const scrap = Game.flags.foe === 2, n = scrap ? 0 : START;            // beaten before: it has to puff itself up first, and that's where it ends up again
     Game.flags.fought = true;
     yield D.hide();
     yield D.fade(1, 0.3);
-    F = { hits: 0, wrong: 0, pulled: 0, drift: 0, lost: null, clock: 0, t: 0, black: 1, hurt: 0, typed: '', sign: '-', used: [], ops: [], told: {}, intro: intro.slice(), q: null, won: false, gain: null };
+    F = { n, from: n, u: 1, secs: PUFF, rest: n, rising: scrap, wrong: 0, lost: null, clock: 0, t: 0, black: 1, hurt: 0, typed: '', sign: '-', used: [], ops: [], asked: new Set(), told: {}, intro: intro.slice(), q: null, won: false, gain: null };
     speak(...F.intro.shift(), 'talk');
     Sound.laugh();
     yield D.overlay(draw);
     const won = yield { result: false, update(dt) { if (!update(dt)) return false; this.result = F.won; return true; } };
     const gain = F.gain;
     F = null;
-    if (won) Game.flags.foe = 2;
+    if (won) { Game.flags.foe = 2; at = post(); }                         // the scrap rolls off to the side: the way to the boat is clear
     yield D.overlay(null);
     yield D.fade(0, 0.4);
     if (won) {
@@ -176,39 +189,20 @@ const Encounter = (() => {
   // ---- drawing the fight ----
   const q4 = (v) => Math.round(v * 4) / 4;                             // stay on the screen's real pixels
   const put = (g, img, cx, by, s) => g.drawImage(img, q4(cx - img.width * s / 2), q4(by - img.height * s), img.width * s, img.height * s);
-  const PX = 118, FEET = 108, PS = 1.25;                               // where Puff stands, and how big
-  const HAND = { x: PX + 42, y: 80 }, SEG = { x: 30, y: -12 };         // his end of the rope, and one knot's worth of it
+  const PX = 160, FEET = 108, PS = 1.25;                               // where Puff stands (right in front of the boat), and how big
 
-  // the boat's bow and size with `left` knots' worth of rope still out
-  const boatAt = (left) => {
-    const x = HAND.x + 6 + SEG.x * left + F.drift, s = q4(1.5 - 0.25 * left - F.drift * 0.004), w = 44 * s;
-    return { bow: x, y: HAND.y + 4 + SEG.y * left - F.drift * 0.25 + Math.round(Math.sin(F.clock * 1.8)), s, cx: x + w / 2 };
-  };
+  // how far along the change to F.n is: growing overshoots a little, like something being blown up
+  const eased = () => { const u = F.u, v = u - 1; return F.n > F.from ? 1 + 2.7 * v * v * v + 1.7 * v * v : u * u * (3 - 2 * u); };
+  // from its middle to its edge, on screen
+  const girth = () => { const a = Monster.width(F.from), b = Monster.width(F.n); return (a + (b - a) * Math.min(1, eased())) * PS; };
 
-  function drawRope(g, B, left, tug) {
-    const ax = HAND.x - tug, ay = HAND.y, bx = B.bow + 3, by = B.y - 9 * B.s, n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay)));
-    const at = (u) => [Math.round(ax + (bx - ax) * u), Math.round(ay + (by - ay) * u + Math.sin(u * Math.PI) * (tug > 1 ? 1 : 4))];
-    for (let i = 0; i <= n; i++) { const [x, y] = at(i / n); g.fillStyle = '#5b3a14'; g.fillRect(x, y - 1, 1, 4); g.fillStyle = i % 4 < 2 ? '#f0d9a0' : '#c9a35c'; g.fillRect(x, y, 1, 2); }
-    for (let k = 0; k < LIVES; k++) {                                  // one knot per wrong answer you can still make
-      const d = k + 0.7 - (LIVES - left);
-      if (d < 0.05) continue;
-      const [x, y] = at(d / left);
-      g.fillStyle = '#3a220d'; g.fillRect(x - 4, y - 3, 9, 8); g.fillRect(x - 3, y - 4, 7, 10);
-      g.fillStyle = '#e2b866'; g.fillRect(x - 3, y - 3, 7, 8);
-      g.fillStyle = '#fbe7b8'; g.fillRect(x - 3, y - 3, 4, 3); g.fillStyle = '#a8743a'; g.fillRect(x + 1, y + 2, 3, 3); g.fillRect(x - 1, y, 3, 1);
-    }
-  }
-
-  // in the boat, very pleased with himself: hop, lean, turn around, sign twirling overhead
-  function drawDance(g, B, t) {
-    const beat = Math.floor(t * 4), hop = Math.abs(Math.sin(t * 4 * Math.PI)) * 9, lean = (beat % 2 ? 1 : -1) * 0.2;
+  // very pleased with itself, on the spot: hop, lean, turn around, sign twirling
+  function drawDance(g, t) {
+    const beat = Math.floor(t * 4), hop = Math.abs(Math.sin(t * 4 * Math.PI)) * 7, lean = (beat % 2 ? 1 : -1) * 0.1;
     g.save();
-    g.translate(q4(B.cx + (beat % 2 ? 5 : -5)), q4(B.y - 8 - hop)); g.rotate(lean); g.scale(beat % 4 < 2 ? 1 : -1, 1);
-    g.drawImage(Monster.big('grin', F.hits), -36, -58, 72, 66);
-    g.restore();
-    g.save();
-    g.translate(q4(B.cx + (beat % 2 ? 12 : -12)), q4(B.y - 62 - hop)); g.rotate(-lean * 1.5); g.scale(Math.cos(t * 9), 1);
-    g.drawImage(Monster.sign(F.sign), -12, -17);
+    g.translate(q4(PX + (beat % 2 ? 3 : -3)), q4(FEET - hop)); g.rotate(lean); g.scale(beat % 4 < 2 ? 1 : -1, 1);
+    g.save(); g.translate(-girth() - 11, -20); g.scale(Math.cos(t * 9) * PS, PS); g.drawImage(Monster.sign(F.sign), -12, -17); g.restore();
+    Monster.puff(g, 'grin', 0, 0, PS, F.n);
     g.restore();
   }
 
@@ -226,41 +220,39 @@ const Encounter = (() => {
     g.fillStyle = '#e3c270';
     for (let i = 0; i < 40; i++) g.fillRect((i * 79) % 320, SHORE + 4 + (i * 37) % 26, 2 + (i % 3), 1);
 
-    const popped = F.mode === 'pop' || (F.mode === 'out' && F.won), aboard = F.mode === 'lost' || (F.mode === 'out' && !F.won);
-    const left = LIVES - F.pulled, B = boatAt(left), pulling = F.wrong - F.pulled;
-    const tug = pulling > 0.02 ? 3 + Math.sin(F.clock * 16) * 3 : 0;
-    const boat = Voyage.boatSprite();
-    g.fillStyle = 'rgba(16,40,90,0.35)'; g.fillRect(q4(B.cx - 18 * B.s), q4(B.y + B.s), q4(36 * B.s), q4(2 * B.s));
-    if (aboard) drawDance(g, B, F.t);
-    put(g, boat, B.cx, B.y + 4 * B.s, B.s);
+    const popped = F.mode === 'pop' || (F.mode === 'out' && F.won), dancing = F.mode === 'lost';
+    g.fillStyle = 'rgba(120,90,30,0.35)'; g.fillRect(PX - 30, SHORE + 3, 60, 3);
+    put(g, Voyage.boatSprite(), PX, SHORE + 6, 1.5);                      // pulled up on the sand, behind Puff: the fewer clouds, the more of it you see
 
-    if (popped) {                                                      // the rest of the cloud flies apart, the sign drops
-      const t = F.mode === 'pop' ? F.t : 1.5, my = FEET - 40;
+    if (!popped) { const w = q4(girth() * 0.8); g.fillStyle = 'rgba(90,60,20,0.3)'; g.fillRect(PX - w, FEET - 3, w * 2, 5); g.fillRect(q4(PX - w * 0.75), FEET - 4, q4(w * 1.5), 7); }
+    if (popped) {                                                      // the last of the cloud flies apart, the sign drops
+      const t = F.mode === 'pop' ? F.t : 1.5, my = FEET - 27;
       if (t < 0.12) { g.fillStyle = 'rgba(255,246,216,0.8)'; g.fillRect(0, 0, 320, 180); }
       for (let i = 0; i < 12; i++) {
         const a = i / 12 * Math.PI * 2 + 0.3, r = (18 + (i * 7) % 3 * 6) + 75 * (1 - Math.exp(-t * 3)), size = Math.round((12 - (i % 3) * 2) * (1 - t / 1.4));
         if (size > 1) put(g, Monster.cloud(size), PX + Math.cos(a) * r, my + Math.sin(a) * r * 0.7 + size, 1);
       }
+      const roll = Math.max(0, Math.min(1, (t - 0.5) / 0.7));             // and what's left rolls out of the way
       put(g, Monster.sign(F.sign), PX - 44, FEET + 1 - (t < 0.4 ? Math.sin(t / 0.4 * Math.PI) * 14 : 0), PS);
-      put(g, Monster.tiny(), PX, FEET, 2);
-    } else if (!aboard) {
+      put(g, Monster.tiny(), PX - 72 * roll, FEET - Math.abs(Math.sin(roll * Math.PI * 3)) * 4, 2);
+    } else if (dancing) drawDance(g, F.t);
+    else {
       const shake = F.mode === 'angry' ? Math.round(Math.sin(F.clock * 60) * 2) : F.hurt > 0 ? Math.round(Math.sin(F.clock * 50) * 2) : 0;
-      const k = F.mode === 'board' ? Math.min(1, F.t / BOARD) : 0;      // leaping into the boat
-      const cx = PX + shake - tug + (B.cx - PX) * k, by = FEET + (B.y - 2 - FEET) * k - Math.sin(k * Math.PI) * 26 + Math.round(Math.sin(F.clock * 2.2) * 1.5);
-      if (!k) {
-        g.fillStyle = 'rgba(90,60,20,0.3)'; g.fillRect(PX - 30, FEET - 4, 60, 5); g.fillRect(PX - 22, FEET - 5, 44, 7);
-        drawRope(g, B, left, tug);
+      const cx = PX + shake, by = FEET + Math.round(Math.sin(F.clock * 2.2) * 1.5);
+      if (F.n > 0 || F.u < 1) {
+        put(g, Monster.sign(F.sign), cx - girth() - 11, by + 1, PS);
+        Monster.puff(g, F.mode === 'angry' || F.hurt > 0 ? 'angry' : 'grin', cx, by, PS, F.n, F.from, eased(), F.lost ? F.lost.i : -1);
+      } else {
+        put(g, Monster.sign(F.sign), cx - 44, FEET + 1, PS);
+        put(g, Monster.tiny(), cx, FEET, 2);
       }
-      put(g, Monster.sign(F.sign), cx - 46, by + 1, PS);
-      put(g, Monster.big(F.mode === 'angry' || F.hurt > 0 ? 'angry' : 'grin', F.hits), cx, by, PS);
-      if (!k) put(g, Monster.cloud(5), HAND.x - 2 - tug, HAND.y + 8, 1);   // the bit of him that holds the rope
       if (F.lost && F.lost.t < 0.8) {                                  // the cloud that was just knocked off
-        const L = F.lost, u = L.t / 0.8;
-        for (const [a, b, r] of L.piece) { const size = Math.round(r * (1 - u * u)); if (size > 1) put(g, Monster.cloud(size), PX + (a - 36) * PS * (1 + u * 1.6), FEET - (66 - b) * PS - u * 26 + size * PS, PS); }
+        const { c, t } = F.lost, k = t / 0.8, w = Monster.lump(c.r).width * PS * (1 - k * k), side = c.x < 0 ? -1 : 1;
+        if (w > 2) g.drawImage(Monster.lump(c.r), q4(cx + c.x * PS + side * k * 50 - w / 2), q4(by + c.y * PS - k * 30 - w / 2), w, w);
       }
     }
 
-    if (!popped && F.mode !== 'board' && F.mode !== 'out') drawBox(g);
+    if (!popped && F.mode !== 'deflate' && F.mode !== 'out') drawBox(g);
     if (F.black > 0) { g.fillStyle = 'rgba(0,0,0,' + F.black.toFixed(3) + ')'; g.fillRect(0, 0, 320, 180); }
   }
 
@@ -289,7 +281,8 @@ const Encounter = (() => {
 
   // ---- on the beach ----
   let at = null, armed = false;        // where it stands ({x, y, up}); armed: you've been far enough away to walk into it again
-  const post = () => { const d = Voyage.dock(); return { x: d.x - 24, y: Game.findStand(d.x - 24, d.shoreY - 3).y, up: 0 }; };
+  // right in front of the boat until it's beaten, then a few steps to the side
+  const post = () => { const d = Voyage.dock(), x = d.x - (Game.flags.foe === 2 ? 26 : 0); return { x, y: Game.findStand(x, d.shoreY - 3).y, up: 0 }; };
 
   // it leaps out of the boat onto the sand
   function leap(from) {
@@ -311,8 +304,8 @@ const Encounter = (() => {
     if (!beaten) g.drawImage(Monster.sign('-'), sx + 11, Math.round(sy - 17 - at.up + bob), 12, 17);
   }
 
-  const INTRO = [[201, "Mwahaha! Finders keepers! Once I pull that boat in, it's MINE!"], [202, "You want it? Then answer my questions! But I picked the words, and I picked the sign! Mwahaha!"]];
-  const RETRY = [[203, "Mwahaha! Back for more? I'm pulling that boat in whether you like it or not!"]];
+  const INTRO = [[201, "Mwahaha! Finders keepers! This is MY spot now! Nobody gets past me to that boat!"], [202, "You want it? Then answer my questions! But I picked the words, and I picked the sign! Mwahaha!"]];
+  const RETRY = [[203, "Mwahaha! Back for more? I haven't moved! And I'm not going to!"]];
 
   // walking up to it after a loss
   function again() {
@@ -337,7 +330,7 @@ const Encounter = (() => {
         const pick = yield D.choose([{ n: 209, t: 'Fight me again.' }, { n: 210, t: 'Just looking.' }], more
           ? `A rematch? You already took my sign! But I still have ${COINS} coins, if you can beat me without a single mistake!`
           : "A rematch? You already took everything I had! You won't win anything. It would only be practice!");
-        if (pick === 0) { yield* fight(D, [[211, "Fine! Watch me puff myself back up! And THIS time I'm keeping the boat!"]]); return; }
+        if (pick === 0) { yield* fight(D, [[211, "Fine! Watch me puff myself back up! And THIS time I'm staying big!"]]); return; }
         yield D.say(212, NAME, 'puff', 'Then stop looking! I used to be enormous!');
         yield D.hide();
       },
@@ -346,8 +339,9 @@ const Encounter = (() => {
 
   return {
     init: wire, fight, again, visit, leap, drawWorld, INTRO,
-    fighting: () => !!F && !F.won && !['board', 'lost', 'out'].includes(F.mode),    // still undecided, so there is something to run from
+    fighting: () => !!F && !F.won && F.n < FULL && !['lost', 'deflate', 'out'].includes(F.mode),    // still undecided, so there is something to run from
     end() { F = null; },
+    clouds: () => (F ? F.n : START),
     at: () => at,
     distance: (p) => (at && Game.flags.foe ? Math.hypot(p.x - at.x, p.y - at.y) : 1e9),
     // called while you walk around: true when you've just walked into it
