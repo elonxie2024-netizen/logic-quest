@@ -1,7 +1,7 @@
 // Monster: everything you see of Puff, the purple cloud with the signs. All drawn in code from overlapping puffs.
-//  - puff(g, ...): the close-up in a fight, a heap of exactly as many clouds as he has left (1 to 6), one with the face
+//  - puff(g, ...): the close-up in a fight: his body and face, and around it exactly as many clouds as he has left (0 to 6)
 //  - small() / tiny(): how it stands on the beach, before and after it has been popped
-//  - sign(op): the sign it holds up; cloud(r): a loose bit of it; portrait(); coin(R)
+//  - sign(op): the sign it holds up; lump(r): one loose cloud; portrait(); coin(R)
 const Monster = (() => {
   const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const PAL = ['#b79be8', '#8a68c8', '#6444a4', '#452c7c', '#2f1c5a'];
@@ -53,31 +53,40 @@ const Monster = (() => {
     }
   }
 
-  // In a fight he is a heap of separate clouds you can count. LAYOUT[n] is where each sits, in cloud radii, the face
-  // cloud first; R[n] is how big they are: a little smaller the more there are, but the heap still grows.
-  const CLOUDS = 6, R = [0, 18, 17, 16, 15, 14.5, 14];
+  // In a fight his body and face stay in the middle, and the clouds around it are what you count. LAYOUT[n] is where the
+  // middle of each sits, from his feet (y is up); R[n] is how big they are: a little smaller the more there are, but he
+  // still grows.
+  const CLOUDS = 6, R = [0, 20, 19.5, 19, 17.5, 16.5, 15.5];
   const LAYOUT = [[],
-    [[0, 0]],
-    [[0, 0], [0.95, -0.95]],
-    [[0, 0], [0.95, -0.95], [-0.95, -0.95]],
-    [[0, 0], [1, -0.85], [-1, -0.85], [0, -1.75]],
-    [[0, 0], [1.35, -0.3], [-1.35, -0.3], [-0.72, -1.6], [0.72, -1.6]],
-    [[0, 0], [1.45, -0.25], [-1.45, -0.25], [-0.78, -1.5], [0.78, -1.5], [0, -2.4]]];
-  // one lumpy cloud with its own dark edge
+    [[15, 40]],
+    [[15, 36], [-15, 36]],
+    [[15, 25], [-15, 25], [0, 43]],
+    [[19, 20], [-19, 20], [13, 43], [-13, 43]],
+    [[21, 17], [-21, 17], [19, 37], [-19, 37], [0, 53]],
+    [[23, 15], [-23, 15], [22, 34], [-22, 34], [11, 52], [-11, 52]]];
+  // one fluffy cloud: round bumps on top, a flatter bottom, its own dark edge. r is half its width.
+  const BUMPS = [[-0.62, 0.12, 0.38], [0.63, 0.14, 0.36], [-0.36, -0.3, 0.42], [0.26, -0.42, 0.48], [0, 0.1, 0.46]];
   const lump = (r) => once('lump' + r, () => {
-    const s = Math.ceil(r) * 2 + 4, m = s / 2, c = canvas(s, s), g = c.getContext('2d'), bumps = [[0, 0, r * 0.84]];
-    for (let k = 0; k < 8; k++) bumps.push([Math.cos(k * Math.PI / 4 + 0.3) * r * 0.64, Math.sin(k * Math.PI / 4 + 0.3) * r * 0.64, r * 0.36]);
-    const on = (i, j) => bumps.some(([a, b, q]) => (i + 0.5 - m - a) ** 2 + (j + 0.5 - m - b) ** 2 <= q * q);
+    const s = Math.ceil(r) * 2 + 4, m = s / 2, c = canvas(s, s), g = c.getContext('2d'), low = 0.46 * r;
+    const on = (i, j) => { const x = i + 0.5 - m, y = j + 0.5 - m; return y < low && BUMPS.some(([a, b, q]) => (x - a * r) ** 2 + (y - b * r) ** 2 <= (q * r) ** 2); };
     for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) {
       if (!on(i, j)) { if (on(i + 1, j) || on(i - 1, j) || on(i, j + 1) || on(i, j - 1)) { g.fillStyle = DARK; g.fillRect(i, j, 1, 1); } continue; }
-      const v = ((m - i) * 0.6 + (m - j) * 0.8) / r + (BAY[(j & 3) * 4 + (i & 3)] / 16 - 0.5) * 0.22;
-      g.fillStyle = PAL[v > 0.68 ? 0 : v > 0.3 ? 1 : v > -0.2 ? 2 : v > -0.62 ? 3 : 4];
+      const x = (i + 0.5 - m) / r, y = (j + 0.5 - m) / r;
+      let best = -9;
+      for (const [a, b, q] of BUMPS) if (Math.hypot(x - a, y - b) <= q) best = Math.max(best, ((a - x) * 0.5 + (b - y) * 0.85) / q);
+      const v = best * 0.75 - y * 0.55 + 0.12 + (BAY[(j & 3) * 4 + (i & 3)] / 16 - 0.5) * 0.2;     // each bump catches the light, the underside is in shade
+      g.fillStyle = PAL[v > 0.62 ? 0 : v > 0.26 ? 1 : v > -0.12 ? 2 : v > -0.5 ? 3 : 4];
       g.fillRect(i, j, 1, 1);
     }
     return c;
   });
-  const faceImg = (kind) => once('face' + kind, () => { const c = canvas(32, 34); face(c.getContext('2d'), 16, 9, kind); return c; });
-  const layout = (n, i) => { const l = LAYOUT[n][i]; return l && { x: l[0] * R[n], y: l[1] * R[n] - R[n], r: R[n] }; };
+  // his body with the face, 72x61, feet at the bottom
+  const core = (kind) => once('core' + kind, () => {
+    const c = body(72, 61, [[36, 30, 18], [36, 44, 16], [24, 46, 7], [48, 46, 7]], 52);
+    face(c.getContext('2d'), 36, 27, kind);
+    return c;
+  });
+  const layout = (n, i) => { const l = LAYOUT[n][i]; return l && { x: l[0], y: -l[1], r: R[n] }; };
   // where cloud i is while he goes from `from` clouds to `n` (u: 0 to 1). One that is missing at either end grows or shrinks in place.
   function spot(i, n, from, u) {
     const a = layout(from, i), b = layout(n, i);
@@ -85,19 +94,20 @@ const Monster = (() => {
     const p = a || { ...b, r: 0 }, q = b || { ...a, r: 0 };
     return { x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u, r: p.r + (q.r - p.r) * u, nat: (b || a).r };
   }
-  const width = (n) => (n ? (Math.max(...LAYOUT[n].map((q) => Math.abs(q[0]))) + 1) * R[n] : 7);   // from his middle to his edge
-  // (cx, by) is the middle of his feet, s the size of a pixel; hide: a cloud that is drawn somewhere else
-  function puff(g, kind, cx, by, s, n, from = n, u = 1, hide = -1) {
+  const width = (n) => Math.max(23, ...LAYOUT[n].map((q) => Math.abs(q[0]) + R[n]));   // from his middle to his edge
+  // (cx, by) is the middle of his feet, s the size of a pixel; hide: a cloud that is drawn somewhere else; full: how blown
+  // up the body itself is (0 to 1)
+  function puff(g, kind, cx, by, s, n, from = n, u = 1, hide = -1, full = 1) {
     const q4 = (v) => Math.round(v * 4) / 4;
     for (let i = CLOUDS - 1; i >= 0; i--) {
       const c = i === hide ? null : spot(i, n, from, u);
       if (!c || c.r < 1) continue;
-      const img = lump(c.nat), w = img.width * s * c.r / c.nat, f = c.r / c.nat;
-      g.drawImage(img, q4(cx + c.x * s - w / 2), q4(by + c.y * s - w / 2), w, w);
-      if (i === 0) g.drawImage(faceImg(kind), q4(cx + (c.x - 16 * f) * s), q4(by + (c.y - (kind === 'angry' ? 16 : 14) * f) * s), 32 * s * f, 34 * s * f);
+      const img = lump(c.nat), w = img.width * s * c.r / c.nat;
+      g.drawImage(img, q4(cx + c.x * s * full - w / 2), q4(by + c.y * s * full - w / 2), w, w);
     }
+    const w = 72 * s * full, h = 61 * s * full;
+    if (full > 0) g.drawImage(core(kind), q4(cx - w / 2), q4(by - h), w, h);
   }
-  const cloud = (r) => once('cloud' + r, () => body(r * 2 + 4, r * 2 + 4, [[r + 1, r + 1, r]], 99));
 
   // on the beach: about as tall as you are. Feet in the middle of the bottom edge.
   const small = () => once('small', () => {
@@ -158,5 +168,5 @@ const Monster = (() => {
     return c;
   });
 
-  return { puff, lump, spot, width, CLOUDS, small, tiny, portrait, sign, signItem, cloud, coin, coins };
+  return { puff, lump, spot, width, CLOUDS, small, tiny, portrait, sign, signItem, coin, coins };
 })();

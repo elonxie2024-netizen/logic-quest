@@ -102,9 +102,10 @@ const Encounter = (() => {
       F.hurt = 0.5; Sound.hit();
       const l = F.told[q.op] ? AGAIN[q.op] : q.right;
       F.told[q.op] = true;
-      if (F.n <= 1) { win(); return; }                                  // the last one goes with the big pop
+      const last = F.n <= 1;
       clouds(F.n - 1);
       F.lost = { t: 0, i: F.n, c: Monster.spot(F.n, F.from, F.from, 1) };
+      if (last) { win(); return; }                                       // nothing left around him, and he knows it
       speak(l[0], l[1], 'right');
     } else {
       F.wrong++;
@@ -194,7 +195,9 @@ const Encounter = (() => {
   // how far along the change to F.n is: growing overshoots a little, like something being blown up
   const eased = () => { const u = F.u, v = u - 1; return F.n > F.from ? 1 + 2.7 * v * v * v + 1.7 * v * v : u * u * (3 - 2 * u); };
   // from its middle to its edge, on screen
-  const girth = () => { const a = Monster.width(F.from), b = Monster.width(F.n); return (a + (b - a) * Math.min(1, eased())) * PS; };
+  const whole = (n) => (n > 0 || F.won ? 1 : 0), now = (a, b) => a + (b - a) * Math.min(1, eased());
+  const full = () => now(whole(F.from), whole(F.n));                   // how blown up his body is: a scrap has none
+  const girth = () => Math.max(7, now(Monster.width(F.from) * whole(F.from), Monster.width(F.n) * whole(F.n))) * PS;
 
   // very pleased with itself, on the spot: hop, lean, turn around, sign twirling
   function drawDance(g, t) {
@@ -230,7 +233,7 @@ const Encounter = (() => {
       if (t < 0.12) { g.fillStyle = 'rgba(255,246,216,0.8)'; g.fillRect(0, 0, 320, 180); }
       for (let i = 0; i < 12; i++) {
         const a = i / 12 * Math.PI * 2 + 0.3, r = (18 + (i * 7) % 3 * 6) + 75 * (1 - Math.exp(-t * 3)), size = Math.round((12 - (i % 3) * 2) * (1 - t / 1.4));
-        if (size > 1) put(g, Monster.cloud(size), PX + Math.cos(a) * r, my + Math.sin(a) * r * 0.7 + size, 1);
+        if (size > 2) put(g, Monster.lump(size + 1), PX + Math.cos(a) * r, my + Math.sin(a) * r * 0.7 + size, 1);
       }
       const roll = Math.max(0, Math.min(1, (t - 0.5) / 0.7));             // and what's left rolls out of the way
       put(g, Monster.sign(F.sign), PX - 44, FEET + 1 - (t < 0.4 ? Math.sin(t / 0.4 * Math.PI) * 14 : 0), PS);
@@ -239,9 +242,9 @@ const Encounter = (() => {
     else {
       const shake = F.mode === 'angry' ? Math.round(Math.sin(F.clock * 60) * 2) : F.hurt > 0 ? Math.round(Math.sin(F.clock * 50) * 2) : 0;
       const cx = PX + shake, by = FEET + Math.round(Math.sin(F.clock * 2.2) * 1.5);
-      if (F.n > 0 || F.u < 1) {
+      if (F.n > 0 || F.u < 1 || F.won) {
         put(g, Monster.sign(F.sign), cx - girth() - 11, by + 1, PS);
-        Monster.puff(g, F.mode === 'angry' || F.hurt > 0 ? 'angry' : 'grin', cx, by, PS, F.n, F.from, eased(), F.lost ? F.lost.i : -1);
+        Monster.puff(g, F.mode === 'angry' || F.hurt > 0 ? 'angry' : 'grin', cx, by, PS, F.n, F.from, eased(), F.lost ? F.lost.i : -1, full());
       } else {
         put(g, Monster.sign(F.sign), cx - 44, FEET + 1, PS);
         put(g, Monster.tiny(), cx, FEET, 2);

@@ -265,11 +265,11 @@ const Options = (() => {
 
     if (screen === 'nope') {                                                           // Puff is in the way
       g.fillStyle = '#141b4a'; g.fillRect(0, 0, W, H);
-      const s = 1.5, x = 98, y = 40;
+      const s = 1.5, x = 84, y = 38;
       PixelFont.draw(g, 'Nope!', W / 2, 20, { align: 'center', color: '#ffd23f', shadow: '#0a0e26', so: 1.5, scale: 1.5 });
-      Monster.puff(g, 'grin', x + 36 * s, y + 66 * s, s, Encounter.clouds() || 1);
-      g.drawImage(Monster.sign(null), x + 88, y + 26, 24 * 2.5, 34 * 2.5);
-      for (const [i, w] of ['Not', 'today'].entries()) PixelFont.draw(g, w, x + 118, y + 41 + i * 12, { align: 'center', color: '#c23a4c' });
+      Monster.puff(g, 'grin', x + 36 * s, y + 66 * s, s, Encounter.clouds());
+      g.drawImage(Monster.sign(null), x + 112, y + 28, 24 * 2.5, 34 * 2.5);
+      for (const [i, w] of ['Not', 'today'].entries()) PixelFont.draw(g, w, x + 142, y + 43 + i * 12, { align: 'center', color: '#c23a4c' });
       PixelFont.draw(g, 'Esc: back', W / 2, 160, hint);
       return;
     }
