@@ -121,6 +121,7 @@ const Problems = (() => {
     g.fillStyle = '#bfe3ff';
     for (let i = 0; i < 6; i++) g.fillRect(cx - 70 + i * 22, cy + 14 + (i % 2) * 5, 10, 1);
     for (const [x, y] of STARS) star(x, y);
+    if (s.six) star(...TAKEN[1]);                              // the one you threw back
     if (s.taken === 'here') for (const [x, y] of TAKEN) star(x, y);
     if (s.foam > 0) g.drawImage(foamAt(s.foam), cx - 96, cy - 33);
     if (s.front < 300) {                                       // the wave, with a foamy edge
@@ -136,6 +137,7 @@ const Problems = (() => {
     g.restore();
   }
   const calmTide = (n) => (g) => drawTide(g, { k: 0, front: 999, foam: 0, taken: n === 8 ? 'here' : 'gone' });
+  const tideNow = (g) => drawTide(g, { k: 0, front: 999, foam: 0, taken: 'gone', six: Bag.starBack() });
   // one step: the wave rolls in, covers everything, and pulls back out with three of them
   const waveStep = () => ({ init() { tide.k = 0; Sound.step('sand'); }, update(dt) {
     tide.k += dt;
@@ -215,7 +217,7 @@ const Problems = (() => {
     tide: {
       gives: { entry: 'subtraction', item: 'starfish' },
       needs: 'shells', prompt: 'E: Look closer',
-      picture: calmTide(5), early: calmTide(8),
+      picture: tideNow, early: calmTide(8),
       * scene(D) {
         Object.assign(tide, { k: 0, front: 999, foam: 0, taken: 'here' });
         yield D.overlay((g) => drawTide(g, tide));
@@ -372,6 +374,7 @@ const Problems = (() => {
       g.fillStyle = '#f28c3a';
       for (const [dx, dy] of [[-4, -3], [-1, -2], [2, -4], [4, -2], [0, -5]]) g.fillRect(rx + dx, ry + dy, 1, 1);
       if (!Game.progress.solved.tide) for (const [dx, dy] of [[-2, -4], [1, -3], [3, -3]]) g.fillRect(rx + dx, ry + dy, 1, 1);   // three more until the wave
+      else if (Bag.starBack()) g.fillRect(rx + 1, ry - 3, 1, 1);        // the one you threw back
       return true;
     }
     return false;

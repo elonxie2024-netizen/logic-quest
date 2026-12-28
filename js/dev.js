@@ -11,14 +11,17 @@ const Dev = (() => {
     { id: 'shells', label: 'Shells + menu tour', needs: ['intro'], is: () => !!Game.progress.solved.shells },
     { id: 'tide', label: 'Starfish', needs: ['shells'], is: () => !!Game.progress.solved.tide },
     { id: 'subNotes', label: 'Subtraction notes', needs: ['tide'], is: () => full('subtraction') },
+    { id: 'starBack', label: 'Starfish thrown back', needs: ['tide'], is: () => !!Game.flags.starBack },
     { id: 'palms', label: 'Coconuts', needs: ['tide'], is: () => !!Game.progress.solved.palms },
     { id: 'mulNotes', label: 'Multiplication notes', needs: ['palms'], is: () => full('multiplication') },
+    { id: 'bitten', label: 'Coconut bitten', needs: ['palms'], is: () => !!Game.flags.bitten },
+    { id: 'nut', label: 'Coconut on the ground', needs: ['palms'], is: () => !!Game.progress.nut },
     { id: 'met', label: 'Boat scene, met Puff', needs: ['palms'], is: () => Game.flags.foe >= 1 },
     { id: 'beat', label: 'Beat Puff', needs: ['met'], is: () => Game.flags.foe === 2 },
     { id: 'perfect', label: 'Beat Puff, no mistakes', needs: ['beat'], is: () => Game.progress.best.puff === 2 },
     { id: 'crab', label: 'Crab left its rock', needs: ['intro'], is: () => !!Game.progress.seen.crab },
   ];
-  const X = 194, Y = 22, W = 122, ROW = 11, TOP = 18;
+  const X = 194, W = 122, TOP = 18, ROW = Math.min(11, Math.floor((176 - TOP - 16) / FLAGS.length)), Y = Math.min(22, 178 - TOP - 16 - FLAGS.length * ROW);
 
   let open = false, sel = 0, typed = '', last = 0, replay = false;   // replay: the opening was switched off, so it plays on closing
 
@@ -42,8 +45,8 @@ const Dev = (() => {
     P.solved = {}; P.entries = []; P.items = []; P.notes = {};
     for (const id of ['shells', 'tide', 'palms']) if (on[id]) P.solved[id] = true;
     if (on.shells) P.entries.push('addition');
-    if (on.tide) { P.entries.push('subtraction'); P.items.push('starfish'); }
-    if (on.palms) { P.entries.push('multiplication'); P.items.push('coconut'); }
+    if (on.tide) { P.entries.push('subtraction'); if (!on.starBack) P.items.push('starfish'); }
+    if (on.palms) { P.entries.push('multiplication'); if (!on.nut) P.items.push('coconut'); }
     if (sub) P.notes.subtraction = sub;
     if (mul) P.notes.multiplication = mul;
     if (on.beat) P.items.push('sign');
@@ -52,11 +55,13 @@ const Dev = (() => {
     P.best = on.beat ? { puff: on.perfect ? 2 : 1 } : {};
     F.introDone = on.intro; F.scroll = F.menuUnlocked = on.shells;
     F.foe = on.beat ? 2 : on.met ? 1 : 0; F.boatShown = on.beat; F.fought = on.met;
+    F.starBack = on.starBack; F.bitten = on.bitten;
+    P.nut = on.nut ? P.nut || Game.findStand(Game.p.x + 20, Game.p.y + 4) : null;
     replay = !on.intro;
 
     Options.setHighlight(false);
     Game.setPose(null); Game.tiltView(0); Game.clearKeys();
-    Voyage.reset(); Encounter.reset(); Talk.reset(); Problems.reset(); Reactions.reset();
+    Voyage.reset(); Encounter.reset(); Talk.reset(); Problems.reset(); Reactions.reset(); Bag.reset();
     Voyage.restore(); Encounter.stand();
     if (on.intro) { const s = Game.xHome(); Game.showActor('x', s.x, s.y, 0); } else delete Game.actors.x;
     const at = Game.findStand(Game.p.x, Game.p.y);

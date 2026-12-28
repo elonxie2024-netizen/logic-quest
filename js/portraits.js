@@ -87,6 +87,7 @@ const Portraits = (() => {
   // x, y is the top-left of a 52x52 area
   function draw(g, face, x, y) {
     if (face === 'puff') { g.drawImage(Monster.portrait(), x, y); return; }
+    if (face === 'mad') { Monster.hot(true); g.drawImage(Monster.portrait(), x, y); Monster.hot(false); Monster.bump(g, x + 27, y + 15, 1.5); return; }
     if (!cache[face]) cache[face] = build(face);
     g.drawImage(cache[face], x, y);
   }

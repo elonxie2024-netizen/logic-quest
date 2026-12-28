@@ -13,10 +13,11 @@ const Game = (() => {
   const actors = {}; // other characters in the world, e.g. X: { x, y, dir, moving, t, frame }
   const cam = { x: 0, y: 0 };
   let dust = [], prints = [], dustSide = 1, lastFrame = 0;
-  const progress = { solved: {}, entries: [], items: [], money: 0, best: {}, notes: {}, seen: {} }; // what you've solved, the scroll's pages (by id) and your items (by id)
-  const flags = { scroll: false, menuUnlocked: false, introDone: false, boatShown: false, foe: 0, fought: false }; // fought: a fight with Puff has begun at least once. boatShown: X has brought his boat in. menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
-  let nearSpot = null, nearX = null, nearBoat = false, nearFoe = false, wantLook = false, auto = false; // auto: a scene is walking the player
+  const progress = { solved: {}, entries: [], items: [], money: 0, best: {}, notes: {}, seen: {}, nut: null }; // what you've solved, the scroll's pages (by id) and your items (by id)
+  const flags = { scroll: false, menuUnlocked: false, introDone: false, boatShown: false, foe: 0, fought: false, starBack: false, bitten: false }; // fought: a fight with Puff has begun at least once. boatShown: X has brought his boat in. menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
+  let nearSpot = null, nearX = null, nearBoat = false, nearFoe = false, nearNut = false, wantLook = false, auto = false; // auto: a scene is walking the player
   let tilt = 0, tiltTo = 0; // a scene can slide the view down toward the water, clear of the dialogue box
+  let watching = null;      // a scene can have the view follow something else: anything with an x and y
 
   function build() {
     if (built) return;
@@ -38,8 +39,9 @@ const Game = (() => {
   // The camera sits on whole pixels, tied to the player's whole-pixel position, so the player
   // and the world always move together and nothing shimmers.
   function snapCamera() {
-    cam.x = Math.max(0, Math.min(World.W - VW, Math.round(p.x) - VW / 2));
-    cam.y = Math.max(0, Math.min(World.H - VH, Math.round(p.y) - VH / 2 + Math.round(tilt)));
+    const c = watching || p;
+    cam.x = Math.max(0, Math.min(World.W - VW, Math.round(c.x) - VW / 2));
+    cam.y = Math.max(0, Math.min(World.H - VH, Math.round(c.y) - VH / 2 + Math.round(tilt)));
   }
 
   function enter(x, y) {
@@ -50,9 +52,9 @@ const Game = (() => {
     for (const k of Object.keys(actors)) delete actors[k];
     keys = {}; dust = []; prints = []; lastFrame = 0;
     xWay = null;
-    progress.solved = {}; progress.entries = []; progress.items = []; progress.money = 0; progress.best = {}; progress.notes = {}; progress.seen = {};
-    flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false; flags.foe = 0; flags.fought = false;
-    Voyage.reset(); Talk.reset(); Encounter.reset(); Problems.reset(); Reactions.reset(); Options.setHighlight(false);
+    progress.solved = {}; progress.entries = []; progress.items = []; progress.money = 0; progress.best = {}; progress.notes = {}; progress.seen = {}; progress.nut = null;
+    flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false; flags.foe = 0; flags.fought = false; flags.starBack = false; flags.bitten = false;
+    Voyage.reset(); Talk.reset(); Encounter.reset(); Problems.reset(); Reactions.reset(); Bag.reset(); watching = null; Options.setHighlight(false);
     tilt = tiltTo = 0;
     snapCamera();
     active = true;
@@ -216,6 +218,7 @@ const Game = (() => {
     progress.best = Object.assign({}, d.best);
     progress.notes = JSON.parse(JSON.stringify(d.notes || {}));
     progress.seen = Object.assign({}, d.seen);
+    progress.nut = d.nut && !progress.items.includes('coconut') ? findStand(d.nut.x, d.nut.y) : null;
     if (!d.flags.foe) { flags.foe = 0; flags.boatShown = false; }     // saved before Puff existed: the boat scene plays again, with it in
     if (flags.foe && d.flags.fought === undefined) flags.fought = true;
     if (progress.solved.shells) flags.scroll = flags.menuUnlocked = true;   // older saves could have the scroll with the menu still locked
@@ -238,6 +241,7 @@ const Game = (() => {
 
   function init() {
     Encounter.init();                    // before Options, so a key that closes the menu isn't also typed into the fight
+    Bag.init();
     addEventListener('keydown', (e) => {
       if (!active || Options.isOpen()) return;
       const k = KEYMAP[e.code];
@@ -256,7 +260,7 @@ const Game = (() => {
     const locked = Cutscene.isActive(); // during a scene the player can't walk
     // a spot that holds a problem: press E when you're next to it
     // spots stay usable before and after they're solved (X just comments). The closest thing wins, spot or X.
-    nearSpot = null; nearX = null; nearBoat = false; nearFoe = false;
+    nearSpot = null; nearX = null; nearBoat = false; nearFoe = false; nearNut = false;
     if (!locked) {
       let best = 1e9;
       for (const o of World.objects) {
@@ -271,8 +275,10 @@ const Game = (() => {
       }
       if (Voyage.distance(p) < Math.min(28, best)) { nearBoat = true; nearSpot = null; nearX = null; best = Voyage.distance(p); }
       if (Encounter.distance(p) < Math.min(20, best)) { nearFoe = true; nearBoat = false; nearSpot = null; nearX = null; }
+      if (Bag.nutAt(p) < 16) { nearNut = true; nearFoe = nearBoat = false; nearSpot = nearX = null; }
     }
     if (!locked && Encounter.bump(p)) Cutscene.play(Encounter.again());
+    else if (wantLook && nearNut) { Bag.pickUp(); nearNut = false; }
     else if (wantLook && nearFoe) Cutscene.play(flags.foe === 2 ? Encounter.visit() : Encounter.again());
     else if (wantLook && nearSpot) Cutscene.play(Problems.player(nearSpot.special));
     else if (wantLook && nearX) Cutscene.play(progress.solved.palms && !flags.foe ? Voyage.show() : Talk.chat());
@@ -470,6 +476,7 @@ const Game = (() => {
       const ry = Math.round(nearSpot.y) - cy - (nearSpot.type === 'palm' ? 45 : 24) + (Math.floor(t * 3) % 2);
       PixelFont.draw(g, Problems.defs[nearSpot.special].prompt, Math.round(nearSpot.x) - cx, ry, { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
     }
+    if (nearNut) PixelFont.draw(g, 'E: Pick up', Math.round(progress.nut.x) - cx, Math.round(progress.nut.y) - cy - 20 + (Math.floor(t * 3) % 2), { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
     if (nearBoat) {
       const b = Voyage.boat();
       PixelFont.draw(g, 'E: Get in', Math.round(b.x) - cx, Math.round(b.y) - cy + 8 + (Math.floor(t * 3) % 2), { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
@@ -492,6 +499,7 @@ const Game = (() => {
     route, followActor, followPlayer, settleX,
     sprites: () => spr,
     tiltView(px) { tiltTo = px; },
+    watch(o) { watching = o; }, watched: () => watching,
     canStandAt: canStand,
     setPose(pose) { p.pose = pose; },
     faceActor(id, dir) { if (actors[id]) actors[id].dir = dir; },

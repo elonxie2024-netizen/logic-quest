@@ -30,6 +30,7 @@ Or download the repo and open `index.html` in a browser. There is nothing to ins
 - Three puzzles, one after another: a shell rock (addition), a tide pool (subtraction) and coconut palms (multiplication, multiple choice). Each unlocks a page in the scroll. X comments if you look too early or come back later.
 - Solving it earns the scroll (item-get animation), then X walks you through the options menu: hover for a description, click to be asked "Do you want to do this?"
 - Scroll pages from subtraction on have gaps to fill in: drag words into them (or click, or arrow keys and Enter). A wrong word falls back out and X says why; a finished page gets a check mark and a white badge
+- Things you can do with what you carry: click an item in the inventory to throw it away, use it or eat it. A thrown starfish goes back to the tide pool, a thrown coconut can be picked up again, and coconuts are also good for lifting weights
 - In-game options: scroll (one page per thing you have learned, turn pages with the arrows), inventory (X reports on what you carry), map (the island, grey fog beyond), controls and settings
 - Saving: the game saves itself every few seconds, when a scene ends and when you leave. CONTINUE on the title screen picks it up; NEW GAME asks before erasing it
 - New Game starts an opening cutscene with X (dialogue, portraits, choices, equations in proper notation). Skip it from the options menu (Esc).
@@ -55,6 +56,7 @@ js/talk.js        what X says when you talk to him, revisit a solved spot, or lo
 js/reactions.js   what trees, rocks, bushes and the water do when you press E next to them
 js/voyage.js      leaving the island: X's boat, the scene at the water and the ride into the fog
 js/encounter.js   the fight with Puff: questions, rules, rewards and rematches
+js/bag.js         what you can do with the items you carry: menus, throwing, the weightlifting
 js/monster.js     everything Puff looks like, plus the coins
 js/content.js     scroll entries, items and their pictures
 js/notes.js       filling in the gaps on a scroll page, the check mark and the badge

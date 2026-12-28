@@ -85,7 +85,7 @@ const Cutscene = (() => {
   function clear() {
     gen = null; task = null; fade = 0; overlay = null; ItemGet.cancel(); Guide.reset();
     Dialogue.hide();
-    Game.setPose(null);
+    Game.setPose(null); Game.watch(null);
     if (Game.actors.x) Game.actors.x.paper = false;      // in case the scene was skipped while he held the page
   }
 
@@ -119,7 +119,7 @@ const Cutscene = (() => {
       gen = rest(D, scene); step();
     },
     leaving: () => active && !!def.leaving && def.leaving(),   // a question is waiting, so there's nothing to skip: getting out means leaving it
-    stop() { active = false; gen = null; task = null; fade = 0; overlay = null; ItemGet.cancel(); Guide.reset(); Dialogue.hide(); },
+    stop() { active = false; gen = null; task = null; fade = 0; overlay = null; ItemGet.cancel(); Guide.reset(); Dialogue.hide(); Game.watch(null); },
     isActive: () => active,
     startedAt: () => scene.player,                       // where you stood when the scene began
     draw(g, t) {
@@ -127,7 +127,7 @@ const Cutscene = (() => {
       if (!active) return;
       if (overlay) overlay(g, t);
       Dialogue.draw(g, t);
-      PixelFont.draw(g, Encounter.fighting() ? 'Esc: options' : Cutscene.leaving() ? 'Esc: options / leave' : 'Esc: options / skip', 317, 4, { align: 'right', color: '#c4c8d2', shadow: '#0a0e26', so: 1 });
+      PixelFont.draw(g, Encounter.fighting() || Bag.lifting() ? 'Esc: options' : Cutscene.leaving() ? 'Esc: options / leave' : 'Esc: options / skip', 317, 4, { align: 'right', color: '#c4c8d2', shadow: '#0a0e26', so: 1 });
     },
   };
 })();

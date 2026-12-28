@@ -7,7 +7,19 @@ const Monster = (() => {
   const PAL = ['#b79be8', '#8a68c8', '#6444a4', '#452c7c', '#2f1c5a'];
   const DARK = '#170d30', GLOW = '#ffe14a', RED = '#ff5a3c', TOOTH = '#fff6d8';
   const cache = {};
-  const once = (key, make) => cache[key] || (cache[key] = make());
+  // hot: everything purple about him comes out red instead (his eyes, teeth and signs stay as they are)
+  let hot = false;
+  const redden = (c) => {
+    const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (let i = 0; i < p.length; i += 4) if (p[i + 2] > p[i] && p[i + 2] > p[i + 1]) { const r = p[i], b = p[i + 2]; p[i] = Math.min(255, b * 1.08 + 12); p[i + 1] *= 0.62; p[i + 2] = r * 0.42; }
+    g.putImageData(d, 0, 0);
+    return c;
+  };
+  const once = (key, make) => { const k = hot ? 'hot ' + key : key; return cache[k] || (cache[k] = hot ? redden(make()) : make()); };
+  // the lump a coconut leaves, sitting on (x, y), s the size of a pixel
+  function bump(g, x, y, s) {
+    for (const [a, b, w, h, c] of [[-5, -2, 11, 4, DARK], [-4, -4, 9, 6, DARK], [-3, -5, 7, 7, DARK], [-1, -6, 3, 8, DARK], [-4, -2, 9, 4, '#ff9d8a'], [-3, -4, 7, 6, '#ff9d8a'], [-1, -5, 3, 7, '#ff9d8a'], [-2, -4, 2, 2, '#ffe0d6'], [3, -2, 2, 3, '#e0604c']]) { g.fillStyle = c; g.fillRect(x + a * s, y + b * s, w * s, h * s); }
+  }
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const rects = (g, l) => { for (const [x, y, w, h, c] of l) { g.fillStyle = c; g.fillRect(x, y, w, h); } };
 
@@ -37,7 +49,7 @@ const Monster = (() => {
     const angry = kind === 'angry';
     for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {             // slanted glowing eyes, low toward the middle
       const x = s < 0 ? cx - 4 - i : cx + 3 + i, top = cy - Math.round(i * (angry ? 0.75 : 0.5)), bot = cy + 4 - (i > 6 ? i - 6 : i < 1 ? 1 : 0);
-      rects(g, [[x, top - 1, 1, bot - top + 3, DARK], [x, top, 1, Math.max(1, bot - top + 1), angry ? RED : GLOW]]);
+      rects(g, [[x, top - 1, 1, bot - top + 3, DARK], [x, top, 1, Math.max(1, bot - top + 1), angry && !hot ? RED : GLOW]]);
     }
     rects(g, [[cx - 9, cy, 2, 3, DARK], [cx + 7, cy, 2, 3, DARK]]);
     if (angry) {                                                       // yelling
@@ -168,5 +180,5 @@ const Monster = (() => {
     return c;
   });
 
-  return { puff, lump, spot, width, CLOUDS, small, tiny, portrait, sign, signItem, coin, coins };
+  return { hot(v) { hot = !!v; }, bump, puff, lump, spot, width, CLOUDS, small, tiny, portrait, sign, signItem, coin, coins };
 })();

@@ -23,9 +23,9 @@ const Save = (() => {
     const data = {
       v: VERSION, isle: World.ISLE,
       x: Math.round(at.x), y: Math.round(at.y),
-      flags: { scroll: F.scroll, menuUnlocked: F.menuUnlocked || !!Game.progress.solved.shells, introDone: true, boatShown: foe === 2, foe, fought: F.fought },
+      flags: { scroll: F.scroll, menuUnlocked: F.menuUnlocked || !!Game.progress.solved.shells, introDone: true, boatShown: foe === 2, foe, fought: F.fought, starBack: F.starBack, bitten: F.bitten },
       solved: Game.progress.solved, entries: Game.progress.entries, items: Game.progress.items,
-      money: Game.progress.money, best: Game.progress.best, notes: Game.progress.notes, seen: Game.progress.seen,
+      money: Game.progress.money, best: Game.progress.best, notes: Game.progress.notes, seen: Game.progress.seen, nut: Game.progress.nut,
     };
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { return false; }
     flash = 1.6;

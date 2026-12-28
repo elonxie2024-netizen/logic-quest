@@ -120,6 +120,11 @@ const Content = (() => {
     c.width = 28; c.height = 26;
     if (id === 'starfish') c.getContext('2d').drawImage(starfish(11), 1, 0);
     if (id === 'coconut') c.getContext('2d').drawImage(coconut(11), 1, 0);
+    if (id === 'bitten') {                                       // the same coconut with a bite's worth of teeth marks
+      const g = c.getContext('2d');
+      g.drawImage(coconut(11), 1, 0);
+      for (const [x, y] of [[17, 5], [15, 8], [15, 11], [17, 14], [20, 5], [23, 7], [20, 15], [22, 13]]) { g.fillStyle = '#3a220d'; g.fillRect(x, y, 2, 2); g.fillStyle = '#e8cfa0'; g.fillRect(x, y + 1, 1, 1); }
+    }
     if (id === 'sign') c.getContext('2d').drawImage(Monster.signItem(), 0, 0);
     sprites[id] = c;
     return c;

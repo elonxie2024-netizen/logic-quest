@@ -16,7 +16,7 @@ const Options = (() => {
   const unlocked = () => !!Game.flags.menuUnlocked;
   const rootItems = () => [
     { id: 'resume', label: 'RESUME', enabled: true },
-    ...(Cutscene.isActive() ? [{ id: 'skip', label: Encounter.fighting() ? 'RUN AWAY' : Cutscene.leaving() ? 'LEAVE' : 'SKIP CUTSCENE', enabled: true }] : []),
+    ...(Cutscene.isActive() ? [{ id: 'skip', label: Encounter.fighting() ? 'RUN AWAY' : Bag.lifting() ? 'PUT IT DOWN' : Cutscene.leaving() ? 'LEAVE' : 'SKIP CUTSCENE', enabled: true }] : []),
     { id: 'scroll', label: unlocked() ? 'SCROLL' : '?', enabled: unlocked() },
     { id: 'inventory', label: unlocked() ? 'INVENTORY' : '?', enabled: unlocked() },
     { id: 'map', label: unlocked() ? 'MAP' : '?', enabled: unlocked() },
@@ -47,7 +47,7 @@ const Options = (() => {
     sel = 0;
     Game.clearKeys();
   }
-  function close() { open = false; Notes.close(); }
+  function close() { open = false; Notes.close(); Bag.shut(); }
 
   function move(dir) {
     const list = items();
@@ -73,7 +73,7 @@ const Options = (() => {
   function goto(s) {
     screen = s;
     if (s === 'scroll') { const u = Notes.unfinished(); scrollPage = u >= 0 ? u : Math.max(0, Game.progress.entries.length - 1); }   // a page with gaps, or else the newest
-    if (s === 'inventory') invHover = -1;
+    if (s === 'inventory') { invHover = -1; Bag.shut(); }
     if (Guide.active) Guide.onScreen(s);
   }
   function flip(dir) {
@@ -82,6 +82,15 @@ const Options = (() => {
     if (to !== scrollPage) { scrollPage = to; Sound.move(); }
   }
   const SLOT = (i) => ({ x: 17 + (i % 12) * 24, y: 128 + Math.floor(i / 12) * 23, w: 21, h: 21 });
+  // keys in the inventory: an open menu gets them first, then the arrows pick an item and Enter opens its menu
+  function bagKey(c) {
+    if (Bag.key(c)) return true;
+    const n = Game.progress.items.length, step = { ArrowLeft: -1, KeyA: -1, ArrowUp: -1, KeyW: -1, ArrowRight: 1, KeyD: 1, ArrowDown: 1, KeyS: 1 }[c];
+    if (!n) return false;
+    if (step) { invHover = invHover < 0 ? (step > 0 ? 0 : n - 1) : (invHover + step + n) % n; Sound.move(); return true; }
+    if (invHover >= 0 && (c === 'Enter' || c === 'NumpadEnter' || c === 'Space' || c === 'KeyZ')) { Bag.open(Game.progress.items[invHover]); return true; }
+    return false;
+  }
 
   function activate(idx, force) {
     if (PANELS.includes(screen)) { back(); return; }
@@ -130,6 +139,7 @@ const Options = (() => {
         return;
       }
       if (screen === 'scroll' && Notes.key(c)) { e.preventDefault(); return; }
+      if (screen === 'inventory' && bagKey(c)) { e.preventDefault(); return; }
       if (c === 'ArrowUp' || c === 'KeyW') move(-1);
       else if (c === 'ArrowDown' || c === 'KeyS') move(1);
       else if (c === 'ArrowLeft' || c === 'KeyA') { if (screen === 'scroll') flip(-1); else adjust(-1); }
@@ -155,6 +165,7 @@ const Options = (() => {
         return;
       }
       if (screen === 'inventory') {
+        if (Bag.isOpen()) { canvas.style.cursor = Bag.move(p); return; }
         invHover = -1;
         Game.progress.items.forEach((_, i) => { const r = SLOT(i); if (p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h) invHover = i; });
         canvas.style.cursor = invHover >= 0 ? 'pointer' : 'default';
@@ -181,6 +192,11 @@ const Options = (() => {
         if (inR(pageRects.next)) { flip(1); return; }
       }
       if (screen === 'scroll' && (Notes.down(p) || (Notes.working() && p.x >= 24 && p.x < 296 && p.y < 142))) return;   // a near miss doesn't close the page
+      if (screen === 'inventory') {
+        if (Bag.isOpen()) { Bag.down(p); return; }
+        const i = Game.progress.items.findIndex((_, k) => { const r = SLOT(k); return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h; });
+        if (i >= 0 && !Guide.active) { invHover = i; Bag.open(Game.progress.items[i]); return; }
+      }
       if (PANELS.includes(screen)) { back(); return; }
       const r = hit(p);
       if (Guide.active && Guide.pending && !r) { Guide.cancel(); return; } // clicking away says no
@@ -219,10 +235,11 @@ const Options = (() => {
     if (screen === 'inventory') {
       // X lives in the top bar and reports on the (empty) bag; the bag itself is a brown drawer along the bottom
       UI.frame(g, 6, 4, 308, 34);
+      if (Bag.thinking()) Bag.drawThought(g, t); else {
       g.save(); g.translate(11, 8); g.scale(0.5, 0.5); Portraits.draw(g, 'normal', 0, 0); g.restore();
-      const have = Game.progress.items, hov = have[invHover] ? Content.items[have[invHover]] : null;
-      const head = hov ? hov.name : '';
-      const msg = hov ? hov.desc : have.length ? "This is everything you're carrying. Point at one and I'll tell you about it." : "You don't have anything yet.";
+      const have = Game.progress.items, hov = have[invHover] ? have[invHover] : null;
+      const head = hov ? Bag.name(hov) : '';
+      const msg = hov ? Content.items[hov].desc : have.length ? "This is everything you're carrying. Point at one and I'll tell you about it." : "You don't have anything yet.";
       if (msg !== invMsg) { invMsg = msg; invT = null; }
       let shown = Math.floor((t - (invT === null ? (invT = t) : invT)) * 40);
       if (head) PixelFont.draw(g, head, 44, 9, { color: '#ffd23f', shadow: '#0a0e26', so: 0.75, scale: 0.75 });
@@ -233,6 +250,7 @@ const Options = (() => {
         shown -= ln.length;
         PixelFont.draw(g, part, 44, (head ? 18 : lines.length > 1 ? 13 : 19) + i * 8, { color: '#ffffff', shadow: '#0a0e26', so: 0.75, scale: 0.75 });
       });
+      }
       const dx = 6, dy = 122, dw = 308, dh = 54;
       g.fillStyle = '#2a1608'; g.fillRect(14, dy - 12, 76, 14);                        // the tab on top of the drawer
       g.fillStyle = '#8a5a2b'; g.fillRect(15, dy - 11, 74, 13);
@@ -257,9 +275,10 @@ const Options = (() => {
         g.fillStyle = '#5b3818'; g.fillRect(sx + 2, sy + 2, 18, 18);
         g.fillStyle = '#7a4d22'; g.fillRect(sx + 1, sy + 20, 20, 1); g.fillRect(sx + 20, sy + 1, 1, 20);
         const id = Game.progress.items[i];
-        if (id) g.drawImage(Content.sprite(id), sx + 3.5, sy + 4, 14, 13);
+        if (id) g.drawImage(Bag.sprite(id), sx + 3.5, sy + 4, 14, 13);
       }
-      if (!guided) PixelFont.draw(g, 'Esc: back', W / 2, 100, hint);
+      Bag.drawMenu(g, t);
+      if (!guided && !Bag.isOpen()) PixelFont.draw(g, 'Esc: back', W / 2, 100, hint);
       return;
     }
 

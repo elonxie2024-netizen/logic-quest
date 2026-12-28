@@ -23,6 +23,12 @@ const Talk = (() => {
       ['normal', 'You could count them one at a time. You found something faster.'],
       ['normal', 'I would not stand directly under those.'],
     ] },
+    // the same pool once you've thrown your starfish back in (365)
+    revisit_tide6: { base: 365, lines: [
+      ['surprised', 'Six. There were five. Did you put one back?'],
+      ['normal', '5 left, and then one came back. Now there are 6. That is addition.'],
+      ['happy', 'Six starfish. The sixth one looks well travelled.'],
+    ] },
     // looking at a spot before it unlocks (160s)
     early_palms: { base: 163, lines: [
       ['normal', "Those will still be there later. There's something to do first."],
@@ -82,7 +88,7 @@ const Talk = (() => {
     return {
       run: function* (D) {
         yield D.overlay(picture);
-        const [n, face, text] = pick('revisit_' + id);
+        const [n, face, text] = pick(id === 'tide' && Bag.starBack() ? 'revisit_tide6' : 'revisit_' + id);
         yield D.say(n, 'X', face, text);
         yield D.hide();
         yield D.overlay(null);

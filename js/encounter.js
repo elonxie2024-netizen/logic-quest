@@ -74,6 +74,8 @@ const Encounter = (() => {
   }
 
   function speak(n, text, mode) { F.line = n; F.text = text; F.shown = 0; F.tick = 0; F.mode = mode; }
+  // after a coconut to the head: FUSE seconds a question, one wrong answer or none in time and he's full. Nothing to win.
+  const FUSE = 2, MAD = [[359, "Now I'm MAD! Two seconds each! One mistake and you LOSE!"]];
 
   // from one number of clouds to another; `secs` is how long the change takes to see
   function clouds(n, secs) { F.from = F.n; F.n = n; F.u = 0; F.secs = secs || PUFF; F.lost = null; }
@@ -93,6 +95,7 @@ const Encounter = (() => {
     F.q = q; F.a = a; F.b = b; F.used.push(q); F.ops.push(q.op);
     F.sign = q.sign; F.typed = '';
     speak(q.n, q.q(a, b), 'ask');
+    if (F.mad) { F.shown = F.text.length; F.fuse = FUSE; }
   }
   const repeat = () => { F.typed = ''; speak(F.q.n, F.q.q(F.a, F.b), 'ask'); };
 
@@ -109,9 +112,9 @@ const Encounter = (() => {
       speak(l[0], l[1], 'right');
     } else {
       F.wrong++;
-      clouds(F.n + 1);
+      clouds(F.mad ? FULL : F.n + 1, F.mad ? 0.7 : 0);
       Sound.laugh(); Sound.inflate();
-      const l = v === work(q.sign, F.a, F.b) ? q.bait : any(WRONG);
+      const l = v === null ? [360, 'Mwahaha! Too slow!'] : v === work(q.sign, F.a, F.b) ? q.bait : any(WRONG);
       speak(l[0], l[1], 'wrong');
     }
   }
@@ -127,8 +130,9 @@ const Encounter = (() => {
   }
 
   function win() {
-    F.won = true; F.gain = reward(F.wrong === 0);
-    speak(205, 'Noooo!', 'angry'); F.t = 0; Sound.nooo();
+    F.won = true; F.gain = F.mad ? null : reward(F.wrong === 0);
+    if (F.mad) speak(361, "That's... not supposed to happen.", 'angry'); else speak(205, 'Noooo!', 'angry');
+    F.t = 0; Sound.nooo();
   }
 
   function update(dt) {
@@ -147,18 +151,20 @@ const Encounter = (() => {
       F.shown = Math.min(F.text.length, F.shown + 56 * dt);
       if (F.shown - F.tick >= 5) { F.tick = F.shown; Sound.growl(); }
     }
-    if (F.mode === 'angry' && F.t > 1.5) { F.mode = 'pop'; F.t = 0; Sound.pop(); }
+    if (F.mode === 'ask' && F.mad) { F.fuse -= dt; if (F.fuse <= 0) answer(null); }
+    if (F.mode === 'angry' && F.t > (F.mad ? 2.6 : 1.5)) { F.mode = 'pop'; F.t = 0; Sound.pop(); }
     if (F.mode === 'pop' && F.t > 1.5) F.mode = 'out';
     return false;
   }
 
   // the step for a scene: resolves to true if you won
-  function* fight(D, intro) {
+  // o.mad: the one after a coconut to the head; o.away: it isn't in front of the boat
+  function* fight(D, intro, o = {}) {
     const scrap = Game.flags.foe === 2, n = scrap ? 0 : START;            // beaten before: it has to puff itself up first, and that's where it ends up again
     Game.flags.fought = true;
     yield D.hide();
     yield D.fade(1, 0.3);
-    F = { n, from: n, u: 1, secs: PUFF, rest: n, rising: scrap, wrong: 0, lost: null, clock: 0, t: 0, black: 1, hurt: 0, typed: '', sign: '-', used: [], ops: [], asked: new Set(), told: {}, intro: intro.slice(), q: null, won: false, gain: null };
+    F = { n, from: n, u: 1, secs: PUFF, rest: n, rising: scrap, wrong: 0, lost: null, clock: 0, t: 0, black: 1, hurt: 0, typed: '', sign: '-', used: [], ops: [], asked: new Set(), told: {}, intro: intro.slice(), q: null, won: false, gain: null, mad: !!o.mad, away: !!o.away, fuse: 0 };
     speak(...F.intro.shift(), 'talk');
     Sound.laugh();
     yield D.overlay(draw);
@@ -166,9 +172,10 @@ const Encounter = (() => {
     const gain = F.gain;
     F = null;
     if (won) { Game.flags.foe = 2; at = post(); }                         // the scrap rolls off to the side: the way to the boat is clear
+    if (o.mad) { calm(); Game.watch(null); }
     yield D.overlay(null);
     yield D.fade(0, 0.4);
-    if (won) {
+    if (won && gain) {
       if (gain.sign) yield D.itemGet({ name: Content.items.sign.name, sprite: Content.sprite('sign') });
       if (gain.coins) yield D.itemGet({ name: gain.coins + ' coins', sprite: Monster.coins() });
       yield D.overlay(null);
@@ -206,6 +213,7 @@ const Encounter = (() => {
     g.translate(q4(PX + (beat % 2 ? 3 : -3)), q4(FEET - hop)); g.rotate(lean); g.scale(beat % 4 < 2 ? 1 : -1, 1);
     g.save(); g.translate(-girth() - 11, -20); g.scale(Math.cos(t * 9) * PS, PS); g.drawImage(Monster.sign(F.sign), -12, -17); g.restore();
     Monster.puff(g, 'grin', 0, 0, PS, F.n);
+    if (F.mad) Monster.bump(g, 0, -47 * PS, PS);
     g.restore();
   }
 
@@ -223,9 +231,10 @@ const Encounter = (() => {
     g.fillStyle = '#e3c270';
     for (let i = 0; i < 40; i++) g.fillRect((i * 79) % 320, SHORE + 4 + (i * 37) % 26, 2 + (i % 3), 1);
 
+    Monster.hot(F.mad);
     const popped = F.mode === 'pop' || (F.mode === 'out' && F.won), dancing = F.mode === 'lost';
-    g.fillStyle = 'rgba(120,90,30,0.35)'; g.fillRect(PX - 30, SHORE + 3, 60, 3);
-    put(g, Voyage.boatSprite(), PX, SHORE + 6, 1.5);                      // pulled up on the sand, behind Puff: the fewer clouds, the more of it you see
+    if (!F.away) { g.fillStyle = 'rgba(120,90,30,0.35)'; g.fillRect(PX - 30, SHORE + 3, 60, 3); }
+    if (!F.away) put(g, Voyage.boatSprite(), PX, SHORE + 6, 1.5);                      // pulled up on the sand, behind Puff: the fewer clouds, the more of it you see
 
     if (!popped) { const w = q4(girth() * 0.8); g.fillStyle = 'rgba(90,60,20,0.3)'; g.fillRect(PX - w, FEET - 3, w * 2, 5); g.fillRect(q4(PX - w * 0.75), FEET - 4, q4(w * 1.5), 7); }
     if (popped) {                                                      // the last of the cloud flies apart, the sign drops
@@ -245,6 +254,7 @@ const Encounter = (() => {
       if (F.n > 0 || F.u < 1 || F.won) {
         put(g, Monster.sign(F.sign), cx - girth() - 11, by + 1, PS);
         Monster.puff(g, F.mode === 'angry' || F.hurt > 0 ? 'angry' : 'grin', cx, by, PS, F.n, F.from, eased(), F.lost ? F.lost.i : -1, full());
+        if (F.mad) Monster.bump(g, q4(cx), q4(by - 47 * PS * full()), PS * full());
       } else {
         put(g, Monster.sign(F.sign), cx - 44, FEET + 1, PS);
         put(g, Monster.tiny(), cx, FEET, 2);
@@ -255,6 +265,7 @@ const Encounter = (() => {
       }
     }
 
+    Monster.hot(false);
     if (!popped && F.mode !== 'deflate' && F.mode !== 'out') drawBox(g);
     if (F.black > 0) { g.fillStyle = 'rgba(0,0,0,' + F.black.toFixed(3) + ')'; g.fillRect(0, 0, 320, 180); }
   }
@@ -266,6 +277,11 @@ const Encounter = (() => {
     UI.frame(g, X + 8, Y - 5, tw, 11);
     PixelFont.draw(g, NAME, X + 13, Y - 2, { color: '#ffd23f' });
     if (Options.isOpen()) return;                                      // paused: no reading ahead
+    if (F.mad && F.mode === 'ask') {                                      // the fuse burns along the top of the box
+      const x0 = X + tw + 14, x1 = X + 302, x = x0 + (x1 - x0) * Math.max(0, F.fuse / FUSE), s = Math.floor(F.clock * 20) % 2;
+      g.fillStyle = '#3a220d'; g.fillRect(x0, Y - 1, x1 - x0, 3); g.fillStyle = '#e2b866'; g.fillRect(x0, Y, x - x0, 1);
+      g.fillStyle = '#ff5a3c'; g.fillRect(q4(x) - 2, Y - 2, 5, 5); g.fillStyle = '#ffd23f'; g.fillRect(q4(x) - 1, Y - 3 + s, 3, 6 - s); g.fillStyle = '#ffffff'; g.fillRect(q4(x), Y - 1, 1, 2);
+    }
     const lines = [''];
     for (const w of F.text.split(' ')) { const l = lines[lines.length - 1]; if ((l + ' ' + w).trim().length > 64) lines.push(w); else lines[lines.length - 1] = (l + ' ' + w).trim(); }
     let n = Math.floor(F.shown);
@@ -299,12 +315,28 @@ const Encounter = (() => {
     } };
   }
 
+  // ---- a coconut to the head ----
+  let mad = false, dazed = 0;          // mad: up again, red, with a bump; dazed: just been hit
+  function hurt() { dazed = 0.5; }
+  // the scrap gets up: it shakes, swells and turns red
+  function rise() {
+    let t = 0;
+    return { init() { Sound.inflate(); }, update(dt) { t += dt; dazed = Math.max(0, 0.4 - t); if (t > 0.4 && !mad) { mad = true; Sound.growl(); } at.up = mad ? Math.max(0, Math.sin((t - 0.4) / 0.4 * Math.PI)) * 12 : 0; if (t < 0.8) return false; at.up = 0; return true; } };
+  }
+  // and it's a scrap again, back where it was
+  function calm() { if (mad || dazed) { mad = false; dazed = 0; if (at) at = post(); } }
+
   function drawWorld(g, sx, sy, t) {
-    const beaten = Game.flags.foe === 2, img = beaten ? Monster.tiny() : Monster.small(), bob = Math.floor(t * 2) % 2;
+    const beaten = Game.flags.foe === 2 && !mad, bob = Math.floor(t * 2) % 2;
+    Monster.hot(mad);
+    const img = beaten ? Monster.tiny() : Monster.small();
+    if (dazed > 0) sx += Math.round(Math.sin(dazed * 70));
     const hw = beaten ? 5 : 10;
     g.fillStyle = 'rgba(90,60,20,0.3)'; g.fillRect(sx - hw, sy - 1, hw * 2, 2);
     g.drawImage(img, sx - (img.width >> 1), Math.round(sy - img.height - at.up + (beaten ? 1 : bob)));
     if (!beaten) g.drawImage(Monster.sign('-'), sx + 11, Math.round(sy - 17 - at.up + bob), 12, 17);
+    if (mad) Monster.bump(g, sx + 1, Math.round(sy - img.height - at.up + bob) + 3, 1);
+    Monster.hot(false);
   }
 
   const INTRO = [[201, "Mwahaha! Finders keepers! This is MY spot now! Nobody gets past me to that boat!"], [202, "You want it? Then answer my questions! But I picked the words, and I picked the sign! Mwahaha!"]];
@@ -344,6 +376,7 @@ const Encounter = (() => {
     init: wire, fight, again, visit, leap, drawWorld, INTRO,
     fighting: () => !!F && !F.won && F.n < FULL && !['lost', 'deflate', 'out'].includes(F.mode),    // still undecided, so there is something to run from
     end() { F = null; },
+    MAD, hurt, rise, calm,
     clouds: () => (F ? F.n : START),
     at: () => at,
     distance: (p) => (at && Game.flags.foe ? Math.hypot(p.x - at.x, p.y - at.y) : 1e9),
@@ -354,7 +387,7 @@ const Encounter = (() => {
       if (dist > 32) armed = true;
       return armed && dist < 22;
     },
-    reset() { F = null; at = null; armed = false; },
+    reset() { F = null; at = null; armed = false; mad = false; dazed = 0; },
     stand() { at = Game.flags.foe ? post() : null; armed = false; },
     _test: { state: () => F, value: () => work(F.q.op, F.a, F.b), bait: () => work(F.q.sign, F.a, F.b), QUESTIONS },
   };
