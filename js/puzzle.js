@@ -244,7 +244,7 @@ const Problems = (() => {
         yield D.say(86, 'X', 'happy', 'That one washed back in. Keep it, it goes in your inventory.');
         yield D.say(87, 'X', 'normal', "I've started a page about it in your scroll. I left the rest for you to fill in.");
         yield D.call(nudge);
-        yield D.say(91, 'X', 'normal', "Next is three palm trees, around the far side of the island. I'll meet you there.");
+        yield D.say(91, 'X', 'normal', "Next is three palm trees, around the far side of the island. I'll meet you there, but first, finish the notes in your scroll.");
         yield D.hide();
       },
     },
