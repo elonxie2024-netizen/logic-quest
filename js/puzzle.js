@@ -226,6 +226,7 @@ const Problems = (() => {
         yield D.say(82, 'X', 'surprised', 'That wave just washed 3 of them away.');
         yield D.say(83, 'X', 'normal', 'How many are left?');
       },
+      asking() { Object.assign(tide, { k: 0, front: 310, foam: 1, taken: 'gone' }); return (g) => drawTide(g, tide); },   // the wave has been and gone, the foam still covers what's left
       ask: 'How many starfish are left?',
       answer: 5,
       wrong: (n) => (n === 8 ? [84, 'normal', "That's how many there were at the start. Some got washed away."]
@@ -305,29 +306,43 @@ const Problems = (() => {
     const d = DEFS[id];
     if (Game.progress.solved[id]) return Talk.revisit(id, d.picture);   // already solved: X just comments
     if (d.needs && !Game.progress.solved[d.needs]) return Talk.tooEarly(id, d.early || d.picture);   // not unlocked yet: X steers you away
+    let phase = 'intro';                                     // then 'ask' (LEAVE instead of SKIP) and 'reward'
+    function* question(D) {
+      phase = 'ask';
+      // multiple choice: shuffled once per visit; an answer that was already wrong is grayed out
+      const opts = d.choices && d.choices.map((v) => ({ v, off: false }));
+      if (opts) for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+      for (;;) {
+        const n = yield opts ? D.quiz(d.ask, opts) : D.ask(d.ask);
+        if (n === d.answer) break;
+        if (opts) opts.find((o) => o.v === n).off = true;
+        const [wn, wf, wt] = d.wrong(n);
+        yield D.say(wn, 'X', wf, wt);
+      }
+      phase = 'reward';
+      Game.progress.solved[id] = true; owed = id; unseen = true;
+      yield* d.reward(D);
+    }
     return {
       finalState() {
         settle();
         if (Game.progress.solved.shells) Game.flags.menuUnlocked = true;    // you have the scroll, so the menu can't still be all question marks
         if (unseen) nudge();
       },
+      // skipping the talk before the question goes straight to the question
+      skipTo: () => (phase !== 'intro' ? null : function* (D) {
+        phase = 'ask';
+        Game.settleX();
+        yield D.overlay(d.asking ? d.asking() : d.picture);
+        yield* question(D);
+      }),
+      leaving: () => phase === 'ask',
       run: function* (D) {
         Game.settleX();                                      // you got here before him
         if (d.scene) yield* d.scene(D);
         else yield D.overlay(d.picture);
         for (const [kind, n, face, text] of d.intro || []) yield kind === 'stage' ? D.stage(n, face, text) : D.say(n, 'X', face, text);
-        // multiple choice: shuffled once per visit; an answer that was already wrong is grayed out
-        const opts = d.choices && d.choices.map((v) => ({ v, off: false }));
-        if (opts) for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
-        for (;;) {
-          const n = yield opts ? D.quiz(d.ask, opts) : D.ask(d.ask);
-          if (n === d.answer) break;
-          if (opts) opts.find((o) => o.v === n).off = true;
-          const [wn, wf, wt] = d.wrong(n);
-          yield D.say(wn, 'X', wf, wt);
-        }
-        Game.progress.solved[id] = true; owed = id; unseen = true;
-        yield* d.reward(D);
+        yield* question(D);
       },
     };
   }

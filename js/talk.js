@@ -111,11 +111,23 @@ const Talk = (() => {
   }
 
   function chat() {
-    let shells = null;                                                 // the shell puzzle, once he has led you to it
+    let shells = null, start = false;                                  // the shell puzzle, once he has led you to it
+    const rock = () => World.objects.find((o) => o.special === 'shells');
     return {
       finalState() { if (shells) shells.finalState(); },
+      skipTo() {
+        if (shells) return shells.skipTo();
+        if (!start) return null;
+        const r = rock(), at = Game.findStand(r.x - 13, r.y + 1);      // skipped on the way there: you're at the rock with him
+        Game.p.x = at.x; Game.p.y = at.y; Game.facePlayer(2);
+        lastState = null;
+        shells = Problems.player('shells');
+        return shells.skipTo();
+      },
+      leaving: () => !!shells && shells.leaving(),
       run: function* (D) {
         const state = situation();
+        start = state === 'chat_start';
         if (state === lastState && repeats < POOLS.again.lines.length) repeats++; else { lastState = state; repeats = 0; }
         let n, face, text;
         if (repeats > 0) {
@@ -125,7 +137,7 @@ const Talk = (() => {
         yield D.say(n, 'X', face, text);
         yield D.hide();
         if (state === 'chat_start') {                                  // nothing solved yet: straight to the rock with him
-          const r = World.objects.find((o) => o.special === 'shells');
+          const r = rock();
           if (Game.p.x > r.x + 4) yield { update: (dt) => Game.walkPlayer(r.x, r.y - 11, 60, dt) };
           yield { update: (dt) => Game.walkPlayer(r.x - 13, r.y + 1, 60, dt) };
           yield D.call(() => Game.facePlayer(2));

@@ -16,7 +16,7 @@ const Options = (() => {
   const unlocked = () => !!Game.flags.menuUnlocked;
   const rootItems = () => [
     { id: 'resume', label: 'RESUME', enabled: true },
-    ...(Cutscene.isActive() ? [{ id: 'skip', label: Encounter.fighting() ? 'RUN AWAY' : 'SKIP CUTSCENE', enabled: true }] : []),
+    ...(Cutscene.isActive() ? [{ id: 'skip', label: Encounter.fighting() ? 'RUN AWAY' : Cutscene.leaving() ? 'LEAVE' : 'SKIP CUTSCENE', enabled: true }] : []),
     { id: 'scroll', label: unlocked() ? 'SCROLL' : '?', enabled: unlocked() },
     { id: 'inventory', label: unlocked() ? 'INVENTORY' : '?', enabled: unlocked() },
     { id: 'map', label: unlocked() ? 'MAP' : '?', enabled: unlocked() },

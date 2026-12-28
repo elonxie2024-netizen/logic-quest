@@ -81,11 +81,16 @@ const Cutscene = (() => {
     if (task.init) task.init();
   }
 
-  function finish() {
-    active = false; gen = null; task = null; fade = 0; overlay = null; ItemGet.cancel(); Guide.reset();
+  // take the scene's things off the screen
+  function clear() {
+    gen = null; task = null; fade = 0; overlay = null; ItemGet.cancel(); Guide.reset();
     Dialogue.hide();
     Game.setPose(null);
     if (Game.actors.x) Game.actors.x.paper = false;      // in case the scene was skipped while he held the page
+  }
+
+  function finish() {
+    active = false; clear();
     if (def && def.finalState) def.finalState(scene, Game);
     const at = Game.findStand(Game.p.x, Game.p.y);       // a scene walks you through things; never leave you stuck inside one
     Game.p.x = at.x; Game.p.y = at.y;
@@ -105,7 +110,15 @@ const Cutscene = (() => {
       Dialogue.update(dt);
       if (task && task.update(dt)) { const r = task.result; task = null; step(r); }
     },
-    skip() { if (active) finish(); },
+    // a scene with a question in it (skipTo) goes on from the question; any other ends here
+    skip() {
+      if (!active) return;
+      const rest = def.skipTo && def.skipTo();
+      if (!rest) { finish(); return; }
+      clear(); Dialogue.speaker('X', 'normal');
+      gen = rest(D, scene); step();
+    },
+    leaving: () => active && !!def.leaving && def.leaving(),   // a question is waiting, so there's nothing to skip: getting out means leaving it
     stop() { active = false; gen = null; task = null; fade = 0; overlay = null; ItemGet.cancel(); Guide.reset(); Dialogue.hide(); },
     isActive: () => active,
     startedAt: () => scene.player,                       // where you stood when the scene began
@@ -114,7 +127,7 @@ const Cutscene = (() => {
       if (!active) return;
       if (overlay) overlay(g, t);
       Dialogue.draw(g, t);
-      PixelFont.draw(g, Encounter.fighting() ? 'Esc: options' : 'Esc: options / skip', 317, 4, { align: 'right', color: '#c4c8d2', shadow: '#0a0e26', so: 1 });
+      PixelFont.draw(g, Encounter.fighting() ? 'Esc: options' : Cutscene.leaving() ? 'Esc: options / leave' : 'Esc: options / skip', 317, 4, { align: 'right', color: '#c4c8d2', shadow: '#0a0e26', so: 1 });
     },
   };
 })();
