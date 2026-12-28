@@ -147,13 +147,14 @@ const Voyage = (() => {
 
   function settle() {
     const d = dock();
+    const met = !Game.flags.foe;                             // you and X were on your way here, even if you skipped the walk
     if (Game.flags.foe !== 2) Game.flags.foe = 1;            // Puff is on the beach until you beat it, and the boat is off limits
     Game.flags.boatShown = Game.flags.foe === 2;
     Encounter.end(); Encounter.stand(); Game.setPose(null);
     Game.tiltView(0);
     moor();
     const s = Game.xHome();
-    const near = Game.flags.foe === 1 && Encounter.distance(Game.p) < 45;
+    const near = Game.flags.foe === 1 && (Encounter.distance(Game.p) < 45 || (met && Math.hypot(Game.p.x - d.x, Game.p.y - d.shoreY) > 90));
     const at = near ? Game.findStand(d.x + 40, d.shoreY - 16) : Game.findStand(Game.p.x, Game.p.y);   // chased off, or a skip caught you mid-walk
     Game.p.x = at.x; Game.p.y = at.y;
     Game.showActor('x', s.x, s.y, Game.dirToward(s.x, s.y, Game.p.x, Game.p.y));
@@ -194,18 +195,25 @@ const Voyage = (() => {
         yield D.hide();
         Game.tiltView(40);
         const xs = { x: d.x + 18, y: d.shoreY - 1 }, ps = Game.findStand(d.x + 1, d.shoreY - 15);
-        // X leads, you follow
-        const via = Game.xHome().via; let xVia = false, youVia = Game.p.x < via.x;
-        let there = false;
-        yield { t: 0, update(dt) {
-          this.t += dt;
-          if (!xVia) xVia = Game.moveActor('x', via.x, via.y, 48, dt);
-          else there = there || Game.moveActor('x', xs.x, xs.y, 48, dt);
-          let you = false;
-          if (this.t > 0.5 && !youVia) youVia = Game.walkPlayer(via.x, via.y, 50, dt);
-          else if (this.t > 0.5) you = Game.walkPlayer(ps.x, ps.y, 50, dt);
-          return there && you;
-        } };
+        // X leads, you follow. From further round the island you set off together and the walk is cut short by a fade.
+        const lead = (secs) => {
+          const xWay = Game.route(X, xs), youWay = Game.route(Game.p, ps);
+          return { t: 0, update(dt) {
+            this.t += dt;
+            const there = Game.followActor('x', xWay, 48, dt), you = this.t > 0.5 && Game.followPlayer(youWay, 50, dt);
+            if (secs) { D.setFade(Math.max(0, Math.min(1, (this.t - secs + 0.6) / 0.6))); return this.t >= secs; }
+            D.setFade(Math.max(0, fadeIn -= dt * 2));
+            return there && you;
+          } };
+        };
+        const home = Game.xHome(); let fadeIn = 0;
+        if (Math.hypot(X.x - home.x, X.y - home.y) > 40 || Math.hypot(Game.p.x - d.x, Game.p.y - d.shoreY) > 150) {
+          yield lead(2.2);
+          X.x = home.via.x; X.y = home.via.y;
+          const by = Game.findStand(home.x, home.y - 8); Game.p.x = by.x; Game.p.y = by.y;
+          fadeIn = 1.4;
+        }
+        yield lead(0);
         X.dir = 0; D.facePlayer(0);
         yield D.wait(0.4);
         X.dir = 0;

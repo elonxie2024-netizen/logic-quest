@@ -21,7 +21,7 @@ const Save = (() => {
   function store(at) {
     const F = Game.flags, foe = F.foe || (F.fought ? 1 : 0);          // once the fight has begun, Puff is on the beach
     const data = {
-      v: VERSION,
+      v: VERSION, isle: World.ISLE,
       x: Math.round(at.x), y: Math.round(at.y),
       flags: { scroll: F.scroll, menuUnlocked: F.menuUnlocked || !!Game.progress.solved.shells, introDone: true, boatShown: foe === 2, foe, fought: F.fought },
       solved: Game.progress.solved, entries: Game.progress.entries, items: Game.progress.items,

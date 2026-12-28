@@ -13,7 +13,7 @@ const MapArt = (() => {
   }
 
   const cache = {};
-  // iw x ih game pixels of map: the whole 640x480 world, fogged outside a ring of ocean around the island
+  // iw x ih game pixels of map: the whole world, fogged outside a ring of ocean around the island
   function map(iw, ih) {
     const key = iw + 'x' + ih;
     if (cache[key]) return cache[key];

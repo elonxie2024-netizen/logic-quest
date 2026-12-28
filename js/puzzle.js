@@ -208,6 +208,7 @@ const Problems = (() => {
         yield D.sayPassive(47, 'X', 'happy', 'Click the options button in the upper left corner.');
         yield D.waitOptions();
         yield D.guide();                                                 // X narrates the menu while you try it
+        yield D.say(48, 'X', 'normal', "There's a tide pool further along the coast, to the left. I'll go on ahead.");
         yield D.hide();
       },
     },
@@ -243,6 +244,7 @@ const Problems = (() => {
         yield D.say(86, 'X', 'happy', 'That one washed back in. Keep it, it goes in your inventory.');
         yield D.say(87, 'X', 'normal', "I've started a page about it in your scroll. I left the rest for you to fill in.");
         yield D.call(nudge);
+        yield D.say(91, 'X', 'normal', "Next is three palm trees, around the far side of the island. I'll meet you there.");
         yield D.hide();
       },
     },
@@ -272,7 +274,7 @@ const Problems = (() => {
         yield D.say(178, 'X', 'happy', 'This one was on the ground. It goes in your inventory.');
         yield D.say(179, 'X', 'normal', "There's a new page in your scroll, too.");
         yield D.call(nudge);
-        yield D.say(180, 'X', 'normal', "Come and find me at the shore when you're done here.");
+        yield D.say(180, 'X', 'normal', "I'm heading back to where you woke up. Come and find me there when you're done here.");
         yield D.hide();
       },
     },
@@ -310,6 +312,7 @@ const Problems = (() => {
         if (unseen) nudge();
       },
       run: function* (D) {
+        Game.settleX();                                      // you got here before him
         if (d.scene) yield* d.scene(D);
         else yield D.overlay(d.picture);
         for (const [kind, n, face, text] of d.intro || []) yield kind === 'stage' ? D.stage(n, face, text) : D.say(n, 'X', face, text);

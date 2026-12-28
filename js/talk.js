@@ -29,22 +29,22 @@ const Talk = (() => {
       ['normal', 'Not those yet. One thing at a time.'],
     ] },
     early_tide: { base: 160, lines: [
-      ['normal', "Oh, don't worry about that yet. Come over here."],
-      ['normal', "That can wait. Come over here first."],
-      ['worried', 'Not yet. Come over here, please.'],
+      ['normal', "Oh, don't worry about that yet. Start with the shells."],
+      ['normal', "That can wait. The shells come first."],
+      ['worried', 'Not yet. The shells first, please.'],
     ] },
     // pressing E next to X: recap plus a nudge (120s, 130s, 140s)
     chat_start: { base: 120, lines: [
       ['happy', 'Check this out.'],     // and he takes you to the shell rock
     ] },
     chat_shells: { base: 130, lines: [
-      ['happy', 'You counted the shells and earned your scroll. There is a tide pool to the left of the beach next.'],
-      ['normal', 'That was addition. The scroll remembers it for you. Try the tide pool on the left.'],
-      ['happy', 'Good work with the shells. The tide pool is further along the beach, to the left.'],
+      ['happy', 'You counted the shells and earned your scroll. The tide pool is next.'],
+      ['normal', 'That was addition. The scroll remembers it for you. Now try the tide pool.'],
+      ['happy', 'Good work with the shells. Have a look in the tide pool.'],
     ] },
     chat_tide: { base: 134, lines: [
-      ['happy', 'You took 3 away from 8 and brought a starfish home. Have a look at the three palm trees on the right.'],
-      ['normal', 'Addition and subtraction are both on your scroll. The palm trees along the beach to the right are next.'],
+      ['happy', 'You took 3 away from 8 and brought a starfish home. Next, have a look up at the three palm trees.'],
+      ['normal', 'Addition and subtraction are both on your scroll. The three palm trees are next.'],
     ] },
     chat_done: { base: 140, lines: [
       ['happy', 'You saw 3 groups of 4 instead of 12 separate coconuts. That is the logical thing to do.'],

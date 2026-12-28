@@ -1,7 +1,7 @@
 // The tutorial island: shape, terrain, objects and collision, all generated deterministically.
-// World size is 640x480 px (40x30 tiles of 16 px). Collision works at pixel level.
+// World size is 544x408 px (34 tiles by 25.5 of 16 px). Collision works at pixel level.
 const World = (() => {
-  const W = 640, H = 480, CX = 320, CY = 240, RX = 240, RY = 170;
+  const W = 544, H = 408, CX = 272, CY = 196, RX = 184, RY = 132;
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16);
   const B = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
   const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -141,49 +141,58 @@ const World = (() => {
         n++;
       }
     };
-    place('palm', 16, 34, (x, y, dw, sw) => dw > 9 && dw < sw + 2);
-    // trees only grow in a few groves in the middle of the island, with clearings between them
-    const groves = [[262, 205, 34], [392, 240, 32], [318, 300, 22]];
+    place('palm', 10, 40, (x, y, dw, sw) => dw > 9 && dw < sw + 2);
+    // a few trees in two small groves, so you can see across the island to the far beach
+    const groves = [[CX - 42, CY - 22, 20], [CX + 44, CY + 6, 18]];
     const groveDensity = (x, y) => {
       let m = 0;
       for (const [gx, gy, gs] of groves) m = Math.max(m, Math.exp(-((x - gx) ** 2 + (y - gy) ** 2) / (2 * gs * gs)));
       return m * (0.55 + 0.9 * vnoise(x, y, 20, 21));
     };
-    place('tree', 34, 15, (x, y, dw, sw) => dw > sw + 18 && rnd() < groveDensity(x, y) * 0.9);
-    place('rock', 10, 26, (x, y, dw) => dw > 7);
-    place('bush', 22, 20, (x, y, dw, sw) => dw > sw + 5);
-    // the spots that hold a problem: the shell rock beside X's shore spot, and a tide pool a bit further along
-    for (const sp of [{ id: 'shells', type: 'rock', dx: 44, dy: 12 }, { id: 'tide', type: 'pool', dx: -70, dy: 4 }]) {
+    place('tree', 11, 17, (x, y, dw, sw) => dw > sw + 18 && rnd() < groveDensity(x, y) * 0.9);
+    place('rock', 6, 30, (x, y, dw) => dw > 7);
+    place('bush', 8, 24, (x, y, dw, sw) => dw > sw + 5);
+    // The spots that hold a problem go around the coast in a loop, clockwise: the shell rock beside where you woke up,
+    // the tide pool on the west side, the coconut palms round the far side, and back to the start for the boat.
+    // Ordinary plants and rocks that stand on a spot or hang in front of it are cleared away.
+    const coastAt = (deg, inset) => {                          // the point `inset` px in from the water in that direction (0 = east, 90 = south)
+      const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180);
+      let at = [CX, CY];
+      for (let r = 0; r < W; r++) { const x = Math.round(CX + c * r), y = Math.round(CY + s * r); if (api.walk(x, y) && dWat[y * W + x] >= inset) at = [x, y]; }
+      return at;
+    };
+    const clear = (x, y, wide) => {
+      for (let i = objects.length - 1; i >= 0; i--) {
+        const o = objects[i], dx = Math.abs(o.x - x), dy = o.y - y, tall = o.type === 'palm' || o.type === 'tree';
+        if (!o.special && !o.coco && dx < wide + (tall ? 14 : 0) && dy > -24 && dy < (tall ? 54 : 24)) objects.splice(i, 1);
+      }
+    };
+    const pool = coastAt(196, 15);
+    for (const [id, type, tx, ty] of [['shells', 'rock', spawn.x + 44, spawn.y + 12], ['tide', 'pool', pool[0], pool[1]]]) {
       let done = false;
       for (let r = 0; r <= 48 && !done; r += 2) {
         for (let a = 0; a < 16 && !done; a++) {
-          const x = Math.round(spawn.x + sp.dx + Math.cos(a * Math.PI / 8) * r), y = Math.round(spawn.y + sp.dy + Math.sin(a * Math.PI / 8) * r);
+          const x = Math.round(tx + Math.cos(a * Math.PI / 8) * r), y = Math.round(ty + Math.sin(a * Math.PI / 8) * r);
           if (![[0, 0], [-9, 0], [9, 0], [0, -6]].every(([ox, oy]) => api.walk(x + ox, y + oy))) continue;
-          if (objects.some((o) => Math.hypot(o.x - x, o.y - y) < 16)) continue;
-          objects.push({ type: sp.type, x, y, minD: 26, phase: 0, variant: 0, special: sp.id });
+          clear(x, y, 34);
+          objects.push({ type, x, y, minD: 26, phase: 0, variant: 0, special: id });
           done = true;
         }
       }
     }
-    // the coconut palms: three trees standing together, further along the sand on X's side of the beach.
-    // The middle one holds the problem. Any ordinary plant or rock in the way is cleared.
     {
-      const trio = [[0, 0], [-24, -3], [24, -4]];
+      const trio = [[0, 0], [-24, -3], [24, -4]], far = coastAt(308, 20);   // three trees together; the middle one holds the problem
       let best = null, bestD = 1e9;
       for (let y = 8; y < H - 8; y += 2) {
         for (let x = 30; x < W - 30; x += 2) {
-          const d = Math.hypot(x - (spawn.x + 118), y - (spawn.y - 12));
+          const d = Math.hypot(x - far[0], y - far[1]);
           if (d >= bestD) continue;
           if (!trio.every(([ox, oy]) => api.walk(x + ox, y + oy) && api.walk(x + ox, y + oy + 8) && dWat[(y + oy) * W + x + ox] < api.sandWidth(x + ox, y + oy) + 4)) continue;
-          if (objects.some((o) => o.special && Math.hypot(o.x - x, o.y - y) < 60)) continue;
           best = [x, y]; bestD = d;
         }
       }
-      if (best) for (let i = objects.length - 1; i >= 0; i--) {
-        const o = objects[i];
-        if (!o.special && trio.some(([ox, oy]) => Math.hypot(o.x - best[0] - ox, o.y - best[1] - oy) < 26)) objects.splice(i, 1);
-      }
-      if (best) trio.forEach(([ox, oy], i) => {
+      clear(best[0], best[1], 58);
+      trio.forEach(([ox, oy], i) => {
         const o = { type: 'palm', x: best[0] + ox, y: best[1] + oy, minD: 26, phase: i, variant: 0, coco: true };
         if (i === 0) o.special = 'palms';
         objects.push(o);
@@ -198,7 +207,7 @@ const World = (() => {
     });
 
     // flowers painted into the ground
-    for (let n = 0, tries = 0; n < 140 && tries < 4000; tries++) {
+    for (let n = 0, tries = 0; n < 60 && tries < 4000; tries++) {
       const x = 3 + Math.floor(rnd() * (W - 6)), y = 3 + Math.floor(rnd() * (H - 6));
       if (!land[y * W + x] || dWat[y * W + x] < api.sandWidth(x, y) + 10) continue;
       const petal = [rgb('#ffffff'), rgb('#ff7aa8'), rgb('#c9a0ff')][n % 3];
@@ -209,7 +218,7 @@ const World = (() => {
 
     // swaying grass tufts
     api.tufts = [];
-    for (let n = 0, tries = 0; n < 200 && tries < 6000; tries++) {
+    for (let n = 0, tries = 0; n < 90 && tries < 6000; tries++) {
       const x = Math.floor(rnd() * W), y = Math.floor(rnd() * H);
       if (!api.walk(x, y) || dWat[y * W + x] < api.sandWidth(x, y) + 4) continue;
       api.tufts.push({ x, y, phase: Math.floor(rnd() * 3) });
@@ -239,6 +248,9 @@ const World = (() => {
     });
   }
 
+  // Saves made before the island shrank carry no `isle`: move those along with the coast they were made on.
+  api.ISLE = 2;
+  api.fromSave = (d) => (d.isle === api.ISLE ? { x: d.x, y: d.y } : { x: Math.round(CX + (d.x - 320) * RX / 240), y: Math.round(CY + (d.y - 240) * RY / 170) });
   api.build = build;
   return api;
 })();

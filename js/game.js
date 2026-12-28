@@ -49,6 +49,7 @@ const Game = (() => {
     p.dir = 3; p.frame = 0; p.walk = 0; p.moving = false; p.pose = null;
     for (const k of Object.keys(actors)) delete actors[k];
     keys = {}; dust = []; prints = []; lastFrame = 0;
+    xWay = null;
     progress.solved = {}; progress.entries = []; progress.items = []; progress.money = 0; progress.best = {}; progress.notes = {};
     flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false; flags.foe = 0; flags.fought = false;
     Voyage.reset(); Talk.reset(); Encounter.reset(); Problems.reset(); Options.setHighlight(false);
@@ -74,11 +75,111 @@ const Game = (() => {
     }
     return { x, y };
   }
-  // where X waits: just past the shell rock, so coming from where you woke up you reach the rock before him
+  // ---- finding a way round the island ----
+  // A path from a to b that never crosses water or bumps into anything, keeping to the sand where it can.
+  // Returns the corners to walk through, ending exactly at b.
+  const CELL = 4;
+  let grid = null;
+  function buildGrid() {
+    const w = Math.ceil(World.W / CELL), h = Math.ceil(World.H / CELL), cost = new Float32Array(w * h);      // 0 = blocked
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (canStand(x * CELL, y * CELL)) cost[y * w + x] = World.surfaceAt(x * CELL, y * CELL) === 'sand' ? 1 : 4;
+    grid = { w, h, cost };
+  }
+  function route(a, b) {
+    if (!grid) buildGrid();
+    const { w, h, cost } = grid;
+    const cell = (q) => {                                                   // the closest open cell
+      let best = -1, bd = 1e9;
+      const cx = Math.round(q.x / CELL), cy = Math.round(q.y / CELL);
+      for (let y = Math.max(0, cy - 10); y <= Math.min(h - 1, cy + 10); y++) for (let x = Math.max(0, cx - 10); x <= Math.min(w - 1, cx + 10); x++) {
+        const d = Math.hypot(x * CELL - q.x, y * CELL - q.y);
+        if (cost[y * w + x] && d < bd) { bd = d; best = y * w + x; }
+      }
+      return best;
+    };
+    const from = cell(b), to = cell(a);                                     // searched backwards, so following the links leads to b
+    if (from < 0 || to < 0) return [{ x: b.x, y: b.y }];
+    const dist = new Float32Array(w * h).fill(1e9), next = new Int32Array(w * h).fill(-1), queue = [[from]];     // queue: cells by rounded distance
+    dist[from] = 0;
+    for (let k = 0; k < queue.length; k++) for (const i of queue[k] || []) {
+      if (Math.floor(dist[i]) !== k) continue;
+      const x = i % w, y = (i / w) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy, n = ny * w + nx;
+        if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= w || ny >= h || !cost[n]) continue;
+        if (dx && dy && (!cost[y * w + nx] || !cost[ny * w + x])) continue;            // no cutting corners
+        if (!canStand((x + dx / 2) * CELL, (y + dy / 2) * CELL)) continue;                 // nothing thin in between
+        const d = dist[i] + (dx && dy ? 1.42 : 1) * cost[n];
+        if (d < dist[n] - 1e-3) { dist[n] = d; next[n] = i; const q = Math.floor(d); (queue[q] = queue[q] || []).push(n); }
+      }
+    }
+    if (next[to] < 0 && to !== from) return [{ x: b.x, y: b.y }];
+    const cells = [];
+    for (let i = to; i >= 0; i = next[i]) cells.push({ x: (i % w) * CELL, y: ((i / w) | 0) * CELL, c: cost[i] });
+    // pull the zigzag straight wherever the straight line is just as open and no grassier
+    const open = (p0, p1, most) => {
+      const n = Math.ceil(Math.hypot(p1.x - p0.x, p1.y - p0.y));
+      for (let i = 0; i <= n; i++) {
+        const x = p0.x + (p1.x - p0.x) * i / n, y = p0.y + (p1.y - p0.y) * i / n;
+        if (!canStand(x, y) || (most < 2 && World.surfaceAt(x, y) !== 'sand')) return false;
+      }
+      return true;
+    };
+    const out = [];
+    for (let i = 0; i < cells.length - 1;) {
+      let j = i + 1, most = cells[j].c;
+      for (let k = i + 2, m = Math.max(most, cells[k] ? cells[k].c : 0); k < cells.length; k++, m = Math.max(m, cells[k] ? cells[k].c : 0)) { if (!open(cells[i], cells[k], m)) break; j = k; }
+      out.push({ x: cells[j].x, y: cells[j].y });
+      i = j;
+    }
+    out.push({ x: b.x, y: b.y });
+    return out;
+  }
+  // walk X (or the player) along a route; true once there. The route is used up as it goes.
+  function followActor(id, way, speed, dt) {
+    while (way.length && moveActor(id, way[0].x, way[0].y, speed, dt)) { way.shift(); if (way.length) { actors[id].moving = true; return false; } }
+    return !way.length;
+  }
+  function followPlayer(way, speed, dt) {
+    if (way.length && walkPlayer(way[0].x, way[0].y, speed, dt)) way.shift();
+    return !way.length;
+  }
+
+  // Where X waits: next to whatever comes next. Going round the coast that's the shell rock, the tide pool, the palms,
+  // and then the shell rock again, a few steps from the boat.
+  function xSpot() {
+    const S = progress.solved;
+    return S.palms || !S.shells ? 'shells' : S.tide ? 'palms' : 'tide';
+  }
+  // just past the thing, so you reach it before him and he isn't in the way. via (shell rock only): the way around the back of the rock
+  const homes = {};
   function xHome() {
-    const r = World.objects.find((o) => o.special === 'shells');
-    const at = findStand(r.x + 21, r.y);
-    return { x: at.x, y: at.y, via: { x: r.x, y: r.y - 13 } };            // via: the way around the back of the rock
+    const id = xSpot();
+    if (!homes[id]) {
+      const r = World.objects.find((o) => o.special === id);
+      const [dx, dy] = { shells: [21, 0], tide: [30, -18], palms: [-46, -18] }[id], at = findStand(r.x + dx, r.y + dy);
+      homes[id] = { x: at.x, y: at.y, via: { x: r.x, y: r.y - 13 } };
+    }
+    return homes[id];
+  }
+  // While you're free to walk, X heads for his next spot on his own whenever he isn't there. Nothing has to send him,
+  // so it comes out right however the last scene ended.
+  const X_SPEED = 80;
+  let xWay = null;
+  function updateX(dt, locked) {
+    const a = actors.x;
+    if (!a || !flags.introDone || locked) { if (xWay) { xWay = null; if (a) a.moving = false; } return; }
+    const s = xHome();
+    if (!xWay) {
+      if (Math.hypot(a.x - s.x, a.y - s.y) < 1) return;
+      xWay = route(a, s);
+    }
+    if (followActor('x', xWay, X_SPEED, dt)) { xWay = null; a.dir = dirToward(a.x, a.y, p.x, p.y); }
+  }
+  // a puzzle is starting and he's still on his way: he's there
+  function settleX() {
+    const a = actors.x, s = xHome();
+    if (a && flags.introDone && Math.hypot(a.x - s.x, a.y - s.y) >= 1) { xWay = null; showActor('x', s.x, s.y, dirToward(s.x, s.y, p.x, p.y)); }
   }
   function showActor(id, x, y, dir) { actors[id] = { x, y, dir: dir || 0, moving: false, t: 0, frame: 0 }; }
   function moveActor(id, x, y, speed, dt) {
@@ -103,9 +204,9 @@ const Game = (() => {
     return false;
   }
 
-  // restore a saved game (called right after enter): your place, what you've solved, and X back at the shore
+  // restore a saved game (called right after enter): your place, what you have solved, and X waiting at the next spot
   function load(d) {
-    const at = findStand(d.x, d.y);                                    // a save holds whole pixels, which can land just inside a rock
+    const from = World.fromSave(d), at = findStand(from.x, from.y);     // a save holds whole pixels, which can land just inside a rock; one from the older, bigger island is moved to match
     p.x = at.x; p.y = at.y;
     Object.assign(flags, d.flags);
     progress.solved = Object.assign({}, d.solved);
@@ -176,6 +277,7 @@ const Game = (() => {
     else if (wantLook && nearX) Cutscene.play(progress.solved.palms && !flags.foe ? Voyage.show() : Talk.chat());
     else if (wantLook && nearBoat) Cutscene.play(Voyage.board());
     wantLook = false;
+    updateX(dt, Cutscene.isActive());
     for (const id in actors) {
       const a = actors[id];
       if (a.moving) { a.t += dt; a.frame = Math.floor(a.t * 8) % 2; } else { a.t = 0; a.frame = 0; }
@@ -236,7 +338,7 @@ const Game = (() => {
       if (y < cy || y >= cy + VH) continue;
       for (let k = 0; k < 14; k++) {
         const speed = 3 + ((r * 5 + k) % 4) * 2;
-        const x = Math.floor(((k * 47 + r * 31 + t * speed) % 670) - 15);
+        const x = Math.floor(((k * 47 + r * 31 + t * speed) % (World.W + 30)) - 15);
         if (x < cx - 8 || x > cx + VW) continue;
         if (!World.isWater(x, y) || World.distToLand(x, y) < 10) continue;
         g.fillRect(x - cx, y - cy, 4 + ((k + r) % 3) * 2, 1);
@@ -346,10 +448,12 @@ const Game = (() => {
     if (!Cutscene.isActive()) {
       const targets = World.objects.filter((o) => o.special && o !== nearSpot && Problems.available(o.special)).map((o) => ({ x: o.x, y: o.y, lift: o.type === 'palm' ? 45 : 24 }));
       if (flags.foe === 1 && Encounter.at() && !nearFoe) targets.push({ x: Encounter.at().x, y: Encounter.at().y, lift: 36 });   // Puff still has the boat
+      if (progress.solved.palms && !flags.foe && actors.x && !nearX) targets.push({ x: actors.x.x, y: actors.x.y, lift: 30 });           // everything is solved: X has something to show you
       for (const o of targets) {
         const x = Math.round(o.x) - cx, y = Math.round(o.y) - cy - o.lift;
-        const ax = Math.max(12, Math.min(VW - 12, x)), ay = Math.max(34, Math.min(VH - 14, y));   // 34: clear of the options button
-        const dir = x < ax ? 'left' : x > ax ? 'right' : o.y - cy < 8 ? 'up' : 'down';
+        const ax = Math.max(12, Math.min(VW - 12, x)), below = o.y - cy < 44;   // below: too high up for the arrow to fit over it
+        const ay = below ? Math.max(34, Math.round(o.y) - cy + 10) : Math.max(34, Math.min(VH - 14, y));                      // 34: clear of the options button
+        const dir = x < ax ? 'left' : x > ax ? 'right' : below ? 'up' : 'down';
         drawArrow(g, ax, ay, dir, Math.round(Math.sin(t * 4) * 2));
       }
     }
@@ -376,6 +480,7 @@ const Game = (() => {
     isActive: () => active,
     clearKeys: () => { keys = {}; },
     p, actors, progress, flags, dirToward, findStand, xHome, showActor, moveActor, walkPlayer,
+    route, followActor, followPlayer, settleX,
     sprites: () => spr,
     tiltView(px) { tiltTo = px; },
     canStandAt: canStand,
