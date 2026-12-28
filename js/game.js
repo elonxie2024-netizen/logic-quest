@@ -13,7 +13,7 @@ const Game = (() => {
   const actors = {}; // other characters in the world, e.g. X: { x, y, dir, moving, t, frame }
   const cam = { x: 0, y: 0 };
   let dust = [], prints = [], dustSide = 1, lastFrame = 0;
-  const progress = { solved: {}, entries: [], items: [], money: 0, best: {}, notes: {} }; // what you've solved, the scroll's pages (by id) and your items (by id)
+  const progress = { solved: {}, entries: [], items: [], money: 0, best: {}, notes: {}, seen: {} }; // what you've solved, the scroll's pages (by id) and your items (by id)
   const flags = { scroll: false, menuUnlocked: false, introDone: false, boatShown: false, foe: 0, fought: false }; // fought: a fight with Puff has begun at least once. boatShown: X has brought his boat in. menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
   let nearSpot = null, nearX = null, nearBoat = false, nearFoe = false, wantLook = false, auto = false; // auto: a scene is walking the player
   let tilt = 0, tiltTo = 0; // a scene can slide the view down toward the water, clear of the dialogue box
@@ -50,9 +50,9 @@ const Game = (() => {
     for (const k of Object.keys(actors)) delete actors[k];
     keys = {}; dust = []; prints = []; lastFrame = 0;
     xWay = null;
-    progress.solved = {}; progress.entries = []; progress.items = []; progress.money = 0; progress.best = {}; progress.notes = {};
+    progress.solved = {}; progress.entries = []; progress.items = []; progress.money = 0; progress.best = {}; progress.notes = {}; progress.seen = {};
     flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false; flags.foe = 0; flags.fought = false;
-    Voyage.reset(); Talk.reset(); Encounter.reset(); Problems.reset(); Options.setHighlight(false);
+    Voyage.reset(); Talk.reset(); Encounter.reset(); Problems.reset(); Reactions.reset(); Options.setHighlight(false);
     tilt = tiltTo = 0;
     snapCamera();
     active = true;
@@ -215,6 +215,7 @@ const Game = (() => {
     progress.money = d.money || 0;
     progress.best = Object.assign({}, d.best);
     progress.notes = JSON.parse(JSON.stringify(d.notes || {}));
+    progress.seen = Object.assign({}, d.seen);
     if (!d.flags.foe) { flags.foe = 0; flags.boatShown = false; }     // saved before Puff existed: the boat scene plays again, with it in
     if (flags.foe && d.flags.fought === undefined) flags.fought = true;
     if (progress.solved.shells) flags.scroll = flags.menuUnlocked = true;   // older saves could have the scroll with the menu still locked
@@ -276,14 +277,17 @@ const Game = (() => {
     else if (wantLook && nearSpot) Cutscene.play(Problems.player(nearSpot.special));
     else if (wantLook && nearX) Cutscene.play(progress.solved.palms && !flags.foe ? Voyage.show() : Talk.chat());
     else if (wantLook && nearBoat) Cutscene.play(Voyage.board());
+    else if (wantLook && !locked) Reactions.look();                  // an ordinary tree, rock, bush or the water
     wantLook = false;
+    Reactions.update(dt, Cutscene.isActive());
     updateX(dt, Cutscene.isActive());
     for (const id in actors) {
       const a = actors[id];
       if (a.moving) { a.t += dt; a.frame = Math.floor(a.t * 8) % 2; } else { a.t = 0; a.frame = 0; }
     }
-    const dx = locked ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    const dy = locked ? 0 : (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+    const still = locked || Reactions.busy();
+    const dx = still ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    const dy = still ? 0 : (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
     p.moving = dx !== 0 || dy !== 0;
     if (auto) {
       auto = false; p.moving = true;
@@ -395,9 +399,12 @@ const Game = (() => {
     if (Voyage.boat()) list.push({ type: 'boat', x: Voyage.boat().x, y: Voyage.boat().y });
     for (const id in actors) list.push({ type: 'actor', id, x: actors[id].x, y: actors[id].y });
     if (Encounter.at()) list.push({ type: 'foe', x: Encounter.at().x, y: Encounter.at().y });
+    list.push(...Reactions.things());
     list.sort((a, b) => a.y - b.y);
+    const sway = (o, speed) => { const k = Reactions.frame(o); return k === null ? Math.floor(t * speed + o.phase) % 4 : k; };   // the wind, or you shaking it
     for (const o of list) {
       let img, fx, fy;
+      if (o.type === 'react') { o.draw(g, Math.round(o.x) - cx, Math.round(o.y) - cy); continue; }
       if (o.type === 'boat') { Voyage.drawBoat(g, Math.round(o.x) - cx, Math.round(o.y) - cy, t, spr); continue; }
       if (o.type === 'foe') { Encounter.drawWorld(g, Math.round(o.x) - cx, Math.round(o.y) - cy, t); continue; }
       if (o.type === 'player') {
@@ -405,6 +412,7 @@ const Game = (() => {
         if (p.pose === 'lying') { img = spr.lying; fx = 15; fy = 11; }
         else {
           g.drawImage(spr.playerShadow, Math.round(p.x) - 8 - cx, Math.round(p.y) - 3 - cy);
+          if (!p.pose && Reactions.drawPlayer(g, spr.player, Math.round(p.x) - 8 - cx, Math.round(p.y) - 18 - cy)) continue;
           if (p.pose === 'sit') { img = spr.sit; fx = 8; fy = 18; }
           else { img = spr.player[p.dir][p.frame]; fx = 8; fy = 18; }
         }
@@ -416,11 +424,11 @@ const Game = (() => {
         Problems.drawObject(g, o, Math.round(o.x) - cx, Math.round(o.y) - cy);
         continue;
       } else if (o.type === 'palm') {
-        img = spr.palm[Math.floor(t * 2 + o.phase) % 4]; [fx, fy] = spr.feet.palm;
+        img = spr.palm[sway(o, 2)]; [fx, fy] = spr.feet.palm;
       } else if (o.type === 'tree') {
-        img = spr.tree[o.variant][Math.floor(t * 1.5 + o.phase) % 4]; [fx, fy] = spr.feet.tree;
+        img = spr.tree[o.variant][sway(o, 1.5)]; [fx, fy] = spr.feet.tree;
       } else {
-        img = spr[o.type]; [fx, fy] = spr.feet[o.type];
+        img = spr[o.type]; [fx, fy] = spr.feet[o.type]; fx -= Reactions.nudge(o);
       }
       g.drawImage(img, Math.round(o.x) - fx - cx, Math.round(o.y) - fy - cy);
       if (o.type === 'actor') {
@@ -432,9 +440,10 @@ const Game = (() => {
           g.fillStyle = '#4a2f10'; g.fillRect(ax + 3, ay - 6, 1, 1);
         }
       }
-      if (o.special || o.coco) Problems.drawObject(g, o, Math.round(o.x) - cx, Math.round(o.y) - cy, [-1, 0, 1, 0][Math.floor(t * 2 + o.phase) % 4]);
+      if (o.special || o.coco) Problems.drawObject(g, o, Math.round(o.x) - cx, Math.round(o.y) - cy, [-1, 0, 1, 0][o.type === 'palm' ? sway(o, 2) : 0]);
     }
 
+    Reactions.drawBits(g, cx, cy);
     for (const d of dust) {
       g.globalAlpha = 1 - d.age / 0.45;
       g.fillStyle = '#f7ecc4';

@@ -16,6 +16,7 @@ const Dev = (() => {
     { id: 'met', label: 'Boat scene, met Puff', needs: ['palms'], is: () => Game.flags.foe >= 1 },
     { id: 'beat', label: 'Beat Puff', needs: ['met'], is: () => Game.flags.foe === 2 },
     { id: 'perfect', label: 'Beat Puff, no mistakes', needs: ['beat'], is: () => Game.progress.best.puff === 2 },
+    { id: 'crab', label: 'Crab left its rock', needs: ['intro'], is: () => !!Game.progress.seen.crab },
   ];
   const X = 194, Y = 22, W = 122, ROW = 11, TOP = 18;
 
@@ -46,6 +47,7 @@ const Dev = (() => {
     if (sub) P.notes.subtraction = sub;
     if (mul) P.notes.multiplication = mul;
     if (on.beat) P.items.push('sign');
+    if (on.crab) P.seen.crab = true; else delete P.seen.crab;
     P.money = (on.beat ? 10 : 0) + (on.perfect ? 10 : 0);
     P.best = on.beat ? { puff: on.perfect ? 2 : 1 } : {};
     F.introDone = on.intro; F.scroll = F.menuUnlocked = on.shells;
@@ -54,7 +56,7 @@ const Dev = (() => {
 
     Options.setHighlight(false);
     Game.setPose(null); Game.tiltView(0); Game.clearKeys();
-    Voyage.reset(); Encounter.reset(); Talk.reset(); Problems.reset();
+    Voyage.reset(); Encounter.reset(); Talk.reset(); Problems.reset(); Reactions.reset();
     Voyage.restore(); Encounter.stand();
     if (on.intro) { const s = Game.xHome(); Game.showActor('x', s.x, s.y, 0); } else delete Game.actors.x;
     const at = Game.findStand(Game.p.x, Game.p.y);

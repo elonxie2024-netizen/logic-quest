@@ -83,6 +83,16 @@ const Sound = (() => {
     tone(freq, ctx.currentTime, dur || 0.06, vol || 0.12, type || 'triangle', slideTo);
   }
 
+  // a short breath of noise around one pitch
+  function hush(freq, q, vol, dur) {
+    if (muted || !ensure()) return;
+    const t = ctx.currentTime, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq * (0.9 + Math.random() * 0.2); f.Q.value = q;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(sfxBus);
+    src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.02);
+  }
+
   function scheduleStep(i, t) {
     const part = FORM[Math.floor(i / 64) % FORM.length], T = TUNES[part.tune], pass = Math.floor(i / (64 * FORM.length));
     const at = i % 64, bar = at >> 3, pos = at % 8, name = T.chords[bar], chord = CHORDS[name];
@@ -160,6 +170,17 @@ const Sound = (() => {
     nooo() { blip(330, 1.3, 0.12, 'sawtooth', 70); },
     pop() { blip(180, 0.09, 0.2, 'square', 900); setTimeout(() => blip(1200, 0.2, 0.07, 'triangle', 300), 80); },
     talk() { blip([294, 330, 294, 262][Math.floor(Math.random() * 4)], 0.055, 0.07, 'triangle'); },   // a few close notes, so it sounds like one voice
+
+    rustle() { hush(1900, 0.7, 0.05, 0.22); },
+    splash(k) { hush(900, 0.5, 0.08 * (k || 1), 0.3); blip(420, 0.09, 0.04 * (k || 1), 'triangle', 700); },
+    thud() { blip(150, 0.12, 0.1, 'triangle', 80); },
+    clack() { blip(900, 0.03, 0.05); setTimeout(() => blip(760, 0.03, 0.05), 90); },
+
+    // walking up to things: leaves, water, a coconut landing, claws
+    rustle() { hush(1900, 0.7, 0.05, 0.22); },
+    splash(k) { hush(900, 0.5, 0.07 * (k || 1), 0.3); blip(420, 0.09, 0.04 * (k || 1), 'triangle', 700); },
+    thud() { blip(150, 0.12, 0.1, 'triangle', 80); },
+    clack() { blip(900, 0.03, 0.05); setTimeout(() => blip(760, 0.03, 0.05), 90); },
 
     // a soft noise tick; sand is duller than grass
     step(surface) {

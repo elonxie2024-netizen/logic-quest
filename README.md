@@ -24,6 +24,7 @@ Or download the repo and open `index.html` in a browser. There is nothing to ins
 - Title screen with a main menu, settings and credits placeholder
 - A walkable island with a natural coastline, groves of trees, rocks, bushes and a beach
 - Animated water, foam, swaying trees and grass, footsteps, dust and footprints
+- Ordinary things react when you walk up and press E: trees, palms, rocks, bushes and the water's edge
 - After the third puzzle X pulls in his boat, and Puff jumps out of it and stands in the way: a fight where the sign and the wording push you toward the wrong operation. Puff starts with 3 clouds; a right answer pops one off, a wrong one adds one. None left and you win; at 6 it blocks the boat and dances, and you can try again. Winning earns its sign and 10 coins, winning without a mistake 10 more, once each; losing costs nothing.
 - Sailing away ends the prototype with "To be continued"; Continue puts you back on the island.
 - Three puzzles, one after another: a shell rock (addition), a tide pool (subtraction) and coconut palms (multiplication, multiple choice). Each unlocks a page in the scroll. X comments if you look too early or come back later.
@@ -51,6 +52,7 @@ js/sprites.js     player and tree/rock/bush sprites
 js/options.js     in-game options: scroll, inventory, map, controls, settings
 js/puzzle.js      every look-closer problem as data, and the engine that plays them
 js/talk.js        what X says when you talk to him, revisit a solved spot, or look at one too early
+js/reactions.js   what trees, rocks, bushes and the water do when you press E next to them
 js/voyage.js      leaving the island: X's boat, the scene at the water and the ride into the fog
 js/encounter.js   the fight with Puff: questions, rules, rewards and rematches
 js/monster.js     everything Puff looks like, plus the coins

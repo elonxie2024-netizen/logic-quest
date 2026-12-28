@@ -25,7 +25,7 @@ const Save = (() => {
       x: Math.round(at.x), y: Math.round(at.y),
       flags: { scroll: F.scroll, menuUnlocked: F.menuUnlocked || !!Game.progress.solved.shells, introDone: true, boatShown: foe === 2, foe, fought: F.fought },
       solved: Game.progress.solved, entries: Game.progress.entries, items: Game.progress.items,
-      money: Game.progress.money, best: Game.progress.best, notes: Game.progress.notes,
+      money: Game.progress.money, best: Game.progress.best, notes: Game.progress.notes, seen: Game.progress.seen,
     };
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { return false; }
     flash = 1.6;
