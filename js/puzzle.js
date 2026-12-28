@@ -178,6 +178,7 @@ const Problems = (() => {
 
   const DEFS = {
     shells: {
+      gives: { entry: 'addition' },
       needs: null, prompt: 'E: Look closer',
       picture: closeup,
       intro: [
@@ -198,12 +199,12 @@ const Problems = (() => {
         yield D.say(45, 'X', 'happy', 'Good. Now take this scroll.');
         yield D.hide();
         yield D.overlay(null);
-        yield D.call(() => complete('shells', { entry: 'addition' }));
+        yield D.call(() => complete('shells'));
         yield D.call(() => { if (Game.actors.x) Game.actors.x.paper = false; });
         yield D.itemGet({ name: 'Scroll', sprite: ItemGet.blankSprite() });
         yield D.overlay(null);
         yield D.say(46, 'X', 'normal', 'It stores all your knowledge, so you can always check it.');
-        yield D.call(() => { Options.setHighlight(true); Guide.arm(); });                  // the corner button starts flashing now
+        yield D.call(() => { nudge(); Guide.arm(); });                                    // the corner button starts flashing now
         yield D.sayPassive(47, 'X', 'happy', 'Click the options button in the upper left corner.');
         yield D.waitOptions();
         yield D.guide();                                                 // X narrates the menu while you try it
@@ -211,6 +212,7 @@ const Problems = (() => {
       },
     },
     tide: {
+      gives: { entry: 'subtraction', item: 'starfish' },
       needs: 'shells', prompt: 'E: Look closer',
       picture: calmTide(5), early: calmTide(8),
       * scene(D) {
@@ -235,16 +237,17 @@ const Problems = (() => {
         yield D.say(85, 'X', 'happy', 'Good. 8 take away 3 leaves 5.');
         yield D.hide();
         yield D.overlay(null);
-        yield D.call(() => complete('tide', { entry: 'subtraction', item: 'starfish' }));
+        yield D.call(() => complete('tide'));
         yield D.itemGet({ name: 'Starfish', sprite: Content.sprite('starfish') });
         yield D.overlay(null);
         yield D.say(86, 'X', 'happy', 'That one washed back in. Keep it, it goes in your inventory.');
         yield D.say(87, 'X', 'normal', "I've started a page about it in your scroll. I left the rest for you to fill in.");
-        yield D.call(() => Options.setHighlight(true));
+        yield D.call(nudge);
         yield D.hide();
       },
     },
     palms: {
+      gives: { entry: 'multiplication', item: 'coconut' },
       needs: 'tide', prompt: 'E: Look closer', reach: 30,
       picture: palmCloseup,
       intro: [
@@ -263,21 +266,28 @@ const Problems = (() => {
         yield D.say(177, 'X', 'normal', "That's 3 groups of 4. When every group is the same size, there's a shorter way to write it: {{3 * 4}}.");
         yield D.hide();
         yield D.overlay(null);
-        yield D.call(() => complete('palms', { entry: 'multiplication', item: 'coconut' }));
+        yield D.call(() => complete('palms'));
         yield D.itemGet({ name: 'Coconut', sprite: Content.sprite('coconut') });
         yield D.overlay(null);
         yield D.say(178, 'X', 'happy', 'This one was on the ground. It goes in your inventory.');
         yield D.say(179, 'X', 'normal', "There's a new page in your scroll, too.");
-        yield D.call(() => Options.setHighlight(true));
+        yield D.call(nudge);
         yield D.say(180, 'X', 'normal', "Come and find me at the shore when you're done here.");
         yield D.hide();
       },
     },
   };
 
+  // A right answer counts from the moment you give it, but X hands things over a few lines later. owed: solved, not handed
+  // over yet; unseen: the options button still has to glow about it. settle() catches up when a scene is cut short.
+  let owed = null, unseen = false;
+  function nudge() { unseen = false; Options.setHighlight(true); }
+  function settle() { if (owed) complete(owed); }
+
   // mark a problem solved and hand over what it gives
-  function complete(id, gives) {
-    const P = Game.progress;
+  function complete(id) {
+    const P = Game.progress, gives = DEFS[id].gives;
+    if (owed === id) owed = null;
     P.solved[id] = true;
     if (gives.entry && !P.entries.includes(gives.entry)) { P.entries.push(gives.entry); Game.flags.scroll = true; }
     if (gives.item && !P.items.includes(gives.item)) P.items.push(gives.item);
@@ -294,6 +304,11 @@ const Problems = (() => {
     if (Game.progress.solved[id]) return Talk.revisit(id, d.picture);   // already solved: X just comments
     if (d.needs && !Game.progress.solved[d.needs]) return Talk.tooEarly(id, d.early || d.picture);   // not unlocked yet: X steers you away
     return {
+      finalState() {
+        settle();
+        if (Game.progress.solved.shells) Game.flags.menuUnlocked = true;    // you have the scroll, so the menu can't still be all question marks
+        if (unseen) nudge();
+      },
       run: function* (D) {
         if (d.scene) yield* d.scene(D);
         else yield D.overlay(d.picture);
@@ -308,6 +323,7 @@ const Problems = (() => {
           const [wn, wf, wt] = d.wrong(n);
           yield D.say(wn, 'X', wf, wt);
         }
+        Game.progress.solved[id] = true; owed = id; unseen = true;
         yield* d.reward(D);
       },
     };
@@ -343,5 +359,5 @@ const Problems = (() => {
     return false;
   }
 
-  return { defs: DEFS, available, player, complete, drawObject, closeup };
+  return { defs: DEFS, available, player, settle, reset() { owed = null; unseen = false; }, drawObject, closeup };
 })();

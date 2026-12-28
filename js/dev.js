@@ -49,12 +49,12 @@ const Dev = (() => {
     P.money = (on.beat ? 10 : 0) + (on.perfect ? 10 : 0);
     P.best = on.beat ? { puff: on.perfect ? 2 : 1 } : {};
     F.introDone = on.intro; F.scroll = F.menuUnlocked = on.shells;
-    F.foe = on.beat ? 2 : on.met ? 1 : 0; F.boatShown = on.beat;
+    F.foe = on.beat ? 2 : on.met ? 1 : 0; F.boatShown = on.beat; F.fought = on.met;
     replay = !on.intro;
 
     Options.setHighlight(false);
     Game.setPose(null); Game.tiltView(0); Game.clearKeys();
-    Voyage.reset(); Encounter.reset(); Talk.reset();
+    Voyage.reset(); Encounter.reset(); Talk.reset(); Problems.reset();
     Voyage.restore(); Encounter.stand();
     if (on.intro) { const s = Game.xHome(); Game.showActor('x', s.x, s.y, 0); } else delete Game.actors.x;
     const at = Game.findStand(Game.p.x, Game.p.y);

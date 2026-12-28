@@ -99,7 +99,7 @@ const Options = (() => {
       case 'inventory': Sound.select(); goto('inventory'); break;
       case 'map': Sound.select(); goto('map'); break;
       case 'settings': Sound.select(); goto('settings'); sel = 0; break;
-      case 'menu': Sound.select(); Save.write(); close(); App.toMenu(); break;
+      case 'menu': Sound.select(); Save.keep(); close(); App.toMenu(); break;
       case 'sound': Settings.toggleSound(); Sound.toggle(); break;
       case 'eq': Settings.cycleEq(1); Sound.toggle(); break;
       case 'back': back(); break;

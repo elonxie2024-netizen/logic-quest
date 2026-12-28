@@ -111,7 +111,9 @@ const Talk = (() => {
   }
 
   function chat() {
+    let shells = null;                                                 // the shell puzzle, once he has led you to it
     return {
+      finalState() { if (shells) shells.finalState(); },
       run: function* (D) {
         const state = situation();
         if (state === lastState && repeats < POOLS.again.lines.length) repeats++; else { lastState = state; repeats = 0; }
@@ -129,7 +131,8 @@ const Talk = (() => {
           yield D.call(() => Game.facePlayer(2));
           yield D.wait(0.25);
           lastState = null;
-          yield* Problems.player('shells').run(D);
+          shells = Problems.player('shells');
+          yield* shells.run(D);
         }
       },
     };

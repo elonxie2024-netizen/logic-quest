@@ -87,6 +87,8 @@ const Cutscene = (() => {
     Game.setPose(null);
     if (Game.actors.x) Game.actors.x.paper = false;      // in case the scene was skipped while he held the page
     if (def && def.finalState) def.finalState(scene, Game);
+    const at = Game.findStand(Game.p.x, Game.p.y);       // a scene walks you through things; never leave you stuck inside one
+    Game.p.x = at.x; Game.p.y = at.y;
   }
 
   return {
@@ -106,6 +108,7 @@ const Cutscene = (() => {
     skip() { if (active) finish(); },
     stop() { active = false; gen = null; task = null; fade = 0; overlay = null; ItemGet.cancel(); Guide.reset(); Dialogue.hide(); },
     isActive: () => active,
+    startedAt: () => scene.player,                       // where you stood when the scene began
     draw(g, t) {
       if (fade > 0) { g.fillStyle = 'rgba(0,0,0,' + fade.toFixed(3) + ')'; g.fillRect(0, 0, 320, 180); }
       if (!active) return;

@@ -141,6 +141,7 @@ const Encounter = (() => {
 
   // the step for a scene: resolves to true if you won
   function* fight(D, intro) {
+    Game.flags.fought = true;
     yield D.hide();
     yield D.fade(1, 0.3);
     F = { hits: 0, wrong: 0, pulled: 0, drift: 0, lost: null, clock: 0, t: 0, black: 1, hurt: 0, typed: '', sign: '-', used: [], ops: [], told: {}, intro: intro.slice(), q: null, won: false, gain: null };
@@ -316,11 +317,12 @@ const Encounter = (() => {
   // walking up to it after a loss
   function again() {
     armed = false;
+    const first = !Game.flags.fought;                                    // you skipped the scene where it challenges you
     return {
       finalState: Voyage.settle,
       run: function* (D) {
         yield D.wait(0.15);
-        if (yield* fight(D, RETRY)) yield* Voyage.boatTalk(D, true);
+        if (yield* fight(D, first ? INTRO : RETRY)) yield* Voyage.boatTalk(D, true);
       },
     };
   }
@@ -344,7 +346,7 @@ const Encounter = (() => {
 
   return {
     init: wire, fight, again, visit, leap, drawWorld, INTRO,
-    fighting: () => !!F,
+    fighting: () => !!F && !F.won && !['board', 'lost', 'out'].includes(F.mode),    // still undecided, so there is something to run from
     end() { F = null; },
     at: () => at,
     distance: (p) => (at && Game.flags.foe ? Math.hypot(p.x - at.x, p.y - at.y) : 1e9),

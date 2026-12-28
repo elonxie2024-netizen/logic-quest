@@ -1,5 +1,6 @@
 // Saving: the game saves itself every few seconds, whenever a scene ends and when you leave to the title screen
-// or close the tab. It never saves in the middle of a scene, so a save is always at a calm moment.
+// or close the tab. Leaving in the middle of a scene keeps everything you had earned by then, and puts you back
+// where you stood when the scene began.
 const Save = (() => {
   const KEY = 'logicquest.save';
   const VERSION = 1;
@@ -7,12 +8,22 @@ const Save = (() => {
 
   function canSave() { return Game.isActive() && Game.flags.introDone && !Cutscene.isActive(); }
 
-  function write() {
-    if (!canSave()) return false;
+  function write() { return canSave() && store(Game.p); }
+
+  // you're leaving, maybe in the middle of a scene (the opening has nothing to keep yet)
+  function keep() {
+    if (!Cutscene.isActive()) return write();
+    if (!Game.isActive() || !Game.flags.introDone) return false;
+    Problems.settle();
+    return store(Cutscene.startedAt());
+  }
+
+  function store(at) {
+    const F = Game.flags, foe = F.foe || (F.fought ? 1 : 0);          // once the fight has begun, Puff is on the beach
     const data = {
       v: VERSION,
-      x: Math.round(Game.p.x), y: Math.round(Game.p.y),
-      flags: { scroll: Game.flags.scroll, menuUnlocked: Game.flags.menuUnlocked, introDone: true, boatShown: Game.flags.boatShown, foe: Game.flags.foe },
+      x: Math.round(at.x), y: Math.round(at.y),
+      flags: { scroll: F.scroll, menuUnlocked: F.menuUnlocked || !!Game.progress.solved.shells, introDone: true, boatShown: foe === 2, foe, fought: F.fought },
       solved: Game.progress.solved, entries: Game.progress.entries, items: Game.progress.items,
       money: Game.progress.money, best: Game.progress.best, notes: Game.progress.notes,
     };
@@ -47,8 +58,8 @@ const Save = (() => {
     g.globalAlpha = 1;
   }
 
-  addEventListener('beforeunload', write);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) write(); });
+  addEventListener('beforeunload', keep);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
 
-  return { write, read, has, clear, tick, draw };
+  return { write, keep, read, has, clear, tick, draw };
 })();
