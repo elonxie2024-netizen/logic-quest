@@ -185,7 +185,9 @@ const Voyage = (() => {
       finalState: settle,
       run: function* (D) {
         const d = dock(), X = Game.actors.x;
-        yield D.say(190, 'X', 'normal', "That's all three. I think you're ready.");
+        // he asked you to finish the notes (91), so he notices if you didn't
+        if (Notes.unfinished() >= 0) yield D.say(192, 'X', 'normal', "That's all three. Your notes aren't finished, but I think you're ready.");
+        else yield D.say(190, 'X', 'normal', "That's all three. I think you're ready.");
         yield D.say(191, 'X', 'normal', "Come with me. There's something I want to show you.");
         yield D.hide();
         Game.tiltView(40);

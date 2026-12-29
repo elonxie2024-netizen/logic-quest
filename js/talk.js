@@ -2,13 +2,15 @@
 //  - revisit(id): look closer at a spot you already solved, X pops in with a line from that spot's pool
 //  - chat(): press E next to X, he recaps what you did and points at what's next
 // Every line has a number so it can be replaced with ?lines, like the rest of the dialogue.
-// Pools are [face, text] and each pool starts at its own number.
+// Pools are [face, text] and each pool starts at its own number. A line can have a stand-in, { when, line: [number, face, text] },
+// for when it wouldn't be true (yet, or any more).
 const Talk = (() => {
   const POOLS = {
     // revisiting solved spots (100s)
     revisit_shells: { base: 100, lines: [
       ['happy', 'Seven shells. Nice job on this one.'],
-      ['normal', 'Still seven. Shells do not wander off, which is more than I can say for starfish.'],
+      ['normal', 'Still seven. Shells do not wander off, which is more than I can say for starfish.',
+        { when: () => !Game.progress.solved.tide, line: [104, 'normal', 'Still seven. Shells do not wander off. I checked.'] }],
       ['happy', 'You remembered to add both colours. That is the logical thing to do.'],
       ['normal', 'I never get tired of a rock with a good count on it.'],
     ] },
@@ -49,7 +51,8 @@ const Talk = (() => {
       ['happy', 'Good work with the shells. Have a look in the tide pool.'],
     ] },
     chat_tide: { base: 134, lines: [
-      ['happy', 'You took 3 away from 8 and brought a starfish home. Next, have a look up at the three palm trees.'],
+      ['happy', 'You took 3 away from 8 and brought a starfish home. Next, have a look up at the three palm trees.',
+        { when: () => Bag.starBack(), line: [136, 'happy', 'You took 3 away from 8, and then put one back. Next, have a look up at the three palm trees.'] }],
       ['normal', 'Addition and subtraction are both on your scroll. The three palm trees are next.'],
     ] },
     chat_done: { base: 140, lines: [
@@ -80,7 +83,8 @@ const Talk = (() => {
     let i = Math.floor(Math.random() * P.lines.length);
     if (P.lines.length > 1 && i === lastPick[pool]) i = (i + 1) % P.lines.length;
     lastPick[pool] = i;
-    return [P.base + i, P.lines[i][0], P.lines[i][1]];
+    const [face, text, other] = P.lines[i];
+    return other && other.when() ? other.line : [P.base + i, face, text];
   }
 
   // look at a spot you have already solved: the picture, then a line from X

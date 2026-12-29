@@ -13,7 +13,7 @@ const Problems = (() => {
     }
   }
 
-  // a scallop shell, 13x11; 'blue' = white with blue dots, 'red' = red with darker ridges
+  // a scallop shell, 13x11; 'blue' = light blue with darker dots, 'red' = red with darker ridges
   function makeShell(kind) {
     const c = document.createElement('canvas');
     c.width = 15; c.height = 13;
@@ -23,13 +23,13 @@ const Problems = (() => {
       if (y <= 6) return (dx / 6.2) ** 2 + (dy / 5.2) ** 2 <= 1;
       return y <= 9 && Math.abs(dx) <= (10 - y) * 1.5;
     };
-    const base = kind === 'blue' ? '#f4f7ff' : '#e0453d';
+    const base = kind === 'blue' ? '#8cc6ff' : '#e0453d';
     for (let y = 0; y < 11; y++) {
       for (let x = 0; x < 13; x++) {
         if (!inside(x, y)) continue;
         let col = base;
         if (kind === 'blue') {
-          if (x % 3 === 0 && y % 3 === 1 && y > 1 && y < 8 && Math.abs(x - 6) < 5) col = '#3b6fe0';
+          if (x % 3 === 0 && y % 3 === 1 && y > 1 && y < 8 && Math.abs(x - 6) < 5) col = '#2a5fd0';
         } else {
           const ang = Math.round((x - 6) * 10 / Math.max(1, 10 - y));
           if (ang % 3 === 0 && y < 9) col = '#a82a2a';
@@ -42,7 +42,7 @@ const Problems = (() => {
     // outline
     const id = g.getImageData(0, 0, 15, 13).data;
     const solid = (x, y) => x >= 0 && y >= 0 && x < 15 && y < 13 && id[(y * 15 + x) * 4 + 3] > 0;
-    g.fillStyle = kind === 'blue' ? '#5a6aa0' : '#6b1c1c';
+    g.fillStyle = kind === 'blue' ? '#1f3f8c' : '#6b1c1c';
     for (let y = 0; y < 13; y++) {
       for (let x = 0; x < 15; x++) {
         if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) g.fillRect(x, y, 1, 1);
@@ -365,9 +365,9 @@ const Problems = (() => {
       return false;
     }
     if (o.special === 'shells') {
-      g.fillStyle = '#f4f7ff';
+      g.fillStyle = '#8cc6ff';
       for (const [dx, dy] of [[-5, -7], [0, -9], [4, -6]]) g.fillRect(rx + dx, ry + dy, 2, 2);
-      g.fillStyle = '#3b6fe0';
+      g.fillStyle = '#2a5fd0';
       for (const [dx, dy] of [[-5, -7], [0, -9], [4, -6]]) g.fillRect(rx + dx, ry + dy, 1, 1);
       g.fillStyle = '#e0453d';
       for (const [dx, dy] of [[-3, -5], [2, -7], [5, -4], [-1, -4]]) g.fillRect(rx + dx, ry + dy, 2, 2);

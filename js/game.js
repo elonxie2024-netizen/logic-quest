@@ -257,6 +257,9 @@ const Game = (() => {
     addEventListener('blur', () => { keys = {}; });
   }
 
+  // everything is solved and X has something to show you: the arrow points at him
+  const xCalls = () => !!progress.solved.palms && !flags.foe && !!actors.x;
+
   function update(dt) {
     if (Cutscene.isActive()) Cutscene.update(dt);
     const locked = Cutscene.isActive(); // during a scene the player can't walk
@@ -273,7 +276,8 @@ const Game = (() => {
       if (flags.introDone && actors.x) {
         const dist = Math.hypot(p.x - actors.x.x, p.y - actors.x.y);
         if (dist > 60) Talk.reset();                                  // you walked off: asking again later is a fresh question
-        if (dist < 22 && dist < best) { nearX = actors.x; nearSpot = null; best = dist; }
+        // while the arrow is on him he comes before a puzzle spot that happens to be nearer
+        if (dist < 22 && (dist < best || xCalls())) { nearX = actors.x; nearSpot = null; best = dist; }
       }
       if (Voyage.distance(p) < Math.min(28, best)) { nearBoat = true; nearSpot = null; nearX = null; best = Voyage.distance(p); }
       if (Encounter.distance(p) < Math.min(20, best)) { nearFoe = true; nearBoat = false; nearSpot = null; nearX = null; }
@@ -453,7 +457,7 @@ const Game = (() => {
     if (!Cutscene.isActive()) {
       const targets = World.objects.filter((o) => o.special && o !== nearSpot && Problems.available(o.special)).map((o) => ({ x: o.x, y: o.y, lift: o.type === 'palm' ? 45 : 24 }));
       if (flags.foe === 1 && Encounter.at() && !nearFoe) targets.push({ x: Encounter.at().x, y: Encounter.at().y, lift: 36 });   // Puff is still in front of the boat
-      if (progress.solved.palms && !flags.foe && actors.x && !nearX) targets.push({ x: actors.x.x, y: actors.x.y, lift: 30 });           // everything is solved: X has something to show you
+      if (xCalls() && !nearX) targets.push({ x: actors.x.x, y: actors.x.y, lift: 30 });           // everything is solved: X has something to show you
       for (const o of targets) {
         const x = Math.round(o.x) - cx, y = Math.round(o.y) - cy - o.lift;
         const ax = Math.max(12, Math.min(VW - 12, x)), below = o.y - cy < 44;   // below: too high up for the arrow to fit over it
