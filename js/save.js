@@ -52,7 +52,7 @@ const Save = (() => {
   }
 
   function draw(g) {
-    if (flash <= 0) return;
+    if (flash <= 0 || Cutscene.isActive() || Options.isOpen()) return;        // it would sit on the edge of the box or panel down there
     g.globalAlpha = Math.min(1, flash * 2);
     PixelFont.draw(g, 'Saved', 316, 171, { align: 'right', color: '#ffffff', shadow: '#0a0e26', so: 1, scale: 0.75 });
     g.globalAlpha = 1;

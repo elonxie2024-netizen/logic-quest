@@ -312,7 +312,7 @@ const Options = (() => {
       const ccx = mx + iw - cr - 8 + 0.5, ccy = my + ih - cr - 8 + 0.5, lr = cr + 4;
       const lab = (s, lx, ly) => PixelFont.draw(g, s, Math.round(lx), Math.round(ly), { align: 'center', color: '#3b2614', scale: 0.75 });
       if (!guided) { lab('N', ccx, ccy - lr - 3); lab('S', ccx, ccy + lr - 3); lab('W', ccx - lr, ccy - 3); lab('E', ccx + lr, ccy - 3); }
-      if (!guided) PixelFont.draw(g, 'Esc: back', W / 2, fy + fh + 4, hint);
+      if (!guided) PixelFont.draw(g, 'Esc: back', W / 2, fy + fh + 2, hint);
       return;
     }
 

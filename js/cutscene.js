@@ -127,7 +127,8 @@ const Cutscene = (() => {
       if (!active) return;
       if (overlay) overlay(g, t);
       Dialogue.draw(g, t);
-      PixelFont.draw(g, Encounter.fighting() || Bag.lifting() ? 'Esc: options' : Cutscene.leaving() ? 'Esc: options / leave' : 'Esc: options / skip', 317, 4, { align: 'right', color: '#c4c8d2', shadow: '#0a0e26', so: 1 });
+      if (Options.isOpen()) return;                      // the menu has its own hints
+      PixelFont.draw(g, Encounter.fighting() || Bag.lifting() ? 'Esc: options' : Cutscene.leaving() ? 'Esc: options / leave' : 'Esc: options / skip', 317, 4, { align: 'right', color: '#ffffff', outline: '#0a0e26' });
     },
   };
 })();

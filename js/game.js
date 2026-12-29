@@ -476,20 +476,20 @@ const Game = (() => {
     }
     if (nearSpot) {
       const ry = Math.round(nearSpot.y) - cy - (nearSpot.type === 'palm' ? 45 : 24) + (Math.floor(t * 3) % 2);
-      PixelFont.draw(g, Problems.defs[nearSpot.special].prompt, Math.round(nearSpot.x) - cx, ry, { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
+      PixelFont.draw(g, Problems.defs[nearSpot.special].prompt, Math.round(nearSpot.x) - cx, ry, { align: 'center', color: '#ffffff', outline: '#0a0e26' });
     }
-    if (nearNut) PixelFont.draw(g, 'E: Pick up', Math.round(progress.nut.x) - cx, Math.round(progress.nut.y) - cy - 20 + (Math.floor(t * 3) % 2), { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
+    if (nearNut) PixelFont.draw(g, 'E: Pick up', Math.round(progress.nut.x) - cx, Math.round(progress.nut.y) - cy - 20 + (Math.floor(t * 3) % 2), { align: 'center', color: '#ffffff', outline: '#0a0e26' });
     if (nearBoat) {
       const b = Voyage.boat();
-      PixelFont.draw(g, 'E: Get in', Math.round(b.x) - cx, Math.round(b.y) - cy + 8 + (Math.floor(t * 3) % 2), { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
+      PixelFont.draw(g, 'E: Get in', Math.round(b.x) - cx, Math.round(b.y) - cy + 8 + (Math.floor(t * 3) % 2), { align: 'center', color: '#ffffff', outline: '#0a0e26' });
     }
     if (nearFoe && !Cutscene.isActive()) {
       const f = Encounter.at();
-      PixelFont.draw(g, 'E: Talk', Math.round(f.x) - cx, Math.round(f.y) - cy - (flags.foe === 2 ? 22 : 38) + (Math.floor(t * 3) % 2), { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
+      PixelFont.draw(g, 'E: Talk', Math.round(f.x) - cx, Math.round(f.y) - cy - (flags.foe === 2 ? 22 : 38) + (Math.floor(t * 3) % 2), { align: 'center', color: '#ffffff', outline: '#0a0e26' });
     }
     if (nearX) {
       const ry = Math.round(nearX.y) - cy - 34 + (Math.floor(t * 3) % 2);
-      PixelFont.draw(g, 'E: Talk', Math.round(nearX.x) - cx, ry, { align: 'center', color: '#ffffff', shadow: '#0a0e26', so: 1 });
+      PixelFont.draw(g, 'E: Talk', Math.round(nearX.x) - cx, ry, { align: 'center', color: '#ffffff', outline: '#0a0e26' });
     }
   }
 

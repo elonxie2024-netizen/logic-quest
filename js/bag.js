@@ -481,8 +481,8 @@ const Bag = (() => {
     g.drawImage(nut, Math.round(hx - 27), Math.round(hy - 40), 56, 52);
     limb(g, [[hx - 9, hy + 5, 5, hx + 11, hy + 5, 5]], '#f5c9a0', '#ffe0c2');
     if (L.over) for (let i = 0; i < 10; i++) { const q = i / 10 * Math.PI * 2, d = 34 + L.over * 22; if (L.over < 1.4) { g.fillStyle = i % 2 ? '#ffd23f' : '#ffffff'; g.fillRect(Math.round(hx + Math.cos(q) * d), Math.round(hy - 14 + Math.sin(q) * d), 3, 3); } }
-    UI.frame(g, 128, 6, 64, 22);
-    PixelFont.draw(g, L.n + '/' + CURLS, 160, 12, { align: 'center', color: L.over ? '#ffd23f' : '#ffffff', shadow: '#0a0e26', so: 1.5, scale: 1.5 });
+    UI.frame(g, 26, 6, 64, 22);                             // clear of the coconut at the top
+    PixelFont.draw(g, L.n + '/' + CURLS, 58, 12, { align: 'center', color: L.over ? '#ffd23f' : '#ffffff', shadow: '#0a0e26', so: 1.5, scale: 1.5 });
     if (!L.over) PixelFont.draw(g, 'Tap Space or click, fast', 160, 168, { align: 'center', color: '#ffffff', shadow: '#5b3818', so: 1 });
   }
 
@@ -557,8 +557,7 @@ const Bag = (() => {
 
   return {
     init, open, key, move, down, shut, drawThought, drawMenu, things, drawPlayer, nutAt, pickUp, layOut, find, clear,
-    isOpen: () => !!m, thinking: () => !!(m && m.text), current: () => m && m.id,
-    can: (id) => !!MENUS[id],
+    isOpen: () => !!m, thinking: () => !!(m && m.text),
     lifting: () => !!L,
     // the sixth starfish: back in the pool, once it has landed
     starBack: () => !!F().starBack && !(fly && fly.id === 'starfish'),

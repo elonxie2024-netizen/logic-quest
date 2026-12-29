@@ -88,7 +88,7 @@ const PixelFont = (() => {
     }
   }
 
-  // opts: scale, color, rows (7 colors, top to bottom), shadow (color), so (shadow offset px), align
+  // opts: scale, color, rows (7 colors, top to bottom), shadow (color), so (shadow offset px), align, outline (color, all the way round)
   function draw(ctx, str, x, y, opts) {
     const o = opts || {};
     const s = o.scale || 1;
@@ -96,6 +96,7 @@ const PixelFont = (() => {
     const w = measure(str, s);
     if (o.align === 'center') x = Math.round(x - w / 2);
     else if (o.align === 'right') x = Math.round(x - w);
+    if (o.outline) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) pass(ctx, str, x + dx, y + dy, s, o.outline, null);
     if (o.shadow) {
       const so = o.so === undefined ? s : o.so;
       pass(ctx, str, x + so, y + so, s, o.shadow, null);

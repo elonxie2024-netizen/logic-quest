@@ -9,7 +9,6 @@ const Menu = (() => {
   };
 
   let scene = 'press';
-  let stubTitle = '';
   let sel = 0;
   let rects = [];
   let canvas = null;
@@ -85,7 +84,6 @@ const Menu = (() => {
   function back() {
     if (scene === 'settings') { Sound.back(); go('menu'); sel = 2; }
     else if (scene === 'credits') { Sound.back(); go('menu'); sel = 3; }
-    else if (scene === 'stub') { Sound.back(); go('menu'); sel = 0; }
     else if (scene === 'confirm') { Sound.back(); go('menu'); sel = 0; }
   }
 
@@ -117,6 +115,7 @@ const Menu = (() => {
       } else if (k === 'Escape' || k === 'Backspace' || k === 'x' || k === 'X') back();
       else return;
       e.preventDefault();
+      if (!active) e.stopImmediatePropagation();         // this key started the game: it isn't also a press of E once you're there
     });
 
     const toCanvas = (e) => {
@@ -178,11 +177,6 @@ const Menu = (() => {
       frame(g, 80, 112, 160, 46);
       PixelFont.draw(g, 'Credits', W / 2, 120, { align: 'center', color: '#ffd23f' });
       PixelFont.draw(g, 'Coming soon', W / 2, 134, { align: 'center', color: '#ffffff' });
-      PixelFont.draw(g, 'Esc: back', W / 2, 146, { align: 'center', color: '#8a93c8' });
-    } else if (scene === 'stub') {
-      frame(g, 80, 112, 160, 46);
-      PixelFont.draw(g, stubTitle, W / 2, 120, { align: 'center', color: '#ffd23f' });
-      PixelFont.draw(g, 'Not built yet', W / 2, 134, { align: 'center', color: '#ffffff' });
       PixelFont.draw(g, 'Esc: back', W / 2, 146, { align: 'center', color: '#8a93c8' });
     }
 

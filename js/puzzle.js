@@ -385,5 +385,5 @@ const Problems = (() => {
     return false;
   }
 
-  return { defs: DEFS, available, player, settle, reset() { owed = null; unseen = false; }, drawObject, closeup };
+  return { defs: DEFS, available, player, settle, reset() { owed = null; unseen = false; }, drawObject };
 })();
