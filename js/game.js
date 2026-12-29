@@ -370,18 +370,6 @@ const Game = (() => {
     }
   }
 
-  // a small yellow triangle with a dark edge, (x, y) at the middle of it, nudged by bob along the way it points
-  function drawArrow(g, x, y, dir, bob) {
-    const side = dir === 'left' || dir === 'right', back = dir === 'left' || dir === 'up';
-    const px = (along, across, len, wide, col) => {            // along: 0 = the wide end .. 4 = the tip
-      const p = back ? 3 - along - len : along - 2;
-      g.fillStyle = col;
-      if (side) g.fillRect(x + bob + p, y + across, len, wide); else g.fillRect(x + across, y + bob + p + 2, wide, len);
-    };
-    for (let i = 0; i < 6; i++) px(i - 1, i - 5, 2, 11 - i * 2, '#0a0e26');
-    for (let i = 0; i < 5; i++) px(i, i - 4, 1, 9 - i * 2, i === 0 ? '#ffe98a' : '#ffd23f');
-  }
-
   function draw(g, t) {
     g.imageSmoothingEnabled = false;
     const cx = Math.round(cam.x), cy = Math.round(cam.y);
@@ -471,7 +459,7 @@ const Game = (() => {
         const ax = Math.max(12, Math.min(VW - 12, x)), below = o.y - cy < 44;   // below: too high up for the arrow to fit over it
         const ay = below ? Math.max(34, Math.round(o.y) - cy + 10) : Math.max(34, Math.min(VH - 14, y));                      // 34: clear of the options button
         const dir = x < ax ? 'left' : x > ax ? 'right' : below ? 'up' : 'down';
-        drawArrow(g, ax, ay, dir, Math.round(Math.sin(t * 4) * 2));
+        UI.arrow(g, ax, ay, dir, Math.round(Math.sin(t * 4) * 2));
       }
     }
     if (nearSpot) {

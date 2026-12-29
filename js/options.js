@@ -11,7 +11,8 @@ const Options = (() => {
   let canvas = null;
   let invT = null, invMsg = '', invHover = -1; // inventory: when X's line started typing, what it says, which item you point at
   let scrollPage = 0, pageRects = null;       // scroll: which entry is showing, and the clickable arrows
-  let highlight = false; // the corner button glows yellow until it is first opened
+  let highlight = false;                       // the corner button calls you until it is next opened: arrow, flashing, and a pop when it starts
+  let since = null, btnSize = 1;               // when that started (null: not drawn yet), and how big the button is right now
 
   const unlocked = () => !!Game.flags.menuUnlocked;
   const rootItems = () => [
@@ -38,7 +39,7 @@ const Options = (() => {
 
   function show(which) {
     open = true;
-    highlight = false;
+    highlight = false; since = null; btnSize = 1;
     screen = which || 'root';
     sel = 0;
     Game.clearKeys();
@@ -120,7 +121,7 @@ const Options = (() => {
     else if (it.id === 'eq') { Settings.cycleEq(dir); Sound.toggle(); }
   }
 
-  const inButton = (p) => p.x >= BTN.x && p.x < BTN.x + BTN.w && p.y >= BTN.y && p.y < BTN.y + BTN.h;
+  const inButton = (p) => { const b = btnRect(); return p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h; };
 
   function init(cv) {
     canvas = cv;
@@ -203,20 +204,33 @@ const Options = (() => {
     });
   }
 
+  // where the button is right now: it grows for a moment when it starts to call you
+  const btnRect = () => ({ x: BTN.x, y: BTN.y, w: BTN.w * btnSize, h: BTN.h * btnSize });
+
   function drawButton(g, t) {
+    let lit = false;
+    btnSize = 1;
+    if (highlight) {
+      if (since === null || t < since) since = t;
+      const a = UI.attention(t - since);
+      lit = a.lit; btnSize = a.size;
+      if (Guide.armed) {                                                 // the first time, X is waiting for you to open it: nothing else matters
+        g.fillStyle = 'rgba(10,14,38,' + (0.68 * Math.min(1, (t - since) / 0.3)).toFixed(3) + ')'; g.fillRect(0, 0, W, H);
+      }
+    }
+    g.save();
+    g.translate(BTN.x, BTN.y); g.scale(btnSize, btnSize);
     g.globalAlpha = hover || highlight ? 1 : 0.85;
-    const lit = highlight && Math.floor(t * 2) % 2 === 0;
-    const border = highlight ? (lit ? '#ffd23f' : '#fff3a0') : '#7d86bd';
-    g.fillStyle = 'rgba(10,14,38,0.45)';
-    g.fillRect(BTN.x + 2, BTN.y + 2, BTN.w, BTN.h);
-    g.fillStyle = border;
-    g.fillRect(BTN.x, BTN.y, BTN.w, BTN.h);
-    g.fillStyle = '#141b4a';
-    g.fillRect(BTN.x + 1, BTN.y + 1, BTN.w - 2, BTN.h - 2);
-    if (highlight) { g.fillStyle = border; g.fillRect(BTN.x + 1, BTN.y + 1, BTN.w - 2, 1); g.fillRect(BTN.x + 1, BTN.y + BTN.h - 2, BTN.w - 2, 1); g.fillRect(BTN.x + 1, BTN.y + 1, 1, BTN.h - 2); g.fillRect(BTN.x + BTN.w - 2, BTN.y + 1, 1, BTN.h - 2); } // thicker yellow border
-    g.fillStyle = hover || highlight ? '#ffd23f' : '#ffffff';
-    for (let i = 0; i < 3; i++) g.fillRect(BTN.x + 3, BTN.y + 3 + i * 3, 10, 1);
-    g.globalAlpha = 1;
+    g.fillStyle = highlight ? '#0a0e26' : 'rgba(10,14,38,0.45)';
+    if (highlight) g.fillRect(-1, -1, BTN.w + 2, BTN.h + 2);             // a dark edge, so the yellow stands out on sand
+    else g.fillRect(2, 2, BTN.w, BTN.h);
+    g.fillStyle = highlight ? '#ffd23f' : '#7d86bd';
+    g.fillRect(0, 0, BTN.w, BTN.h);
+    if (!lit) { g.fillStyle = '#141b4a'; g.fillRect(1, 1, BTN.w - 2, BTN.h - 2); }
+    g.fillStyle = lit ? '#141b4a' : hover || highlight ? '#ffd23f' : '#ffffff';
+    for (let i = 0; i < 3; i++) g.fillRect(3, 3 + i * 3, 10, 1);
+    g.restore();
+    if (highlight) UI.arrow(g, Math.round(BTN.x + BTN.w * btnSize) + 9, Math.round(BTN.y + BTN.h * btnSize / 2), 'left', Math.round(Math.sin(t * 4) * 2));
   }
 
   function draw(g, t) {
@@ -388,7 +402,7 @@ const Options = (() => {
   }
 
   return {
-    init, draw, show, close, isOpen: () => open, rootIds: () => rootItems().map((it) => it.id), inButton, setHighlight(v) { highlight = v; },
+    init, draw, show, close, isOpen: () => open, rootIds: () => rootItems().map((it) => it.id), inButton, setHighlight(v) { if (v !== highlight) { since = null; btnSize = 1; } highlight = v; },
     isGuided: () => Guide.active || Guide.armed,
     perform(id) { const i = items().findIndex((it) => it.id === id); if (i >= 0) { sel = i; activate(i, true); } },
   };

@@ -56,5 +56,25 @@ const UI = (() => {
     return { x, w, h, rects };
   }
 
-  return { frame, list };
+  // a small yellow triangle with a dark edge, (x, y) at the middle of it, nudged by bob along the way it points
+  function arrow(g, x, y, dir, bob) {
+    const side = dir === 'left' || dir === 'right', back = dir === 'left' || dir === 'up';
+    const px = (along, across, len, wide, col) => {            // along: 0 = the wide end .. 4 = the tip
+      const p = back ? 3 - along - len : along - 2;
+      g.fillStyle = col;
+      if (side) g.fillRect(x + bob + p, y + across, len, wide); else g.fillRect(x + across, y + bob + p + 2, wide, len);
+    };
+    for (let i = 0; i < 6; i++) px(i - 1, i - 5, 2, 11 - i * 2, '#0a0e26');
+    for (let i = 0; i < 5; i++) px(i, i - 4, 1, 9 - i * 2, i === 0 ? '#ffe98a' : '#ffd23f');
+  }
+
+  // Calling attention to something on screen, k seconds after it started: it jumps to double size and settles back,
+  // then keeps changing between lit and unlit, about once a second. Point UI.arrow at it as well.
+  const POP = 0.7;
+  const attention = (k) => ({
+    size: k >= POP ? 1 : 1 + Math.round(4 * (k < 0.15 ? k / 0.15 : k < 0.3 ? 1 : 1 - (k - 0.3) / (POP - 0.3))) / 4,
+    lit: k < POP || (k - POP) % 1 >= 0.5,
+  });
+
+  return { frame, list, arrow, attention };
 })();
