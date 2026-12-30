@@ -1,15 +1,25 @@
 // ============================================================================================
 //  WHAT THE PEOPLE AT THE DOCK SAY
 //
-//  Write each line between the quotes after its number. A line that still shows only its number
-//  hasn't been written yet. Up to about 120 characters fits; a line over 80 with more than one
-//  sentence is shown as two bubbles in a row.
+//  Write each line between the quotes after its number. Up to about 120 characters fits; a line
+//  over 80 with more than one sentence is shown as two bubbles in a row.
 //
 //  1 to 4: the pair talking to each other, in order. Odd is the first person, even the second.
 //          A conversation can be shorter: take a line out and it ends earlier.
 //  5 and 6: what you get when you press E. 5 is the first person, 6 is the second.
+//  7:       what the second person says if you press E again. After that they start over at 6.
 //  Keep the double quotes around a line. Inside it, use ' and never ".
 // ============================================================================================
+
+// The names you see while someone is talking to you: first person, second person
+const PORT_NAMES = {
+  401: ["Captain", "Tourist"],
+  411: ["Fisherman", "Friend"],
+  421: ["Sweeper", "Neighbor"],
+  431: ["Jeff", "Jake"],
+  441: ["Gatekeeper", "Traveler"],
+};
+
 const PORT_LINES = {
 
   // A. By the ferry with 3 of its 8 planks missing
@@ -29,11 +39,11 @@ const PORT_LINES = {
 
   // C. In front of a house
   421: "Ugh, there's always a mess over here.",      // sweeper
-  422: "It looks clean to me.",      // neighbour
+  422: "It looks clean to me.",      // neighbor
   423: "It was terrible, remember? A few months ago, when...",      // sweeper, cut off by the next line
-  424: "Can you stop telling that story?",      // neighbour
+  424: "Can you stop telling that story?",      // neighbor
   425: "Someone was tearing paper and scattering them everywhere. He looked a bit like you, but more annoying.",      // sweeper, to you
-  426: "He's been ranting every day, even though all the paper is cleaned up already.",      // neighbour, to you
+  426: "He's been ranting every day, even though all the paper is cleaned up already.",      // neighbor, to you
 
   // D. Behind the two market stalls: Jeff, then Jake. Their names are on their boards
   431: "My stall is better! The products are far superior to your ripoffs.",      // Jeff
@@ -44,14 +54,15 @@ const PORT_LINES = {
   436: "His goods are terrible.",      // Jake, to you
 
   // E. At the closed gate
-  441: "441",      // gatekeeper
-  442: "442",      // the one who wants through
-  443: "443",      // gatekeeper
-  444: "444",      // the one who wants through
-  445: "445",      // gatekeeper, to you
-  446: "446",      // the one who wants through, to you
+  441: "Sorry, the gate is closed.",      // gatekeeper
+  442: "But why?",      // traveler
+  443: "I don't know, don't ask me.",      // gatekeeper
+  444: "I'll just stay here.",      // traveler
+  445: "It's closed for now.",      // gatekeeper, to you
+  446: "I'm waiting very patiently.",      // traveler, to you
+  447: "VERY patiently.",      // traveler, if you press E again
 
   // Your own thoughts, when you try something that only works back on the island
-  451: "451",      // throwing the starfish back
-  452: "452",      // playing the practical joke on Puff
+  451: "The starfish wouldn't like it here.",      // throwing the starfish back
+  452: "The coconut wouldn't reach the island from here.",      // playing the practical joke on Puff
 };

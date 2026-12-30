@@ -1,7 +1,7 @@
 // Crowd: everybody at the dock. Five pairs who are busy talking to each other, and passers-by who are busy with everything else.
 //  - Nobody waits for you. Near a pair, their conversation runs by itself in bubbles; walk off and it stops, come back soon and
 //    it goes on where it was, come back later and it starts over. The words are in portlines.js.
-//  - E next to one of them gets a short line back: they turn and face you for it, then turn back. The conversation waits and carries on.
+//  - E next to one of them gets a short line back: they turn and face you for it, with their name on the bubble, then turn back. The conversation waits and carries on.
 //  - Nobody is in the way: you can walk through people, and the ones walking go round you.
 const Crowd = (() => {
   const HEAR = 64, LEAVE = 76, REACH = 23;               // where a conversation starts, where it stops, and where E works
@@ -34,11 +34,12 @@ const Crowd = (() => {
 
   let near = null, reply = null, clock = 0;              // near: the pair you're listening to; reply: { list, i, t, pair } while someone answers you
   function start() {
-    near = null; reply = null; clock = 0; heard = null;
+    near = null; reply = null; clock = 0; heard = null; more = 0;
     for (const p of PAIRS) { p.talk = [0, 1, 2, 3].flatMap((i) => said(p.n + i, i % 2 ? 'b' : 'a')); p.i = 0; p.t = 0; p.away = 0; p.rest = 0; p.sign = null; for (const l of p.talk) if (l.n === p.cut) { l.cut = true; l.rate = SLOW; l.dur = l.text.length / SLOW + 0.3; } }
   }
   const dist = (o) => Math.hypot(o.x - Game.p.x, (o.y - Game.p.y) * 1.15);
   const far = (p) => Math.min(dist(p.a), dist(p.b));
+  let more = 0;                                          // the number whoever answered last still has for you if you press again, or 0
   let heard = null;                                      // whoever answered last: no E over them until you've stepped away
   // who E would get an answer from
   function target() {
@@ -48,9 +49,10 @@ const Crowd = (() => {
   }
   function press() {
     const q = target(); if (!q) return false;
-    if (reply && reply.o === q.o) { if (reply.t < reply.list[reply.i].typed) reply.t = reply.list[reply.i].typed; return true; }
-    const list = said(q.pair.n + (q.k === 'a' ? 4 : 5), q.k); if (!list.length) return true;
-    reply = { list, i: 0, t: 0, pair: q.pair, o: q.o }; near = q.pair; heard = q.o; Sound.voice(0.6);
+    if (reply && reply.o === q.o) { if (reply.t < reply.list[reply.i].typed) { reply.t = reply.list[reply.i].typed; return true; } if (!more) return true; }
+    const again = heard === q.o && more, n = again || q.pair.n + (q.k === 'a' ? 4 : 5), list = said(n, q.k); if (!list.length) return true;
+    more = !again && q.k === 'b' && PORT_LINES[n + 1] !== undefined && n + 1 === q.pair.n + 6 ? n + 1 : 0;
+    reply = { list, i: 0, t: 0, pair: q.pair, o: q.o, name: PORT_NAMES[q.pair.n][q.k === 'a' ? 0 : 1] }; near = q.pair; heard = q.o; Sound.voice(0.6);
     return true;
   }
   // Jake's own name board goes up on his last line and comes down before they start again (port.js draws it)
@@ -70,7 +72,7 @@ const Crowd = (() => {
       if (reply.t > reply.list[reply.i].dur) { reply.i++; reply.t = 0; if (reply.i < reply.list.length) Sound.voice(0.6); }
       if (reply.i >= reply.list.length || far(reply.pair) > LEAVE) reply = null;
     }
-    if (heard && !reply && dist(heard) > REACH + 8) heard = null;
+    if (heard && !reply && dist(heard) > REACH + 8) { heard = null; more = 0; }
     let next = near && far(near) < LEAVE ? near : null;
     for (const p of PAIRS) if (!reply && far(p) < HEAR && (!next || far(p) < far(next) - 12)) next = p;
     if (next !== near) { if (near) near.away = 0; near = next; if (near && (near.away > FORGET || near.rest)) { near.i = 0; near.rest = near.sign ? FALL + 0.5 : 0; } if (near) near.t = -0.25; }
@@ -81,12 +83,12 @@ const Crowd = (() => {
     const l = near.talk[near.i];
     if (was <= 0 && near.t > 0) Sound.voice(0.6);
     if (l.n === SIGN && near.t > 0.45 && !near.sign) { near.sign = { t: 0 }; Sound.knock(); }
-    const more = near.talk[near.i + 1], pause = l.cut ? 0 : more && more.n === l.n ? 0.12 : GAP;
+    const next2 = near.talk[near.i + 1], pause = l.cut ? 0 : next2 && next2.n === l.n ? 0.12 : GAP;
     if (near.t > l.dur + pause) { near.t = 0; near.i++; if (near.i >= near.talk.length) { near.i = 0; near.rest = AGAIN; } else Sound.voice(0.6); }
   }
   // what's being said right now: { text, o, shown }, or null
   function speaking() {
-    if (reply) { const l = reply.list[reply.i]; return { n: l.n, text: l.text, o: reply.o, t: reply.t, dur: l.dur }; }
+    if (reply) { const l = reply.list[reply.i]; return { n: l.n, text: l.text, o: reply.o, t: reply.t, dur: l.dur, name: reply.name }; }
     if (!near || near.rest || near.t < 0) return null;
     const l = near.talk[near.i]; return l && near.t <= l.dur ? { n: l.n, text: l.text, o: near[l.who], t: near.t, dur: l.dur, rate: l.rate, cut: l.cut } : null;
   }
@@ -224,13 +226,13 @@ const Crowd = (() => {
   let box = null;                                        // where it is now: { x, y, w, h, below, key }. It keeps its side as long as that works
   const hits = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   function place(s, cx, cy) {
-    const lines = s.lines || (s.lines = wrap(s.text)), w = Math.max(...lines.map((l) => l.length)) * CW + 9, h = lines.length * 8 + 6, o = s.o, sx = Math.round(o.x) - cx, sy = Math.round(o.y) - cy, p = Game.p;
-    const you = { x: Math.round(p.x) - cx - 8, y: Math.round(p.y) - cy - 19, w: 16, h: 21 }, pair = PAIRS.find((q) => q.a === o || q.b === o), heads = [pair.a, pair.b].map((q) => ({ x: q.x - cx - 6, y: q.y - cy - 18, w: 12, h: 18 })), button = { x: 0, y: 0, w: 22, h: 20 }, names = pair.n === 431 ? [383, 448].map((x) => ({ x: x - 14 - cx, y: 95 - cy, w: 28, h: 15 })) : [];
+    const lines = s.lines || (s.lines = wrap(s.text)), tag = s.name ? PixelFont.measure(s.name, 1) + 10 : 0, up0 = tag ? 10 : 0, w = Math.max(tag + 10, Math.max(...lines.map((l) => l.length)) * CW + 9), h = lines.length * 8 + 6, o = s.o, sx = Math.round(o.x) - cx, sy = Math.round(o.y) - cy, p = Game.p;
+    const you = { x: Math.round(p.x) - cx - 8, y: Math.round(p.y) - cy - 19, w: 16, h: 21 }, pair = PAIRS.find((q) => q.a === o || q.b === o), heads = [pair.a, pair.b].map((q) => ({ x: q.x - cx - 6, y: q.y - cy - 18, w: 12, h: 18 })), button = { x: 0, y: 0, w: 22, h: 20 }, ferry = { x: 148 - cx, y: 181 - cy, w: 90, h: 48 }, names = pair.n === 431 ? [383, 448].map((x) => ({ x: x - 14 - cx, y: 95 - cy, w: 28, h: 15 })) : [];
     const spots = [];
     for (const [below, up] of [[false, 0], [false, 24], [true, 0]]) for (const dx of [0, -34, 34, -62, 62]) {
-      const x = Math.max(3, Math.min(317 - w, sx - w / 2 + dx)), y = below ? sy + (o.foot || 0) + 21 : sy - (o.top || 20) - 7 - h - up, r = { x: Math.round(x), y: Math.round(Math.max(3, Math.min(177 - h, y))), w, h, below };
+      const x = Math.max(3, Math.min(317 - w, sx - w / 2 + dx)), y = below ? sy + (o.foot || 0) + 21 + up0 : sy - (o.top || 20) - 7 - h - up, r = { x: Math.round(x), y: Math.round(Math.max(3 + up0, Math.min(177 - h, y))), w, h, below }, all = { x: r.x, y: r.y - up0, w, h: h + up0 };
       const reach = Math.abs(Math.max(r.x + 5, Math.min(r.x + w - 5, sx)) - sx);
-      r.bad = hits(r, you) * 3 + hits(r, button) * 4 + heads.reduce((n, q) => n + hits(r, q) * 2, 0) + names.reduce((n, q) => n + hits(r, q) * 0.6, 0) + Math.abs(r.y - y) * 3 + (below ? (pair.n === 401 ? 90 : 14) : 0) + (up ? 12 + hits({ x: sx - 2, y: sy - (o.top || 20) - 7 - up, w: 5, h: up }, you) : 0) + Math.abs(dx) * 0.3 + reach * 6 + (box && box.o === o && box.below === below && box.up === up && box.dx === dx ? -26 : 0);
+      r.bad = hits(all, you) * 3 + hits(all, button) * 4 + hits(all, ferry) * 0.5 + heads.reduce((n, q) => n + hits(all, q) * 2, 0) + names.reduce((n, q) => n + hits(r, q) * 0.6, 0) + Math.abs(r.y - y) * 3 + (below ? (pair.n === 401 ? 90 : 14) : 0) + (up ? 12 + hits({ x: sx - 2, y: sy - (o.top || 20) - 7 - up, w: 5, h: up }, you) : 0) + Math.abs(dx) * 0.3 + reach * 6 + (box && box.o === o && box.below === below && box.up === up && box.dx === dx ? -26 : 0);
       r.dx = dx; r.up = up; r.o = o; spots.push(r);
     }
     box = spots.sort((a, b) => a.bad - b.bad)[0];
@@ -247,18 +249,23 @@ const Crowd = (() => {
       const tx = Math.round(Math.max(b.x + 5, Math.min(b.x + b.w - 6, P.sx)));                         // the tail
       const L = 4 + b.up; for (let i = 0; i < L; i++) { const y = b.below ? b.y - i : b.y + b.h - 1 + i, w = Math.round(3 * (1 - i / L)); g.fillStyle = ink; g.fillRect(tx - w - 1, y, w * 2 + 3, 1); g.fillStyle = to; g.fillRect(tx - w, y, w * 2 + 1, 1); }
       g.fillStyle = ink; g.fillRect(tx, b.below ? b.y - L : b.y + b.h + L - 1, 1, 1);
+      if (s.name) {                                      // who's talking to you, the way the dialogue box shows it; on the other side if the tail is there
+        const w = PixelFont.measure(s.name, 1) + 10, x = b.below && tx < b.x + w + 8 ? b.x + b.w - w - 4 : b.x + 4;
+        tag = { x, y: b.y - 10, w, h: 11 }; UI.frame(g, x, b.y - 10, w, 11); PixelFont.draw(g, s.name, x + 5, b.y - 7, { color: '#ffd23f' });
+      }
       let n = Math.floor(s.t * (s.rate || TYPE));
       P.lines.forEach((l, i) => { PixelFont.draw(g, l.slice(0, Math.max(0, n)), b.x + 5, b.y + 4 + i * 8 + pop, { color: ink, scale: Z }); n -= l.length + 1; });
       if (NUMBERS && String(s.n) !== s.text) PixelFont.draw(g, String(s.n), b.x + b.w - 2, b.y - 5, { align: 'right', color: '#ffffff', outline: ink, scale: 0.5 });
       g.globalAlpha = 1;
     }
+    if (!s || !s.name) tag = null;
     badge = null;
-    if (q && q.o !== heard && !Game.busyPrompt()) {      // a small E at their feet, over the one person who'd answer
+    if (q && (q.o !== heard || more) && !Game.busyPrompt()) {      // a small E at their feet, over the one person who'd answer
       const x = Math.round(q.o.x) - cx, y = Math.round(q.o.y) - cy + (q.o.foot || 0) - (q.o.foot ? 10 : -4) + (Math.floor(t * 3) % 2), k = { x: x - 5, y: Math.min(168, y), w: 11, h: 11 };
-      if (!r || !hits(r, k)) { badge = k; g.fillStyle = '#0a0e26'; g.fillRect(k.x, k.y + 1, 11, 9); g.fillRect(k.x + 1, k.y, 9, 11); g.fillStyle = '#ffffff'; g.fillRect(k.x + 1, k.y + 1, 9, 8); g.fillStyle = '#b8c0d8'; g.fillRect(k.x + 1, k.y + 8, 9, 1); PixelFont.draw(g, 'E', k.x + 3, k.y + 1, { color: '#0a0e26' }); }
+      if (!r || !(hits(r, k) || (tag && hits(tag, k)))) { badge = k; g.fillStyle = '#0a0e26'; g.fillRect(k.x, k.y + 1, 11, 9); g.fillRect(k.x + 1, k.y, 9, 11); g.fillStyle = '#ffffff'; g.fillRect(k.x + 1, k.y + 1, 9, 8); g.fillStyle = '#b8c0d8'; g.fillRect(k.x + 1, k.y + 8, 9, 1); PixelFont.draw(g, 'E', k.x + 3, k.y + 1, { color: '#0a0e26' }); }
     }
   }
-  let badge = null;
+  let badge = null, tag = null;
 
-  return { enter, update, things, draw, press, nearness, target, sign, _test: { PAIRS, facing, folk: () => folk, speaking, box: () => box, badge: () => badge, split, wrap, near: () => near, stroll } };
+  return { enter, update, things, draw, press, nearness, target, sign, _test: { PAIRS, facing, folk: () => folk, speaking, box: () => box, badge: () => badge, tag: () => tag, split, wrap, near: () => near, stroll } };
 })();
