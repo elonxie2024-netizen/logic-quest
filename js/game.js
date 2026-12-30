@@ -237,7 +237,7 @@ const Game = (() => {
     Cutscene.stop(); Encounter.end();
     active = false;
     keys = {};
-    Sound.stopWaves();
+    Sound.stopWaves(); Sound.stopHarbor();
     Sound.setMusicLevel(0.8);
   }
 

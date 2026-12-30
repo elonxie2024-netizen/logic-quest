@@ -1,7 +1,7 @@
 // Runs a scripted scene. A script is a generator function: each `yield` hands over a step
 // (say, choose, walk, wait, fade...) and the scene continues when that step finishes.
 const Cutscene = (() => {
-  let gen = null, task = null, active = false, fade = 0;
+  let gen = null, task = null, active = false, fade = 0, hints = 1;
   let def = null, scene = null, overlay = null;
 
   // ---- steps a script can yield ----
@@ -53,6 +53,7 @@ const Cutscene = (() => {
     call: (fn) => ({ update() { fn(); return true; } }),
     // instant, non-yielding helpers
     setFade(v) { fade = v; },
+    setHints(v) { hints = v; },                          // the Esc hint and the menu button go dark with the picture (Esc still works)
     setPose: (p) => Game.setPose(p),
     showActor: (id, x, y, dir) => Game.showActor(id, x, y, dir),
     faceActor: (id, dir) => Game.faceActor(id, dir),
@@ -83,7 +84,7 @@ const Cutscene = (() => {
 
   // take the scene's things off the screen
   function clear() {
-    gen = null; task = null; fade = 0; overlay = null; ItemGet.cancel(); Guide.reset();
+    gen = null; task = null; fade = 0; hints = 1; overlay = null; ItemGet.cancel(); Guide.reset();
     Dialogue.hide();
     Game.setPose(null); Game.watch(null);
     if (Game.actors.x) Game.actors.x.paper = false;      // in case the scene was skipped while he held the page
@@ -100,7 +101,7 @@ const Cutscene = (() => {
     D,
     play(d) {
       if (Game.flags.introDone) Dialogue.speaker('X', 'normal');   // or a choice without a line would keep the last speaker's picture
-      def = d; scene = sceneInfo(); active = true; fade = 0;
+      def = d; scene = sceneInfo(); active = true; fade = 0; hints = 1;
       gen = def.run(D, scene);
       task = null;
       step();
@@ -119,16 +120,19 @@ const Cutscene = (() => {
       gen = rest(D, scene); step();
     },
     leaving: () => active && !!def.leaving && def.leaving(),   // a question is waiting, so there's nothing to skip: getting out means leaving it
-    stop() { active = false; gen = null; task = null; fade = 0; overlay = null; ItemGet.cancel(); Guide.reset(); Dialogue.hide(); Game.watch(null); },
+    stop() { active = false; gen = null; task = null; fade = 0; hints = 1; overlay = null; ItemGet.cancel(); Guide.reset(); Dialogue.hide(); Game.watch(null); },
     isActive: () => active,
+    hints: () => (active ? hints : 1),
     startedAt: () => scene.player,                       // where you stood when the scene began
     draw(g, t) {
       if (fade > 0) { g.fillStyle = 'rgba(0,0,0,' + fade.toFixed(3) + ')'; g.fillRect(0, 0, 320, 180); }
       if (!active) return;
       if (overlay) overlay(g, t);
       Dialogue.draw(g, t);
-      if (Options.isOpen()) return;                      // the menu has its own hints
+      if (Options.isOpen() || hints <= 0) return;        // the menu has its own hints
+      g.globalAlpha = hints;
       PixelFont.draw(g, Encounter.fighting() || Bag.lifting() ? 'Esc: options' : Cutscene.leaving() ? 'Esc: options / leave' : 'Esc: options / skip', 317, 4, { align: 'right', color: '#ffffff', outline: '#0a0e26' });
+      g.globalAlpha = 1;
     },
   };
 })();

@@ -26,7 +26,7 @@ Or download the repo and open `index.html` in a browser. There is nothing to ins
 - Animated water, foam, swaying trees and grass, footsteps, dust and footprints
 - Ordinary things react when you walk up and press E: trees, palms, rocks, bushes and the water's edge
 - After the third puzzle X pulls in his boat, and Puff jumps out of it and stands in the way: a fight where the sign and the wording push you toward the wrong operation. Puff starts with 3 clouds; a right answer pops one off, a wrong one adds one. None left and you win; at 6 it blocks the boat and dances, and you can try again. Winning earns its sign and 10 coins, winning without a mistake 10 more, once each; losing costs nothing.
-- Sailing away ends the prototype with "To be continued"; Continue puts you back on the island.
+- Sailing away ends the prototype: the fog closes, everything goes black, and the mainland comes out of the fog, a busy port at the edge of a red desert. It stops just before the boat reaches the dock and goes to the title; Continue puts you back on the island.
 - Three puzzles, one after another: a shell rock (addition), a tide pool (subtraction) and coconut palms (multiplication, multiple choice). Each unlocks a page in the scroll. X comments if you look too early or come back later.
 - Solving the first one earns the scroll (item-get animation), then X walks you through the options menu: hover for a description, click to be asked "Do you want to do this?"
 - Scroll pages from subtraction on have gaps to fill in: drag words into them (or click, or arrow keys and Enter). A wrong word falls back out and X says why; a finished page gets a check mark and a white badge
@@ -54,6 +54,7 @@ js/options.js     in-game options: scroll, inventory, map, controls, settings
 js/puzzle.js      every look-closer problem as data, and the engine that plays them
 js/talk.js        what X says when you talk to him, revisit a solved spot, or look at one too early
 js/reactions.js   what trees, rocks, bushes and the water do when you press E next to them
+js/harbor.js      the first sight of the mainland, at the end of that ride: the port, its people and the fog clearing
 js/voyage.js      leaving the island: X's boat, the scene at the water and the ride into the fog
 js/encounter.js   the fight with Puff: questions, rules, rewards and rematches
 js/bag.js         what you can do with the items you carry: menus, throwing, the weightlifting

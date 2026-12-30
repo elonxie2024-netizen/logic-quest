@@ -1,7 +1,8 @@
 // Voyage: leaving the island. Nothing on the beach hints at a boat until X decides you're ready (all three puzzles
 // solved, then talk to him). He pulls his own boat in from the fog and you can take it, now or later.
 //  - show(): X's scene at the water, where Puff turns out to be in the boat (encounter.js); board(): press E at the boat; both can lead into the ride
-// The ride is drawn as a picture: you in the boat, looking back, X and the island shrinking until the fog closes.
+// The ride is drawn as a picture: you in the boat, looking back, X and the island shrinking until the fog closes. Then
+// black, and the same fog with the mainland coming out of it (harbor.js). It ends just before the boat touches the dock.
 const Voyage = (() => {
   let boat = null;              // { x, y, rider } while the boat can be seen
   let boatImg = null, spr = null;
@@ -74,7 +75,19 @@ const Voyage = (() => {
     g.drawImage(fogC, 0, 0, 320, 180);
   }
 
-  let ride = 0, clock = 0, ending = 0;      // ride: 0..1 out into the fog; ending: 0..1 "To be continued" fading in
+  // you, from behind, in the stern of the boat
+  function drawSelf(g, clock) {
+    const i = Math.round;
+    const bob = i(Math.sin(clock * 1.6) * 2);
+    g.save(); g.translate(0, bob);
+    g.fillStyle = '#2a1708'; for (let y = 0; y < 50; y += 2) { const hw = i(74 * Math.sqrt(1 - Math.pow(1 - (y + 2) / 52, 2))); g.fillRect(160 - hw - 2, 134 + y, hw * 2 + 4, 2); }
+    for (let y = 4; y < 50; y += 2) { const hw = i(74 * Math.sqrt(1 - Math.pow(1 - y / 52, 2))) - 4; g.fillStyle = y < 8 ? '#c98d4e' : y % 12 === 0 ? '#5b3818' : '#8f5c2e'; g.fillRect(160 - hw, 134 + y, hw * 2, 2); }
+    g.drawImage(spr.player[3][0], 0, 0, 16, 15, 136, 118, 48, 45);
+    g.fillStyle = '#6e4520'; g.fillRect(104, 160, 112, 6); g.fillStyle = '#c98d4e'; g.fillRect(104, 158, 112, 2);
+    g.restore();
+  }
+
+  let ride = 0, clock = 0, ending = 0, dark = 0;      // ride: 0..1 out into the fog; ending: 0..1 the fog closing over the boat; dark: then black
   function drawRide(g) {
     g.imageSmoothingEnabled = false;
     const HZ = 62, s = 1 - 0.78 * Math.pow(ride, 0.7), i = Math.round;
@@ -99,19 +112,11 @@ const Voyage = (() => {
     const xs = Math.max(5, i(30 * s));
     g.drawImage(spr.x, 0, 0, spr.x.width, spr.x.height, i(160 - xs / 2 + 22 * s), HZ + i(4 * s) - xs, xs, xs);
     drawFog(g, Math.max(0, ride * 1.15 - 0.22), clock);
-    // you, from behind, in the stern of the boat
-    const bob = i(Math.sin(clock * 1.6) * 2);
-    g.save(); g.translate(0, bob);
-    g.fillStyle = '#2a1708'; for (let y = 0; y < 50; y += 2) { const hw = i(74 * Math.sqrt(1 - Math.pow(1 - (y + 2) / 52, 2))); g.fillRect(160 - hw - 2, 134 + y, hw * 2 + 4, 2); }
-    for (let y = 4; y < 50; y += 2) { const hw = i(74 * Math.sqrt(1 - Math.pow(1 - y / 52, 2))) - 4; g.fillStyle = y < 8 ? '#c98d4e' : y % 12 === 0 ? '#5b3818' : '#8f5c2e'; g.fillRect(160 - hw, 134 + y, hw * 2, 2); }
-    g.drawImage(spr.player[3][0], 0, 0, 16, 15, 136, 118, 48, 45);
-    g.fillStyle = '#6e4520'; g.fillRect(104, 160, 112, 6); g.fillStyle = '#c98d4e'; g.fillRect(104, 158, 112, 2);
-    g.restore();
+    drawSelf(g, clock);
     if (ride >= 1) {                                                  // the fog closes over the boat too
       drawFog(g, 0.22 + ending * 0.9, clock);
-      if (ending >= 1) PixelFont.draw(g, 'To be continued', 160, 82, { align: 'center', color: '#ffffff', shadow: '#3a4066', so: 1 });
     }
-    const black = Math.max(0, 1 - clock / 0.8);
+    const black = Math.max(dark, 1 - clock / 0.8);
     if (black > 0) { g.fillStyle = 'rgba(0,0,0,' + black.toFixed(3) + ')'; g.fillRect(0, 0, 320, 180); }
   }
 
@@ -125,10 +130,18 @@ const Voyage = (() => {
     yield D.wait(0.7);
     yield { update(dt) { boat.y += 16 * dt; return boat.y > d.y + 14; } };
     yield { t: 0, update(dt) { this.t += dt; boat.y += 22 * dt; D.setFade(Math.min(1, this.t / 1.2)); return this.t >= 1.3; } };
-    ride = 0; clock = 0; ending = 0; spr = Game.sprites();
+    ride = 0; clock = 0; ending = 0; dark = 0; spr = Game.sprites();
     yield D.overlay(drawRide);
     yield { update(dt) { clock += dt; ride = Math.min(1, clock / 11); return ride >= 1; } };
-    yield { t: 0, update(dt) { clock += dt; this.t += dt; ending = Math.min(1, this.t / 2.5); return this.t >= 6.5; } };
+    yield { t: 0, update(dt) { clock += dt; this.t += dt; ending = Math.min(1, this.t / 2.5); dark = Math.max(0, Math.min(1, (this.t - 3) / 1.2)); Sound.hush(1 - dark); D.setHints(1 - dark); return this.t >= 4.3; } };
+    // nothing at all for three seconds; the mainland is painted meanwhile
+    yield D.wait(0.2);
+    yield D.call(Harbor.build);
+    yield D.wait(2.8);
+    Sound.startHarbor();
+    let at = 0;
+    yield D.overlay((g) => Harbor.draw(g, at, { fog: drawFog, self: drawSelf }));
+    yield { update(dt) { at += dt; Harbor.sound(dt, at); D.setHints(1 - Harbor.black(at)); return at >= Harbor.LENGTH; } };
   }
   const CHOICES = [{ n: 197, t: 'Get in.' }, { n: 198, t: 'Not yet.' }];
   let left = false;                       // did this scene end with you sailing away?
@@ -273,7 +286,8 @@ const Voyage = (() => {
   return {
     show, board, boatTalk, settle, drawBoat, boatSprite: () => boatImg || (boatImg = boatSprite()), dock,
     boat: () => boat,
-    reset() { boat = null; left = false; },
+    _test: { fog: drawFog, self: drawSelf, prep() { spr = Game.sprites(); } },
+    reset() { boat = null; left = false; Sound.stopHarbor(); Sound.hush(1); },
     // after loading a save
     restore() { if (Game.flags.foe) moor(); else boat = null; },
     // distance from the player to the boat, for the E prompt

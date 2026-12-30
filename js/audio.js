@@ -16,7 +16,7 @@ const Sound = (() => {
   let timer = null;
   let nextTime = 0;
   let step = 0;
-  let waves = null;
+  let waves = null, harbor = null;
 
   // ---- the music: a written piece, about a minute and three quarters, then round again ----
   const STEP = 0.27;                                 // seconds per eighth note
@@ -230,10 +230,29 @@ const Sound = (() => {
       const depth = ctx.createGain();
       depth.gain.value = 0.035;
       lfo.connect(depth); depth.connect(g.gain);
-      src.connect(lp); lp.connect(g); g.connect(sfxBus);
+      const hush = ctx.createGain(); src.connect(lp); lp.connect(g); g.connect(hush); hush.connect(sfxBus);
       src.start(); lfo.start();
-      waves = { src, lfo };
+      waves = { src, lfo, hush };
     },
+    // the ride to the mainland: everything goes quiet with the picture (k: 1 = as it was, 0 = silence)
+    hush(k) { if (musicBus) musicBus.gain.value = musicLevel * k; if (waves) waves.hush.gain.value = k; },
+    // a harbor full of people, far off: low noise that comes and goes like many voices at once. k: how near (0..1)
+    startHarbor() {
+      if (musicRunning && ctx) { step = 64 * 2; nextTime = ctx.currentTime + 1.2; }     // the tune comes back with its travelling part
+      if (harbor || !ensure()) return;
+      const out = ctx.createGain(), parts = []; out.gain.value = 0; out.connect(sfxBus);
+      for (const [f, q, v, rate, off] of [[260, 1.6, 0.5, 2.3, 0], [430, 2.2, 0.42, 3.1, 0.7], [690, 2.6, 0.24, 1.7, 1.3]]) {
+        const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), dep = ctx.createGain();
+        src.buffer = noiseBuf; src.loop = true; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; g.gain.value = v; lfo.frequency.value = rate; dep.gain.value = v * 0.55;
+        lfo.connect(dep); dep.connect(g.gain); src.connect(bp); bp.connect(g); g.connect(out); src.start(0, off); lfo.start(); parts.push(src, lfo);
+      }
+      harbor = { out, parts };
+    },
+    setHarbor(k) { if (harbor) harbor.out.gain.value = 0.22 * k; },
+    stopHarbor() { if (!harbor) return; harbor.parts.forEach((p) => p.stop()); harbor.out.disconnect(); harbor = null; },
+    gull(k) { [0, 230, 430].forEach((d, i) => setTimeout(() => blip(1250 - i * 90, 0.2, 0.035 * k, 'triangle', 820 - i * 60), d)); },
+    voice(k) { const f = 170 + Math.random() * 190; [0, 90, 190].slice(0, 2 + Math.floor(Math.random() * 2)).forEach((d) => setTimeout(() => blip(f * (0.9 + Math.random() * 0.25), 0.08, 0.03 * k, 'triangle'), d)); },
+    bell(k) { blip(740, 1.2, 0.03 * k, 'triangle'); blip(1110, 0.8, 0.015 * k, 'triangle'); },
     stopWaves() {
       if (!waves) return;
       waves.src.stop();
