@@ -78,6 +78,12 @@ const Portraits = (() => {
     patient: { brow: [-1, -1], eye: 'shut', mouth: 'thin' },
     strain: { brow: [3, 0], eye: 'twitch', mouth: 'teeth', more: 'vein' },
   };
+  // The raised hand, a letter per pixel: o edge, k crease, l light, s skin, d shade, n nail, c cuff, p sleeve, q sleeve in shade.
+  const HAND = [
+    '......oo', '.....ollo', '....ollsdo', '....olssdo', '....olssdo', '....olssdo', '....olssdo', '....olssdo', '....olssdoooo',
+    '..ooslssdlllso', '.olssslssdsssdo', '.olsssslskkkkko', '.olsssllllllnndo', '.olsssssssssnndo', '.olsssdddddddddo', '.olssskllllssdo',
+    '.olssskkkkkkkkdo', '..olsskllllssdo', '..oossssssdddo', '....ossssddoo', '...occccccccqo', '...opppppppqqo', '...opppppppqqo',
+  ];
   function someone(o, look) {
     const c = document.createElement('canvas'); c.width = N; c.height = N;
     const g = c.getContext('2d'), mix = Folk.mix, R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
@@ -146,7 +152,11 @@ const Portraits = (() => {
     if (hat === 'guard') { R(12, 5, 26, 8, '#8a93a8'); R(15, 3, 20, 2, '#b8c0d0'); R(12, 12, 26, 2, '#5f6880'); R(15, 5, 4, 6, '#b8c0d0'); R(11, 13, 4, 12, '#8a93a8'); R(35, 13, 4, 12, '#6e7790'); R(23, 0, 5, 4, '#c8433a'); R(27, 0, 4, 2, '#c8433a'); }
     // and the rest of the look
     if (L.more === 'sweat') { R(38, 15, 2, 2, '#8fd8ff'); R(37, 17, 4, 4, '#8fd8ff'); R(38, 21, 2, 1, '#5ab0e0'); R(38, 17, 1, 2, '#ffffff'); }
-    if (L.more === 'finger') { R(22, 27, 5, 14, INK); R(23, 28, 3, 13, li); R(23, 28, 3, 2, '#ffe6d0'); R(18, 39, 14, 9, INK); R(19, 40, 12, 7, skin); R(22, 40, 1, 7, sh); R(26, 40, 1, 7, sh); }
+    if (L.more === 'finger') {   // one finger up against the lips, the rest curled under the thumb
+      const deep = '#35141c', key = { o: mix(skin, deep, 0.75), k: mix(skin, deep, 0.38), l: li, s: skin, d: sh, n: '#ffe6d0', c: mix(cloth, '#ffffff', 0.25), p: cloth, q: cs };
+      R(20, 31, 10, 1, dark); R(21, 32, 8, 1, mix(skin, red, 0.45));
+      HAND.forEach((row, j) => [...row].forEach((ch, i) => { if (key[ch]) R(18 + i, 27 + j, 1, 1, key[ch]); }));
+    }
     if (L.more === 'bags') { R(17, 26, 5, 1, mix(skin, INK, 0.35)); R(28, 26, 5, 1, mix(skin, INK, 0.35)); }
     if (L.more === 'steam') for (const [x, y] of [[3, 14], [42, 14]]) { R(x + 1, y, 4, 5, '#f2eef4'); R(x, y + 1, 6, 3, '#f2eef4'); R(x + 1, y + 6, 2, 2, '#d8d0dc'); }
     if (L.more === 'vein') { const v = '#d8323c'; R(37, 11, 3, 1, v); R(39, 9, 1, 3, v); R(41, 9, 1, 3, v); R(41, 11, 3, 1, v); R(37, 13, 3, 1, v); R(39, 13, 1, 3, v); R(41, 13, 3, 1, v); R(41, 13, 1, 3, v); R(16, 27, 4, 2, mix(skin, '#e0403a', 0.5)); R(30, 27, 4, 2, mix(skin, '#e0403a', 0.5)); }
