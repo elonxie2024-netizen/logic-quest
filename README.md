@@ -1,8 +1,8 @@
 # Logic Quest
 
-A top-down pixel adventure where exploring the world is how you learn math. You wash up on a tutorial island, then travel to a continent of regions (grasslands, desert, forest, mountains and more), each built around a school math topic from Math 6 up to early pre-calc. Wrong answers aren't the end: you can always try again.
+A top-down pixel adventure where exploring the world is how you learn math, from Math 6 up to early pre-calc. You wake up on a beach with no idea how you got there. Wrong answers aren't the end: you can always try again.
 
-**Status: early prototype.** A walkable tutorial island with an opening cutscene, three puzzles, one encounter, a scroll, an inventory, a map and automatic saving, and a first small piece of the mainland: a busy dock you can sail to and walk around. No puzzles on the mainland and no Y yet.
+**Status: early prototype.** The beginning of the game is playable, and more is on the way.
 
 ## Play
 
@@ -19,22 +19,15 @@ Or download the repo and open `index.html` in a browser. There is nothing to ins
 | Options (pause, controls, settings, main menu) | Esc or Tab, or click the button in the top-left corner |
 | Menus | Up/Down, Enter to select, Esc to go back |
 
-## What's in the prototype
+## What to expect
 
-- Title screen with a main menu, settings and credits placeholder
-- A walkable island with a natural coastline, groves of trees, rocks, bushes and a beach
-- Animated water, foam, swaying trees and grass, footsteps, dust and footprints
-- Ordinary things react when you walk up and press E: trees, palms, rocks, bushes and the water's edge
-- After the third puzzle X pulls in his boat, and Puff jumps out of it and stands in the way: a fight where the sign and the wording push you toward the wrong operation. Puff starts with 3 clouds; a right answer pops one off, a wrong one adds one. None left and you win; at 6 it blocks the boat and dances, and you can try again. Winning earns its sign and 10 coins, winning without a mistake 10 more, once each; losing costs nothing.
-- Sailing away: the fog closes, everything goes black, and the mainland comes out of the fog, a busy port at the edge of a red desert. The boat touches the dock and you are standing on it. After the first time the crossing takes a few seconds, and you can go back and forth whenever you like
-- The dock: one street with a pier, a ferry that has seen better days, market stalls and a gate that is closed. People talk to each other, and you overhear them when you walk past; press E next to someone and they turn to you, answer briefly and turn back. Others carry things around, look at the stalls and go in and out of the houses. Crates, barrels, laundry, a bell and the gulls react to E. It has its own music
-- Three puzzles, one after another: a shell rock (addition), a tide pool (subtraction) and coconut palms (multiplication, multiple choice). Each unlocks a page in the scroll. X comments if you look too early or come back later.
-- Solving the first one earns the scroll (item-get animation), then X walks you through the options menu: hover for a description, click to be asked "Do you want to do this?"
-- Scroll pages from subtraction on have gaps to fill in: drag words into them (or click, or arrow keys and Enter). A wrong word falls back out and X says why; a finished page gets a check mark and a white badge
-- Things you can do with what you carry: click an item in the inventory to throw it away, use it or eat it. A thrown starfish goes back to the tide pool, a thrown coconut can be picked up again, and coconuts are also good for lifting weights
-- In-game options: scroll (one page per thing you have learned, turn pages with the arrows), inventory (X reports on what you carry), map (the place you are in, grey fog beyond), controls and settings (separate volume sliders for music and sounds, 0 is silent)
-- Saving: the game saves itself every few seconds, when a scene ends and when you leave. CONTINUE on the title screen picks it up, on the island or at the dock; NEW GAME asks before erasing it
-- New Game starts an opening cutscene with X (dialogue, portraits, choices, equations in proper notation). Skip it from the options menu (Esc).
+- An open world to walk around in, with math as part of the place instead of a worksheet
+- Characters to talk to, and plenty of things that react if you try them
+- A story you can skip, but probably shouldn't
+- An inventory, a map, and pages that keep track of what you've learned
+- Automatic saving, and separate volume sliders for music and sounds
+
+This page leaves out the rest on purpose, so play first if you don't want spoilers: the code gives everything away.
 
 ## Feedback
 
@@ -53,21 +46,21 @@ js/world.js       island shape, terrain, objects, collision data, and switching 
 js/sprites.js     player and tree/rock/bush sprites
 js/options.js     in-game options: scroll, inventory, map, controls, settings
 js/puzzle.js      every look-closer problem as data, and the engine that plays them
-js/talk.js        what X says when you talk to him, revisit a solved spot, or look at one too early
-js/reactions.js   what trees, rocks, bushes and the water do when you press E next to them
-js/harbor.js      the first sight of the mainland, at the end of that ride: the port, its people and the fog clearing
-js/port.js        the dock on the mainland: the street, houses, stalls, ferry, boats, gulls and what blocks your way
-js/crowd.js       the people at the dock: pairs who talk to each other in bubbles, and everyone who walks past
-js/folk.js        drawing those people from a short description
-js/portlines.js   everything the people at the dock say, in one list to edit
-js/voyage.js      the boat between the island and the mainland: the scene at the water, the first ride and the short trips
-js/encounter.js   the fight with Puff: questions, rules, rewards and rematches
-js/bag.js         what you can do with the items you carry: menus, throwing, the weightlifting
-js/monster.js     everything Puff looks like, plus the coins
+js/talk.js        what X says outside of scenes
+js/reactions.js   how ordinary things react when you press E
+js/harbor.js      scenery for one of the scenes
+js/port.js        a second place to walk around: layout, scenery and collision
+js/crowd.js       groups of people: conversations and passers-by
+js/folk.js        drawing people from a short description
+js/portlines.js   dialogue for those people, in one list to edit
+js/voyage.js      travelling between places
+js/encounter.js   encounters: questions, rules and rewards
+js/bag.js         what you can do with the items you carry
+js/monster.js     encounter art
 js/content.js     scroll entries, items and their pictures
 js/notes.js       filling in the gaps on a scroll page, the check mark and the badge
 js/save.js        automatic saving and loading
-js/guide.js       X walking you through the options menu
+js/guide.js       the walk through the options menu
 js/mapart.js      the map picture and compass rose
 js/art.js         menu backdrop and title logo
 js/ui.js          shared panel and list drawing
