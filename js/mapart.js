@@ -15,6 +15,7 @@ const MapArt = (() => {
   const cache = {};
   // iw x ih game pixels of map: the whole world, fogged outside a ring of ocean around the island
   function map(iw, ih) {
+    if (World.place === 'port') return port(iw, ih);
     const key = iw + 'x' + ih;
     if (cache[key]) return cache[key];
     const w = iw * S, h = ih * S;
@@ -66,6 +67,42 @@ const MapArt = (() => {
     cache[key] = c;
     return c;
   }
+  // The dock: only the stretch of street you can reach, everything around it still in the fog.
+  // at(): where a spot in the world lies on the map
+  const frame = (iw, ih) => { const k = (iw - 16) / World.W; return { k, x: 8, y: Math.round((ih - World.H * k) / 2) - 4 }; };
+  function at(p, iw, ih) {
+    if (World.place !== 'port') return { x: p.x / World.W * iw, y: p.y / World.H * ih };
+    const f = frame(iw, ih); return { x: f.x + p.x * f.k, y: f.y + p.y * f.k };
+  }
+  function port(iw, ih) {
+    const key = 'port' + iw + 'x' + ih;
+    if (cache[key]) return cache[key];
+    const w = iw * S, h = ih * S, c = document.createElement('canvas'), f = frame(iw, ih); c.width = w; c.height = h;
+    const g = c.getContext('2d'), R = (x, y, a, b, col) => { g.fillStyle = col; g.fillRect(x, y, a, b); };
+    const X = (v) => Math.round((f.x + v * f.k) * S), Y = (v) => Math.round((f.y + v * f.k) * S), ink = '#4a3220';
+    const box = (x0, y0, x1, y1, col) => { R(X(x0), Y(y0), X(x1) - X(x0), Y(y1) - Y(y0), ink); R(X(x0) + 1, Y(y0) + 1, X(x1) - X(x0) - 2, Y(y1) - Y(y0) - 2, col); };
+    R(0, 0, w, h, '#dca868'); R(0, Y(Port.QUAY), w, h, '#a8dcef');
+    for (let y = Y(Port.QUAY) + 5; y < h; y += 6) for (let x = (y * 5) % 17; x < w; x += 19) R(x, y, 6, 1, '#7dbcd9');
+    box(-60, Port.BASE, World.W + 60, Port.QUAY + 2, '#efd998'); for (let i = 0; i < 90; i++) R(Math.floor(hash(i, 1, 5) * w), Y(Port.BASE) + 2 + Math.floor(hash(i, 2, 5) * (Y(Port.QUAY) - Y(Port.BASE) - 3)), 2, 1, '#dcc17a');
+    const P = Port.PIER; box(P.x0 - 2, Port.QUAY - 2, P.x1 + 2, P.y1 + 4, '#b98448'); for (let y = Y(Port.QUAY) + 2; y < Y(P.y1); y += 2) R(X(P.x0) + 1, y, X(P.x1) - X(P.x0) - 1, 1, '#d9a566');
+    for (const o of Port.HOUSES) { box(o.x, Port.BASE - o.h - 12, o.x + o.w, Port.BASE + 1, o.col); R(X(o.x) + 2, Y(Port.BASE) - 5, X(o.x + o.w) - X(o.x) - 4, 1, '#b8744e'); }
+    box(346, 60, 536, Port.BASE, '#a8dcef'); for (let y = Y(66); y < Y(112); y += 5) for (let x = X(352) + (y % 11); x < X(526); x += 15) R(x, y, 5, 1, '#7dbcd9');
+    box(538, 70, World.W + 10, Port.BASE, '#c8623c'); for (let x = X(544); x < X(634); x += 5) R(x, Y(78) + (x % 3) * 3, 3, 1, '#e89a62');
+    box(Port.GATE.x - 20, 84, Port.GATE.x + 20, Port.BASE + 1, '#f0d9b0'); box(Port.GATE.x - 9, 94, Port.GATE.x + 9, Port.BASE + 1, '#7a4a28');
+    for (const x of [383, 448]) box(x - 18, 124, x + 18, 139, x < 400 ? '#c8433a' : '#2f8f9d');
+    const F = Port.FERRY; box(F.x - 40, F.y - 34, F.x + 40, F.y, '#d9a566');
+    // fog, with a ragged edge a little way out from the street
+    const cols = ['#b4b8c0', '#a0a5ae', '#c8ccd2'];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const wx = (x / S - f.x) / f.k, wy = (y / S - f.y) / f.k, away = Math.max(0, 6 - wx, wx - (World.W - 6), (72 - wy) * 0.9, (wy - 238) * 0.9);
+      if (!away) continue;
+      const v = (away - 10 - 26 * (vnoise(x, y, 14, 4) - 0.5) - 12 * (vnoise(x, y, 5, 8) - 0.5)) / 12 + (vnoise(x, y, 3, 2) - 0.5) * 0.25;
+      if (v <= BAYER[(y & 3) * 4 + (x & 3)]) continue;
+      const n = vnoise(x, y, 9, 21) * 0.6 + vnoise(x, y, 3, 22) * 0.4; R(x, y, 1, 1, n < 0.38 ? cols[1] : n > 0.64 ? cols[2] : cols[0]);
+    }
+    return (cache[key] = c);
+  }
+
 
   // A compass rose, radius `r` game pixels, painted in map pixels. Cardinal spikes are long (north in red), the
   // diagonals short; each spike is dark on one side and light on the other so it looks faceted.
@@ -109,5 +146,5 @@ const MapArt = (() => {
     return c;
   }
 
-  return { S, map, compass };
+  return { S, map, at, compass };
 })();

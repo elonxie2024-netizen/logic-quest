@@ -317,7 +317,7 @@ const Options = (() => {
       g.drawImage(MapArt.map(iw, ih), mx, my, iw, ih);
       [[fx + 2, fy + 2], [fx + fw - 4, fy + 2], [fx + 2, fy + fh - 4], [fx + fw - 4, fy + fh - 4]].forEach(([px, py]) => { g.fillStyle = '#f6e8b8'; g.fillRect(px, py, 2, 2); });
       // where you are: a blinking red marker
-      const px = mx + Game.p.x / World.W * iw, py = my + Game.p.y / World.H * ih;
+      const me = MapArt.at(Game.p, iw, ih), px = mx + me.x, py = my + me.y;
       g.fillStyle = '#ffffff'; g.fillRect(Math.round(px) - 2, Math.round(py) - 2, 5, 5);
       g.fillStyle = Math.floor(t * 2) % 2 ? '#ff5a4a' : '#c0281c'; g.fillRect(Math.round(px) - 1, Math.round(py) - 1, 3, 3);
       // compass rose in the bottom right corner

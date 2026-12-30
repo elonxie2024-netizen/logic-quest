@@ -14,6 +14,12 @@ const Reactions = (() => {
     palm: { act: shake, crown: [29, 11] },
     rock: { act: push },
     water: { act: splash },
+    // at the dock
+    crate: { act: knock, tone: 190 }, barrel: { act: knock, tone: 140 }, sacks: { act: knock, tone: 90, dusty: true },
+    pots: { act: (o) => { shakes.set(o, { t: 0, dur: 0.4 }); Sound.clink(); } },
+    laundry: { act: (o) => { shakes.set(o, { t: 0, dur: 0.9 }); Sound.rustle(); } },
+    bell: { act: (o) => { act = { kind: 'shake', t: 0, dur: 0.3 }; shakes.set(o, { t: 0, dur: 1.1 }); Sound.bell(2.2); } },
+    gull: { act: (o) => Port.flee(o), reach: 24 },
   };
   const REMARK = [155, 'normal', "That's five times now. I was counting."];
 
@@ -31,7 +37,7 @@ const Reactions = (() => {
   // ---- finding what's in front of you ----
   // the gap between your feet and the edge of an object
   function gap(p, i) {
-    const c = World.colliders[i];
+    const o = World.objects[i], c = o.span ? { x: o.x, y: o.y - 2, w: o.span, h: 2 } : World.colliders[i];      // span: something hanging between two poles
     return Math.hypot(Math.max(0, c.x - (p.x + 4), p.x - 4 - (c.x + c.w)), Math.max(0, c.y - p.y, p.y - 4 - (c.y + c.h)));
   }
   // the nearest water within a few steps, or null
@@ -46,9 +52,9 @@ const Reactions = (() => {
   function find(p) {
     let best = null, bd = 1e9;
     World.objects.forEach((o, i) => {
-      if (o.special || !KINDS[o.type] || Math.abs(o.x - p.x) > 30 || Math.abs(o.y - p.y) > 30) return;
+      if (o.special || !KINDS[o.type] || o.fly || Math.abs(o.x + (o.span || 0) / 2 - p.x) > 30 + (o.span || 0) / 2 || Math.abs(o.y - p.y) > 30) return;
       const d = gap(p, i);
-      if (d > REACH) return;
+      if (d > (KINDS[o.type].reach || REACH)) return;
       const score = d + (Game.dirToward(p.x, p.y, o.x, o.y) === p.dir ? 0 : 3);      // between two, the one you're facing
       if (score < bd) { bd = score; best = o; }
     });
@@ -75,6 +81,7 @@ const Reactions = (() => {
     const [up, wide] = KINDS[o.type].crown || [7, 6];
     for (let i = 0; i < n; i++) bit({ x: o.x + rnd(-wide, wide), y: o.y + rnd(0, 3), h: up + rnd(-3, 3), vh: -rnd(13, 20), sway: rnd(4, 9), phase: rnd(0, 6), life: up / 16 + 1, s: 2, c: any(LEAF[o.type]) });
   }
+  function knock(o) { const k = KINDS[o.type]; act = { kind: 'shake', t: 0, dur: 0.22 }; shakes.set(o, { t: 0, dur: 0.25 }); Sound.knock(k.tone); for (let i = 0; i < (k.dusty ? 6 : 2); i++) puff(o.x + rnd(-5, 5), o.y + 1); }
   function rustle(o) { shakes.set(o, { t: 0, dur: 0.45 }); leaves(o, 3); Sound.rustle(); }
   function shake(o, p) {
     act = { kind: 'shake', t: 0, dur: 0.35 };
@@ -98,7 +105,7 @@ const Reactions = (() => {
     const side = p.x < o.x ? -1 : 1, to = Game.findStand(p.x + side * 12, p.y + 1);
     nuts.push({ x0: o.x, y0: o.y, x: o.x, y: o.y, to, h: 27, t: 0, stage: 'fall', turn: 0, v: 0, fade: 1 });
   }
-  const hits = (x, y) => World.colliders.some((c) => x + 2 > c.x && x - 2 < c.x + c.w && y > c.y && y - 2 < c.y + c.h);
+  const hits = (x, y) => World.colliders.some((c) => !c.soft && x + 2 > c.x && x - 2 < c.x + c.w && y > c.y && y - 2 < c.y + c.h);
   function updateNut(n, dt) {
     n.t += dt;
     if (n.stage === 'fall') {
@@ -126,7 +133,7 @@ const Reactions = (() => {
       if (n.t >= 3) n.stage = 'gone';
     }
   }
-  function puff(x, y) { bit({ x: x + rnd(-3, 3), y, vx: rnd(-12, 12), h: 1, vh: rnd(4, 12), life: 0.45, s: 2, c: World.surfaceAt(x, y) === 'sand' ? '#f7ecc4' : '#a98a55' }); }
+  function puff(x, y) { bit({ x: x + rnd(-3, 3), y, vx: rnd(-12, 12), h: 1, vh: rnd(4, 12), life: 0.45, s: 2, c: World.surfaceAt(x, y) === 'grass' ? '#a98a55' : '#f7ecc4' }); }
 
   // ---- the crab: one ordinary rock, the one furthest from everything that matters ----
   let rock;

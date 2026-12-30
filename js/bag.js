@@ -8,13 +8,14 @@ const Bag = (() => {
   const LUCK = 0.05;                                       // how often a thrown coconut finds Puff
   const LEAVE = { label: 'Leave', do: () => shut() };
   const F = () => Game.flags, P = () => Game.progress;
+  const away = () => World.place !== 'island';                // the pool and Puff are only on the island
   const has = (id) => P().items.includes(id);
   const lose = (id) => { P().items = P().items.filter((i) => i !== id); };
 
   // ---- the menus ----
   const MENUS = {
     starfish: () => [LEAVE,
-      { label: 'Throw away', do: () => leaveFor(throwStar()) },
+      { label: 'Throw away', do: () => (away() ? think(451, PORT_LINES[451]) : leaveFor(throwStar())) },
       { label: 'Use', do: () => think(350, "Use for what? A true philosopher's dilemma: What could you use a starfish for?") },
       { label: 'Eat', do: () => ask(351, 'It looks unappetizing. Eat anyway?', [
         { label: 'On second thought...', do: () => shut() },
@@ -34,7 +35,8 @@ const Bag = (() => {
       { label: 'On second thought...', do: () => shut() }]);
   }
   function joke() {
-    if (!F().foe) think(356, "X wouldn't find it funny. There's nobody else around to joke with.");
+    if (away()) think(452, PORT_LINES[452]);
+    else if (!F().foe) think(356, "X wouldn't find it funny. There's nobody else around to joke with.");
     else if (F().foe === 1) think(357, "Not while he's in front of the boat.");
     else leaveFor(bonk());
   }
@@ -160,7 +162,7 @@ const Bag = (() => {
   function tumble(to) {
     const from = { x: fly.x, y: fly.y }, HOPS = [[0.34, 11], [0.24, 5]], ROLL = 0.55, all = HOPS[0][0] + HOPS[1][0] + ROLL, way = to.x < from.x ? -1 : 1;
     let t = 0, n = 0;
-    const touch = () => { Sound.thud(); burst(fly.x, fly.y, 1, World.surfaceAt(fly.x, fly.y) === 'sand' ? '#f7ecc4' : '#86e07a', 6, n ? 9 : 16); };
+    const touch = () => { Sound.thud(); burst(fly.x, fly.y, 1, World.surfaceAt(fly.x, fly.y) === 'grass' ? '#86e07a' : '#f7ecc4', 6, n ? 9 : 16); };
     return { init: touch, update(dt) {
       t = Math.min(all, t + dt); tick(dt);
       const v = t / all, k = 1 - (1 - v) * (1 - v);        // slower and slower
@@ -207,7 +209,7 @@ const Bag = (() => {
 
   // ---- where things come to lie ----
   // would something this small be out of sight here, behind a trunk, a crown or a rock?
-  const TALL = { palm: [21, 46], tree: [14, 34], rock: [10, 13], bush: [10, 13], pool: [14, 10] };
+  const TALL = { palm: [21, 46], tree: [14, 34], rock: [10, 13], bush: [10, 13], pool: [14, 10], crate: [9, 20], barrel: [6, 11], sacks: [9, 12], pots: [10, 12], stall: [24, 40], bell: [10, 31] };
   const hidden = (x, y) => World.objects.some((o) => { const [w, h] = TALL[o.type] || [0, 0]; return Math.abs(o.x - x) < w + 3 && o.y >= y - 1 && o.y - y < h; });
   const clearAt = (x, y) => Game.canStandAt(x, y) && !hidden(x, y);
 
@@ -241,7 +243,7 @@ const Bag = (() => {
         lose('coconut');
         const to = hit ? { x: foe.x, y: foe.y + 1 } : landing();
         const rest = hit ? Game.findStand(foe.x - 24, foe.y - 6) : to;               // off his head and onto the sand
-        P().nut = { x: Math.round(rest.x), y: Math.round(rest.y) };
+        P().nut = { x: Math.round(rest.x), y: Math.round(rest.y), place: World.place };
         D.facePlayer(Game.dirToward(p.x, p.y, to.x, to.y));
         yield* windUp(D, 'coconut');
         yield toss(hit ? to : touchdown(to), hit ? 8 : 0);
@@ -324,7 +326,8 @@ const Bag = (() => {
   }
 
   // ---- picking things up off the ground ----
-  const nutAt = (p) => { const n = P().nut; return n ? Math.hypot(n.x - p.x, n.y - p.y) : 1e9; };
+  const here = () => { const n = P().nut; return n && (n.place || 'island') === World.place ? n : null; };      // it stays in the place where you threw it
+  const nutAt = (p) => { const n = here(); return n ? Math.hypot(n.x - p.x, n.y - p.y) : 1e9; };
   // bend down to what's lying there, take it, look at it, put it away
   function* scoop(D) {
     const p = Game.p, dx = fly.x - p.x, dy = fly.y - p.y;
@@ -499,7 +502,7 @@ const Bag = (() => {
   }
   // everything here that stands or flies in the world, sorted with the rest by its feet. What's in the air goes over everything.
   function things() {
-    const out = [], n = P().nut, OVER = 1000;
+    const out = [], n = here(), OVER = 1000;
     if (n && !(fly && fly.id === 'coconut')) out.push({ type: 'react', x: n.x, y: n.y, draw(g, x, y) { drawShadow(g, x, y, 0); drawThing(g, 'coconut', x, y, 0, 0); } });
     if (held) out.push({ type: 'react', x: Game.p.x, y: Game.p.y + 1, draw(g, x, y) { drawThing(g, 'coconut', x + (AHEAD[Game.p.dir][0] ? -AHEAD[Game.p.dir][0] * 3 : 5), y, 20, 0); } });
     if (fly) {

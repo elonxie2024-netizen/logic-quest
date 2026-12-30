@@ -6,7 +6,7 @@
 //  - LENGTH: when it's over; sound(dt, t): the harbor getting nearer
 const Harbor = (() => {
   const HZ = 78, CX = 160, EYE = 46;            // the horizon, the middle, and how high above the water you look from
-  const LENGTH = 25.4, STILL = 21, OUT = 24;    // the boat stops at STILL, the picture fades from OUT
+  const LENGTH = 24.6, STILL = 21, OUT = 22.6;   // the boat touches the dock at STILL, the picture fades from OUT, and then you are standing there (port.js)
   const INK = '#33181c', FOG = '#bcbfc7';
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
@@ -118,33 +118,31 @@ const Harbor = (() => {
     return c;
   }
 
-  // red rock standing in steps, with a canyon cut into it, and dunes at its foot
+  // low red rock worn by the wind: long uneven ridges with a few flat-topped rises, rubble at the foot, dunes in front
   function rocks() {
-    const W = 420, H = 90, c = mk(W, H), g = c.getContext('2d');
-    const BUTTES = [[-10, 60, 52], [66, 40, 72], [118, 22, 44], [146, 9, 66], [170, 62, 58], [246, 30, 74], [290, 20, 48], [318, 78, 70], [408, 40, 52]];     // [left, width, height]
-    const BAND = ['#b8482e', '#c65a36', '#b8482e', '#de8248', '#a83e2c', '#c65a36', '#c65a36', '#ec9c5a'];
-    const top = new Float32Array(W).fill(14 + 0);
-    for (let x = 0; x < W; x++) for (const [l, w, h] of BUTTES) {
-      const d = Math.min(x - l, l + w - x); if (d < -9) continue;
-      const v = d >= 3 ? h - (d < 7 ? 3 : 0) : d >= 0 ? h * 0.8 : h * 0.42 * (1 + d / 9);
-      top[x] = Math.max(top[x], v + (Math.sin(x * 1.7) + Math.sin(x * 0.63)) * 0.8);
+    const W = 420, H = 90, c = mk(W, H), g = c.getContext('2d'), N = World.tools.vnoise;
+    const BAND = ['#b8482e', '#c65a36', '#b8482e', '#d97a46', '#a83e2c', '#c65a36', '#cc6438', '#e08e54'];
+    // [middle, half width, height, how steep its sides are]
+    const RISES = [[12, 62, 36, 0.5], [92, 46, 29, 0.9], [156, 40, 43, 0.4], [214, 56, 25, 1.1], [292, 50, 37, 0.5], [350, 36, 47, 0.45], [410, 44, 32, 0.7]];
+    const top = new Float32Array(W);
+    for (let x = 0; x < W; x++) {
+      let v = 11 + 6 * (N(x, 1, 44, 3) - 0.5);
+      for (const [m, w, h, k] of RISES) { const u = Math.abs(x - m) / w; if (u < 1) { const s = clamp((1 - u) / k); v = Math.max(v, 9 + (h - 9) * s * s * (3 - 2 * s) + 4 * (N(x, m, 15, 6) - 0.5) * s); } }
+      top[x] = v + 3.4 * (N(x, 7, 9, 8) - 0.5) + 1.8 * (N(x, 9, 4, 9) - 0.5);
     }
     for (let x = 0; x < W; x++) {
       const h = Math.round(top[x]), slope = (top[Math.min(W - 1, x + 3)] - top[Math.max(0, x - 3)]) / 6;
-      const crack = Math.sin(x * 0.9) + Math.sin(x * 0.37 + 2) > 1.35, dark = slope < -0.9 ? 0.42 : crack ? 0.3 : slope > 0.9 ? -0.18 : 0;
       for (let y = H - h; y < H; y++) {
-        const b = BAND[Math.floor((y + Math.sin(x * 0.06) * 1.6) / 3.2) % BAND.length];
-        g.fillStyle = y === H - h ? '#f4b878' : dark > 0 ? mix(b, '#5a2038', dark) : dark < 0 ? mix(b, '#ffd9a0', -dark) : b;
+        const deep = y - (H - h), n = N(x + y * 0.3, y * 0.35, 6, 14), crack = n > 0.74, rubble = deep > h * (0.62 + 0.3 * N(x, 3, 12, 11));
+        let b = BAND[Math.floor((y + N(x, 5, 60, 12) * 9) / 2.6) % 8];
+        if (rubble) b = N(x, y, 3, 15) > 0.55 ? '#cf7c4a' : '#bb6238';
+        const dark = slope < -0.55 ? 0.36 : crack && !rubble ? 0.26 : slope > 0.55 ? -0.2 : 0;
+        g.fillStyle = deep === 0 ? '#f4b878' : deep === 1 ? mix(b, '#f4b878', 0.45) : dark > 0 ? mix(b, '#5a2038', dark) : dark < 0 ? mix(b, '#ffd9a0', -dark) : b;
         g.fillRect(x, y, 1, 1);
       }
     }
-    // the canyon: open to the sky at the top, dark further down, one wall in the sun
-    for (let y = 0; y < H; y++) {
-      const v = 1 - y / H, m = Math.round(346 + Math.sin(y * 0.16) * 2 + Math.sin(y * 0.5)), w = Math.round(2 + v * v * 6), r = Math.max(1, w >> 1);
-      for (let x = m - w - 2; x <= m + w + 2; x++) { if (H - y > top[x]) continue; g.fillStyle = x < m - r ? '#7e3038' : x > m + r ? '#f0a868' : '#4a1c36'; if (Math.abs(x - m) <= r && y < H * 0.55) g.clearRect(x, y, 1, 1); else g.fillRect(x, y, 1, 1); }
-    }
-    for (const [cx, w, h, a] of [[40, 120, 17, 0], [170, 150, 21, 0], [318, 130, 19, 0], [100, 130, 11, 1], [250, 150, 12, 1], [376, 96, 16, 1]]) {
-      for (let x = Math.max(0, cx - w / 2); x < Math.min(W, cx + w / 2); x++) {
+    for (const [cx, w, h, a] of [[40, 130, 12, 0], [170, 160, 14, 0], [318, 140, 13, 0], [100, 140, 8, 1], [250, 160, 9, 1], [376, 100, 11, 1]]) {
+      for (let x = Math.max(0, Math.ceil(cx - w / 2)); x < Math.min(W, cx + w / 2); x++) {
         const u = (x - cx) / (w / 2), y = Math.round(h * Math.pow(1 - Math.abs(u), 0.8 + (u > 0 ? 0.5 : 0)));
         g.fillStyle = u < 0.04 ? (a ? '#f4b766' : '#eda656') : (a ? '#d98a48' : '#cf7c42'); g.fillRect(x, H - y, 1, y);
         g.fillStyle = '#ffd690'; if (y > 2 && u < 0.04) g.fillRect(x, H - y, 1, 1);
@@ -153,29 +151,31 @@ const Harbor = (() => {
     return { c, ox: -50, oy: HZ + 3 - H };
   }
 
-  // the city on the other side of the harbor, climbing up its hill
+  // the city on the other side of the harbor: low flat roofs climbing a gentle hill, a wide hall, and two towers
   function city() {
     seed = 77;
     const W = 420, H = 100, c = mk(W, H), g = c.getContext('2d'), X0 = -60, base = 92, R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     const wall = ['#f2dcb8', '#e8c096', '#dda072', '#f6ead2', '#d08860', '#ecce88', '#e4b4a0'], ink = '#6a3a44';
-    const hill = (x) => 30 * Math.exp(-Math.pow((x - 300) / 82, 2)) + 13 * Math.exp(-Math.pow((x - 120) / 60, 2));
-    const small = (x, y, w, h) => {
-      const col = pick(wall), dk = mix(col, '#8a4450', 0.4), t = y - h, kind = rnd();
-      R(x - 1, t - 1, w + 2, h + 1, ink); R(x, t, w, h, col); R(x + w - Math.max(2, w >> 2), t, Math.max(2, w >> 2), h, dk); R(x, t, w - 2, 1, '#fff4dc');
-      if (kind < 0.24 && w > 7) { const r = (w >> 1) - 1, p = pick(['#2f8f9d', '#e0a030', '#c8604a']); for (let i = 0; i < r; i++) { const q = Math.round(Math.sqrt(r * r - i * i)); R(x + (w >> 1) - q - 1, t - i - 2, q * 2 + 2, 1, ink); R(x + (w >> 1) - q, t - i - 1, q * 2, 1, p); } R(x + (w >> 1), t - r - 3, 1, 3, ink); }
-      else if (kind < 0.5) for (let i = 0; i < 4; i++) { const q = Math.round((w / 2 + 1) * (i + 1) / 4); R(x + w / 2 - q, t - 4 + i, q * 2, 1, i ? '#c8604a' : ink); }
-      for (let f = t + 3; f < y - 3; f += 5) for (let i = x + 2; i < x + w - 2; i += 3) if (rnd() < 0.75) R(i, f, 1, 2, rnd() < 0.25 ? '#ffe08a' : '#7a4450');
+    const hill = (x) => 19 * Math.exp(-Math.pow((x - 300) / 92, 2)) + 9 * Math.exp(-Math.pow((x - 120) / 70, 2));
+    const low = (x, y, w, h) => {
+      const col = pick(wall), dk = mix(col, '#8a4450', 0.4), t = y - h;
+      R(x - 1, t - 3, w + 2, h + 3, ink); R(x, t - 2, w, 2, mix(col, '#ffffff', 0.5)); R(x, t, w, h, col); R(x + w - 3, t, 3, h, dk); R(x, t, w, 1, dk);
+      if (rnd() < 0.3) { R(x + 2, t - 5, 4, 3, ink); R(x + 3, t - 4, 2, 2, '#c8604a'); }
+      if (rnd() < 0.2) R(x + w - 7, t - 2, 4, 1, pick(['#2f8f9d', '#c8433a', '#e0a030']));
+      for (let f = t + 3; f < y - 2; f += 5) for (let i = x + 2; i < x + w - 4; i += 4) if (rnd() < 0.78) R(i, f, 2, 2, rnd() < 0.25 ? '#ffe08a' : '#7a4450');
     };
+    const tower = (x, y, h, cap) => { R(x - 1, y - h - 1, 9, h + 1, ink); R(x, y - h, 7, h, '#f6ead2'); R(x + 5, y - h, 2, h, '#c99a80'); R(x - 2, y - h - 3, 11, 4, ink); R(x - 1, y - h - 2, 9, 2, '#fff4dc'); R(x + 2, y - h + 4, 2, 4, '#7a4450'); R(x, y - h + 11, 7, 1, '#c99a80'); R(x + 1, y - h - 7, 5, 4, ink); R(x + 2, y - h - 6, 3, 4, cap); };
     for (let x = 0; x < W; x++) { const h = Math.round(hill(x)) + 5; R(x, base - h, 1, h, x > 352 ? '#dc9a58' : '#c98256'); }
     for (let r = 0; r < 5; r++) {
       const k = 1 - r / 4;
-      for (let x = 2 + r * 3; x < 350;) { const w = 8 + Math.floor(rnd() * 9), y = Math.round(base - hill(x + w / 2) * k - 1), h = 9 + Math.floor(rnd() * (r === 4 ? 13 : 16)); small(x, y, w, h); x += w + (rnd() < 0.4 ? 3 : 0); }
-      if (r === 0) {                                                     // what the city is proud of: the great hall on the hill, and its towers
-        const m = 300, y = base - 40;
-        for (const tx of [m - 34, m + 28]) { R(tx - 1, y - 26, 8, 40, ink); R(tx, y - 25, 6, 39, '#f6ead2'); R(tx + 4, y - 25, 2, 39, '#c99a80'); R(tx - 2, y - 13, 10, 2, '#c99a80'); R(tx + 2, y - 21, 2, 4, '#7a4450'); for (let i = 0; i < 9; i++) R(tx + 3 - (i >> 1) - 1, y - 35 + i, (i >> 1) * 2 + 2, 1, i < 2 ? ink : '#2f8f9d'); }
-        R(m - 23, y - 9, 46, 26, ink); R(m - 22, y - 8, 44, 25, '#f6ead2'); R(m + 11, y - 8, 11, 25, '#d9b090'); for (let i = m - 19; i < m + 19; i += 6) { R(i, y - 2, 3, 9, '#7a4450'); R(i + 1, y - 3, 1, 1, '#7a4450'); }
-        const rr = 18; for (let i = 0; i <= rr; i++) { const q = Math.round(Math.sqrt(rr * rr - i * i)); R(m - q - 1, y - 9 - i, q * 2 + 2, 1, ink); if (i < rr) { R(m - q, y - 9 - i, q * 2, 1, '#eeb23c'); R(m + q * 0.3, y - 9 - i, q * 0.7, 1, '#c07c34'); R(m - q * 0.65, y - 9 - i, Math.max(1, q * 0.22), 1, '#ffe9a0'); } }
-        R(m - 1, y - 36, 2, 9, ink); R(m - 2, y - 38, 4, 3, '#ffe9a0');
+      if (r === 1) tower(222, base - 12, 38, '#2f8f9d');
+      for (let x = 2 + r * 4; x < 350;) { const w = 14 + Math.floor(rnd() * 15), y = Math.round(base - hill(x + w / 2) * k - 1), h = 6 + Math.floor(rnd() * 5); low(x, y, w, h); x += w + (rnd() < 0.4 ? 3 : 0); }
+      if (r === 0) {                                                     // the wide hall on the hill
+        const m = 296, y = base - 18;
+        tower(m + 34, y + 10, 40, '#e0a030');
+        R(m - 34, y - 15, 64, 28, ink); R(m - 33, y - 14, 62, 3, '#fff4dc'); R(m - 33, y - 11, 62, 23, '#f6ead2'); R(m + 18, y - 11, 11, 23, '#d9b090'); R(m - 33, y - 11, 62, 1, '#c99a80');
+        for (let i = m - 29; i < m + 26; i += 7) { R(i, y - 5, 3, 10, '#7a4450'); R(i + 1, y - 6, 1, 1, '#7a4450'); }
+        R(m - 15, y - 20, 26, 6, ink); R(m - 14, y - 19, 24, 2, '#ffe9a0'); R(m - 14, y - 17, 24, 3, '#eeb23c');
       }
     }
     R(0, base - 6, W, 8, '#b87850'); R(0, base - 6, W, 1, '#f0cfa0'); for (let x = 4; x < W; x += 12) { R(x, base - 3, 6, 5, '#6a3a44'); R(x + 1, base - 4, 4, 1, '#6a3a44'); }     // the sea wall
@@ -192,8 +192,8 @@ const Harbor = (() => {
     const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); }, end = 232;
     flags = []; stacks = [];
     // the back street, higher up and a little paler
-    const TOPS = ['flat', 'dome', 'tile', 'crown', 'flat', 'cone'];
-    for (let x = QX + 4; x < 150;) { const w = 16 + Math.floor(rnd() * 14), h = 50 + Math.floor(rnd() * 34) - (x > 80 ? 14 : 0); house(g, 97, { x, w, h, col: mix(pick(WALLS), '#e8b890', 0.45), top: pick(TOPS), door: false }); if (rnd() < 0.3) stacks.push([x + 4, 97 - h - 3]); x += w + 1 + Math.floor(rnd() * 3); }
+    const TOPS = ['flat', 'flat', 'flat', 'crown'];             // low and wide, nearly all with flat roofs
+    for (let x = QX + 4; x < 150;) { const w = 30 + Math.floor(rnd() * 22), h = 38 + Math.floor(rnd() * 12) - (x > 80 ? 5 : 0); house(g, 97, { x, w, h, col: mix(pick(WALLS), '#e8b890', 0.45), top: pick(TOPS), door: false }); if (rnd() < 0.3) stacks.push([x + 4, 97 - h - 3]); x += w + 1 + Math.floor(rnd() * 3); }
     // the quay itself: paving seen from above, then the wall down to the water
     R(QX, 95, end - QX, 18, '#e2bd88'); R(QX, 95, end - QX, 2, '#b98a60');
     for (let i = 0; i < 5; i++) for (let x = QX; x < end; x += 9 + i * 2) R(x + (i % 2) * 5, 98 + i * 3, 6 + i, 1, i % 2 ? '#cfa470' : '#f2d4a4');
@@ -202,17 +202,16 @@ const Harbor = (() => {
     R(end, 95, 2, 29, INK);
     // the front street
     const FRONT = [
-      { x: 8, w: 30, h: 58, top: 'tile', col: '#f0d9b0', balcony: true, awning: '#c8433a' }, { x: 41, w: 18, h: 78, top: 'dome', col: '#e6b98a', paint: '#2f8f9d' },
-      { x: 62, w: 34, h: 44, top: 'flat', col: '#d98f62', balcony: true, awning: '#2f8f9d' }, { x: 99, w: 22, h: 56, top: 'crown', col: '#f6e8cf' }, { x: 124, w: 26, h: 36, top: 'flat', col: '#e8c56e', awning: '#e0a030' },
-      { x: -32, w: 36, h: 48, top: 'flat', col: '#c9744e', balcony: true, awning: '#e0a030' }, { x: -56, w: 21, h: 86, top: 'cone', col: '#f6e8cf', paint: '#c8433a' },
+      { x: -8, w: 50, h: 34, top: 'flat', col: '#f0d9b0', awning: '#c8433a' }, { x: 45, w: 40, h: 46, top: 'flat', col: '#e6b98a', paint: '#2f8f9d', balcony: true },
+      { x: 88, w: 58, h: 33, top: 'flat', col: '#d98f62', awning: '#2f8f9d' }, { x: -62, w: 51, h: 44, top: 'crown', col: '#c9744e', balcony: true },
     ];
-    for (let x = -60; x > QX + 10;) { const w = 18 + Math.floor(rnd() * 18); x -= w + 3; FRONT.push({ x, w, h: 34 + Math.floor(rnd() * 40), top: pick(TOPS), col: pick(WALLS), balcony: rnd() < 0.5, awning: rnd() < 0.5 ? pick(PAINT) : null }); }
-    for (const o of FRONT) { house(g, 101, o); if (o.top === 'flat' || o.top === 'tile') stacks.push([o.x + o.w - 7, 101 - o.h - (o.top === 'tile' ? 8 : 3)]); if (o.top === 'dome') flags.push([o.x + (o.w >> 1), 101 - o.h - Math.round(o.w * 0.42) - 14, o.paint === '#2f8f9d' ? '#c8433a' : '#2f8f9d']); if (o.top === 'cone') flags.push([o.x + (o.w >> 1), 101 - o.h - Math.round(o.w * 1.1) - 8, '#ffd23f']); if (o.top === 'crown') flags.push([o.x + 4, 101 - o.h - 13, '#3a6fb0']); }
+    for (let x = -65; x > QX + 10;) { const w = 34 + Math.floor(rnd() * 24); x -= w + 3; FRONT.push({ x, w, h: 32 + Math.floor(rnd() * 15), top: pick(TOPS), col: pick(WALLS), balcony: rnd() < 0.5, awning: rnd() < 0.5 ? pick(PAINT) : null }); }
+    for (const o of FRONT) { house(g, 101, o); if (o.top === 'flat' || o.top === 'tile') stacks.push([o.x + o.w - 7, 101 - o.h - (o.top === 'tile' ? 8 : 3)]); if (o.top === 'dome') flags.push([o.x + (o.w >> 1), 101 - o.h - Math.round(o.w * 0.42) - 14, o.paint === '#2f8f9d' ? '#c8433a' : '#2f8f9d']); if (o.top === 'cone') flags.push([o.x + (o.w >> 1), 101 - o.h - Math.round(o.w * 1.1) - 8, '#ffd23f']); if (o.top === 'crown' || o.x === 45) flags.push([o.x + 4, 101 - o.h - 13, o.x === 45 ? '#c8433a' : '#3a6fb0']); }
     for (const [x, y] of stacks) { R(x - 1, y - 6, 5, 8, INK); R(x, y - 5, 3, 7, '#b8683f'); }
     for (const [x, y] of flags) R(x, y, 1, 14, '#5b3818');
     // washing and little pennants strung across the street
     const string = (x0, y0, x1, y1, wash) => { const n = x1 - x0; for (let i = 0; i <= n; i++) { const u = i / n, y = Math.round(y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * 6); R(x0 + i, y, 1, 1, '#5b3818'); if (i % (wash ? 7 : 5) === 3 && i < n - 4) { const col = pick(wash ? ['#fff4dc', '#d46a8a', '#8fc4d4', '#e8c56e'] : PAINT); if (wash) { R(x0 + i - 1, y + 1, 5, 6, INK); R(x0 + i, y + 1, 3, 5, col); } else { R(x0 + i, y + 1, 3, 1, col); R(x0 + i + 1, y + 2, 1, 2, col); } } } };
-    string(38, 54, 62, 66, true); string(96, 66, 124, 72); string(-35, 60, 8, 56); string(150, 74, 190, 78);
+    string(8, 62, 50, 56, true); string(84, 58, 122, 68); string(-60, 60, -8, 66); string(146, 72, 190, 78);
     // market stalls along the open end
     const stall = (x, w, col, goods) => {
       R(x, 84, 1, 22, '#5b3818'); R(x + w - 1, 84, 1, 22, '#5b3818'); R(x + 1, 90, w - 2, 9, '#7a4030');
@@ -344,7 +343,8 @@ const Harbor = (() => {
 
     const k = t < 5 ? 1.05 - 0.45 * span(t, 1.8, 5) : 0.6 - 0.62 * span(t, 5, 15.5);
     if (k > 0.05) parts.fog(g, k, t + 14);
-    parts.self(g, t + 14);
+    const knock = t > STILL && t < STILL + 0.7 ? Math.sin((t - STILL) / 0.7 * Math.PI * 3) * (1 - (t - STILL) / 0.7) * 2.4 : 0;      // the boat bumps against the dock
+    g.save(); g.translate(0, Math.round(knock)); parts.self(g, t + 14); g.restore();
     if (t < 3.2) { const over = 1 - span(t, 1.2, 3.2); if (over > 0.05) parts.fog(g, over * 1.1, t + 14); }
     const dark = black(t);
     if (dark > 0) { g.fillStyle = 'rgba(0,0,0,' + dark.toFixed(3) + ')'; g.fillRect(0, 0, 320, 180); }
@@ -424,7 +424,8 @@ const Harbor = (() => {
     if (t > nextGull && t < OUT - 1) { Sound.gull(0.4 + 0.6 * near); nextGull = t + 2.6 + Math.random() * 3; }
     if (t > nextVoice && t < OUT - 0.5) { Sound.voice(near); nextVoice = t + 0.35 + Math.random() * 0.8; }
     if (t > 12.5 && !bells) { bells = 1; Sound.bell(1); }
+    if (t > STILL && bells === 1) { bells = 2; Sound.thud(); }
   }
 
-  return { LENGTH, build, draw, sound, black, _test: { away, crowd: () => crowd, layers: () => L } };
+  return { LENGTH, small, city: () => city().c, build, draw, sound, black, _test: { away, crowd: () => crowd, layers: () => L } };
 })();

@@ -19,6 +19,7 @@ const Dev = (() => {
     { id: 'met', label: 'Boat scene, met Puff', needs: ['palms'], is: () => Game.flags.foe >= 1 },
     { id: 'beat', label: 'Beat Puff', needs: ['met'], is: () => Game.flags.foe === 2 },
     { id: 'perfect', label: 'Beat Puff, no mistakes', needs: ['beat'], is: () => Game.progress.best.puff === 2 },
+    { id: 'port', label: 'At the mainland dock', needs: ['beat'], is: () => World.place === 'port' },
     { id: 'crab', label: 'Crab left its rock', needs: ['intro'], is: () => !!Game.progress.seen.crab },
   ];
   const X = 194, W = 122, TOP = 18, ROW = Math.min(11, Math.floor((176 - TOP - 16) / FLAGS.length)), Y = Math.min(22, 178 - TOP - 16 - FLAGS.length * ROW);
@@ -55,15 +56,17 @@ const Dev = (() => {
     P.best = on.beat ? { puff: on.perfect ? 2 : 1 } : {};
     F.introDone = on.intro; F.scroll = F.menuUnlocked = on.shells;
     F.foe = on.beat ? 2 : on.met ? 1 : 0; F.boatShown = on.beat; F.fought = on.met;
-    F.starBack = on.starBack; F.bitten = on.bitten;
-    P.nut = on.nut ? P.nut || Game.findStand(Game.p.x + 20, Game.p.y + 4) : null;
+    F.starBack = on.starBack; F.bitten = on.bitten;  F.landed = on.port;
+    const place = on.port ? 'port' : 'island';
+    if (place !== World.place) Game.go(place);
+    P.nut = on.nut ? P.nut || Object.assign({ place }, Game.findStand(Game.p.x + 20, Game.p.y + 4)) : null;
     replay = !on.intro;
 
     Options.setHighlight(false);
     Game.setPose(null); Game.tiltView(0); Game.clearKeys();
     Voyage.reset(); Encounter.reset(); Talk.reset(); Problems.reset(); Reactions.reset(); Bag.reset();
     Voyage.restore(); Encounter.stand();
-    if (on.intro) { const s = Game.xHome(); Game.showActor('x', s.x, s.y, 0); } else delete Game.actors.x;
+    if (on.intro && place === 'island') { const s = Game.xHome(); Game.showActor('x', s.x, s.y, 0); } else delete Game.actors.x;
     const at = Game.findStand(Game.p.x, Game.p.y);
     Game.p.x = at.x; Game.p.y = at.y;
   }

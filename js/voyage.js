@@ -2,13 +2,15 @@
 // solved, then talk to him). He pulls his own boat in from the fog and you can take it, now or later.
 //  - show(): X's scene at the water, where Puff turns out to be in the boat (encounter.js); board(): press E at the boat; both can lead into the ride
 // The ride is drawn as a picture: you in the boat, looking back, X and the island shrinking until the fog closes. Then
-// black, and the same fog with the mainland coming out of it (harbor.js). It ends just before the boat touches the dock.
+// black, and the same fog with the mainland coming out of it (harbor.js). The boat
+// touches the dock, the picture fades, and you are standing there (port.js). After the first time, both ways take a few seconds.
 const Voyage = (() => {
   let boat = null;              // { x, y, rider } while the boat can be seen
   let boatImg = null, spr = null;
 
   // where the boat is tied up: just off the sand, a little left of where you woke up
   function dock() {
+    if (World.dock) return World.dock();                               // the mainland has its own
     const x = World.spawn.x - 24;
     let y = World.spawn.y - 10;
     while (World.walk(x, y + 1)) y++;
@@ -120,8 +122,9 @@ const Voyage = (() => {
     if (black > 0) { g.fillStyle = 'rgba(0,0,0,' + black.toFixed(3) + ')'; g.fillRect(0, 0, 320, 180); }
   }
 
+  const SPLASH = [0.1, 0.9];
   function* sail(D) {
-    const d = dock();
+    const d = dock(), known = Game.flags.landed;                       // known: you have made the crossing before, so it takes a few seconds
     yield D.hide();
     yield { update: (dt) => Game.walkPlayer(d.x, d.shoreY, 55, dt) };
     yield D.wait(0.2);
@@ -129,7 +132,12 @@ const Voyage = (() => {
     boat.rider = true;
     yield D.wait(0.7);
     yield { update(dt) { boat.y += 16 * dt; return boat.y > d.y + 14; } };
-    yield { t: 0, update(dt) { this.t += dt; boat.y += 22 * dt; D.setFade(Math.min(1, this.t / 1.2)); return this.t >= 1.3; } };
+    yield { t: 0, update(dt) { this.t += dt; boat.y += 22 * dt; const k = Math.min(1, this.t / 1.2); D.setFade(k); if (known) Sound.hush(1 - 0.8 * k); return this.t >= 1.3; } };
+    if (known) {                                                       // just the dark and the oars
+      D.setHints(0);
+      yield { t: 0, n: 0, update(dt) { this.t += dt; if (this.n < SPLASH.length && this.t > SPLASH[this.n]) { this.n++; Sound.splash(0.5); } return this.t >= 1.7; } };
+      return;
+    }
     ride = 0; clock = 0; ending = 0; dark = 0; spr = Game.sprites();
     yield D.overlay(drawRide);
     yield { update(dt) { clock += dt; ride = Math.min(1, clock / 11); return ride >= 1; } };
@@ -137,6 +145,7 @@ const Voyage = (() => {
     // nothing at all for three seconds; the mainland is painted meanwhile
     yield D.wait(0.2);
     yield D.call(Harbor.build);
+    yield D.call(Port.world);
     yield D.wait(2.8);
     Sound.startHarbor();
     let at = 0;
@@ -154,6 +163,11 @@ const Voyage = (() => {
   }
 
   function settle() {
+    if (World.place !== 'island') {                                    // from the dock back to X, or you stayed
+      Game.setPose(null); Game.tiltView(0); moor();
+      if (left) { left = false; Game.go('island'); Game.curtain(1); }
+      return;
+    }
     const d = dock();
     const met = !Game.flags.foe;                             // you and X were on your way here, even if you skipped the walk
     if (Game.flags.foe !== 2) Game.flags.foe = 1;            // Puff is on the beach until you beat it, and the boat is off limits
@@ -166,13 +180,7 @@ const Voyage = (() => {
     const at = near ? Game.findStand(d.x + 40, d.shoreY - 16) : Game.findStand(Game.p.x, Game.p.y);   // chased off, or a skip caught you mid-walk
     Game.p.x = at.x; Game.p.y = at.y;
     Game.showActor('x', s.x, s.y, Game.dirToward(s.x, s.y, Game.p.x, Game.p.y));
-    if (left) {                           // the mainland doesn't exist yet: keep the save on the island and go to the title
-      left = false;
-      const p = Game.findStand(d.x, d.shoreY - 4);
-      Game.p.x = p.x; Game.p.y = p.y;
-      Save.write();
-      App.toMenu();
-    }
+    if (left) { const first = !Game.flags.landed; left = false; Game.go('port'); Game.curtain(first ? 1.3 : 1); }      // and there you are, standing on the dock
   }
 
   // X, standing at the water, picks up the rope and brings the boat to the shore
@@ -276,8 +284,8 @@ const Voyage = (() => {
     return {
       finalState: settle,
       run: function* (D) {
-        Game.tiltView(40);
-        const pick = yield D.choose(CHOICES, 'Leave the island?');
+        if (World.place === 'island') Game.tiltView(40);
+        const pick = yield D.choose(CHOICES, World.place === 'island' ? 'Leave the island?' : 'Back to the island?');
         if (pick === 0) { left = true; yield* sail(D); }
       },
     };
@@ -289,8 +297,8 @@ const Voyage = (() => {
     _test: { fog: drawFog, self: drawSelf, prep() { spr = Game.sprites(); } },
     reset() { boat = null; left = false; Sound.stopHarbor(); Sound.hush(1); },
     // after loading a save
-    restore() { if (Game.flags.foe) moor(); else boat = null; },
+    restore() { if (Game.flags.foe || World.place !== 'island') moor(); else boat = null; if (World.place !== 'island') Sound.startHarbor(true); },
     // distance from the player to the boat, for the E prompt
-    distance: (p) => (boat && Game.flags.boatShown ? Math.hypot(p.x - boat.x, p.y - boat.y) : 1e9),
+    distance: (p) => (boat && (Game.flags.boatShown || World.place !== 'island') ? Math.hypot(p.x - boat.x, p.y - boat.y) : 1e9),
   };
 })();

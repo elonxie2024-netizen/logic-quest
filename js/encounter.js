@@ -388,7 +388,7 @@ const Encounter = (() => {
       return armed && dist < 22;
     },
     reset() { F = null; at = null; armed = false; mad = false; dazed = 0; },
-    stand() { at = Game.flags.foe ? post() : null; armed = false; },
+    stand() { at = Game.flags.foe && World.place === 'island' ? post() : null; armed = false; },
     _test: { state: () => F, value: () => work(F.q.op, F.a, F.b), bait: () => work(F.q.sign, F.a, F.b), QUESTIONS },
   };
 })();

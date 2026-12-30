@@ -1,0 +1,57 @@
+// ============================================================================================
+//  WHAT THE PEOPLE AT THE DOCK SAY
+//
+//  Write each line between the quotes after its number. A line that still shows only its number
+//  hasn't been written yet. Up to about 120 characters fits; a line over 80 with more than one
+//  sentence is shown as two bubbles in a row.
+//
+//  1 to 4: the pair talking to each other, in order. Odd is the first person, even the second.
+//          A conversation can be shorter: take a line out and it ends earlier.
+//  5 and 6: what you get when you press E. 5 is the first person, 6 is the second.
+//  Keep the double quotes around a line. Inside it, use ' and never ".
+// ============================================================================================
+const PORT_LINES = {
+
+  // A. By the ferry with 3 of its 8 planks missing
+  401: "The ferry is completely fine. I don't know what you're talking about, but that giant crack is just styling.",      // ferry captain
+  402: "Not that, those missing planks. Aren't there supposed to be a few there?",                                          // tourist
+  403: "Well, a few missing planks, 2 guys fall into the ocean, who cares? They weren't popular anyways.",                  // ferry captain
+  405: "Don't mind them, the boat is completely fine.",        // ferry captain, to you
+  406: "Shh, I saw it myself. It's almost gone already.",      // tourist, to you
+
+  // B. At the edge of the water
+  411: "Today is the day! I will catch a fish this big! And I'll tell everyone!",      // fisherman
+  412: "So how many have you caught already?",      // friend
+  413: "None, but they were all magnificent efforts!",      // fisherman
+  414: "Not this again...",      // friend
+  415: "I will definitely catch them today!",      // fisherman, to you
+  416: "Don't listen to him! He's always like this.",      // friend, to you
+
+  // C. In front of a house
+  421: "421",      // sweeper
+  422: "422",      // neighbour
+  423: "423",      // sweeper
+  424: "424",      // neighbour
+  425: "A few months back, a kid came here throwing paper everywhere. He looked a bit like you, but more annoying",      // sweeper, to you
+  426: "426",      // neighbour, to you
+
+  // D. Behind the two market stalls
+  431: "431",      // first seller
+  432: "432",      // second seller
+  433: "433",      // first seller
+  434: "434",      // second seller
+  435: "435",      // first seller, to you
+  436: "436",      // second seller, to you
+
+  // E. At the closed gate
+  441: "441",      // gatekeeper
+  442: "442",      // the one who wants through
+  443: "443",      // gatekeeper
+  444: "444",      // the one who wants through
+  445: "445",      // gatekeeper, to you
+  446: "446",      // the one who wants through, to you
+
+  // Your own thoughts, when you try something that only works back on the island
+  451: "451",      // throwing the starfish back
+  452: "452",      // playing the practical joke on Puff
+};

@@ -100,7 +100,7 @@ const Cutscene = (() => {
   return {
     D,
     play(d) {
-      if (Game.flags.introDone) Dialogue.speaker('X', 'normal');   // or a choice without a line would keep the last speaker's picture
+      if (Game.flags.introDone) Dialogue.speaker(World.place === 'island' ? 'X' : '', 'normal');   // or a choice without a line would keep the last speaker's picture
       def = d; scene = sceneInfo(); active = true; fade = 0; hints = 1;
       gen = def.run(D, scene);
       task = null;
@@ -116,7 +116,7 @@ const Cutscene = (() => {
       if (!active) return;
       const rest = def.skipTo && def.skipTo();
       if (!rest) { finish(); return; }
-      clear(); Dialogue.speaker('X', 'normal');
+      clear(); Dialogue.speaker(World.place === 'island' ? 'X' : '', 'normal');
       gen = rest(D, scene); step();
     },
     leaving: () => active && !!def.leaving && def.leaving(),   // a question is waiting, so there's nothing to skip: getting out means leaving it

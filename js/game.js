@@ -15,7 +15,7 @@ const Game = (() => {
   const cam = { x: 0, y: 0 };
   let dust = [], prints = [], dustSide = 1, lastFrame = 0;
   const progress = { solved: {}, entries: [], items: [], money: 0, best: {}, notes: {}, seen: {}, nut: null }; // what you've solved, the scroll's pages (by id) and your items (by id)
-  const flags = { scroll: false, menuUnlocked: false, introDone: false, boatShown: false, foe: 0, fought: false, starBack: false, bitten: false }; // fought: a fight with Puff has begun at least once. boatShown: X has brought his boat in. menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
+  const flags = { scroll: false, menuUnlocked: false, introDone: false, boatShown: false, foe: 0, fought: false, starBack: false, bitten: false, landed: false }; // landed: you have been to the mainland, so later trips are short. fought: a fight with Puff has begun at least once. boatShown: X has brought his boat in. menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
   let nearSpot = null, nearX = null, nearBoat = false, nearFoe = false, nearNut = false, wantLook = false, auto = false; // auto: a scene is walking the player
   let tilt = 0, tiltTo = 0; // a scene can slide the view down toward the water, clear of the dialogue box
   let watching = null;      // a scene can have the view follow something else: anything with an x and y
@@ -32,7 +32,7 @@ const Game = (() => {
     for (const [ox, oy] of pts) if (!World.walk(Math.floor(x + ox), Math.floor(y + oy))) return false;
     const l = x - 4, r = x + 4, t = y - 4, b = y;
     for (const c of World.colliders) {
-      if (r > c.x && l < c.x + c.w && b > c.y && t < c.y + c.h) return false;
+      if (!c.soft && r > c.x && l < c.x + c.w && b > c.y && t < c.y + c.h) return false;
     }
     return true;
   }
@@ -42,11 +42,12 @@ const Game = (() => {
   function snapCamera() {
     const c = watching || p;
     cam.x = Math.max(0, Math.min(World.W - VW, Math.round(c.x) - VW / 2));
-    cam.y = Math.max(0, Math.min(World.H - VH, Math.round(c.y) - VH / 2 + Math.round(tilt)));
+    cam.y = Math.max(0, Math.min(World.H - VH, Math.round(c.y) - VH / 2 + World.lift + Math.round(tilt)));
   }
 
   function enter(x, y) {
     build();
+    World.go('island'); curtain = 0;
     p.x = x === undefined ? World.spawn.x : x;
     p.y = y === undefined ? World.spawn.y : y;
     p.dir = 3; p.frame = 0; p.walk = 0; p.moving = false; p.pose = null;
@@ -54,13 +55,33 @@ const Game = (() => {
     keys = {}; dust = []; prints = []; lastFrame = 0;
     xWay = null;
     progress.solved = {}; progress.entries = []; progress.items = []; progress.money = 0; progress.best = {}; progress.notes = {}; progress.seen = {}; progress.nut = null;
-    flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false; flags.foe = 0; flags.fought = false; flags.starBack = false; flags.bitten = false;
+    flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false; flags.foe = 0; flags.fought = false; flags.starBack = false; flags.bitten = false; flags.landed = false;
     Voyage.reset(); Talk.reset(); Encounter.reset(); Problems.reset(); Reactions.reset(); Bag.reset(); watching = null; Options.setHighlight(false);
     tilt = tiltTo = 0;
     snapCamera();
     active = true;
-    Sound.setMusicLevel(0.42);
+    Sound.setMusicLevel(0.42); Sound.setPlace('island');
     Sound.startWaves();
+  }
+
+  // ---- going from one place to another ----
+  // You stand at (x, y) there, or by the boat. Everything that belongs to the place you left stays behind.
+  let curtain = 0;                                         // the picture coming back after a crossing, 1 = black
+  function go(place, x, y) {
+    World.go(place);
+    for (const k of Object.keys(actors)) delete actors[k];
+    xWay = null; dust = []; prints = []; watching = null; tilt = tiltTo = 0; p.pose = null;
+    Reactions.reset(); Bag.clear(); Talk.reset();
+    const d = Voyage.dock();
+    let at = x === undefined ? findStand(d.x, d.shoreY - 4) : findStand(x, y);
+    if (!canStand(at.x, at.y)) at = findStand(d.x, d.shoreY - 4);
+    p.x = at.x; p.y = at.y; p.dir = place === 'port' ? 3 : 0; p.walk = 0; p.frame = 0;
+    if (place === 'island' && flags.introDone) { const s = xHome(); showActor('x', s.x, s.y, dirToward(s.x, s.y, p.x, p.y)); }
+    Voyage.restore(); Encounter.stand();
+    Sound.setPlace(place); Sound.hush(1);
+    if (place === 'port') { flags.landed = true; Sound.startHarbor(true); } else Sound.stopHarbor();
+    if (World.enter) World.enter();
+    snapCamera();
   }
 
   // ---- helpers for scripted scenes ----
@@ -82,15 +103,14 @@ const Game = (() => {
   // A path from a to b that never crosses water or bumps into anything, keeping to the sand where it can.
   // Returns the corners to walk through, ending exactly at b.
   const CELL = 4;
-  let grid = null;
+  const grids = {};                                        // one for each place
   function buildGrid() {
     const w = Math.ceil(World.W / CELL), h = Math.ceil(World.H / CELL), cost = new Float32Array(w * h);      // 0 = blocked
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (canStand(x * CELL, y * CELL)) cost[y * w + x] = World.surfaceAt(x * CELL, y * CELL) === 'sand' ? 1 : 4;
-    grid = { w, h, cost };
+    return (grids[World.place] = { w, h, cost });
   }
   function route(a, b) {
-    if (!grid) buildGrid();
-    const { w, h, cost } = grid;
+    const { w, h, cost } = grids[World.place] || buildGrid();
     const cell = (q) => {                                                   // the closest open cell
       let best = -1, bd = 1e9;
       const cx = Math.round(q.x / CELL), cy = Math.round(q.y / CELL);
@@ -157,6 +177,7 @@ const Game = (() => {
   // just past the thing, so you reach it before him and he isn't in the way. via (shell rock only): the way around the back of the rock
   const homes = {};
   function xHome() {
+    if (World.place !== 'island') return { x: p.x, y: p.y, via: { x: p.x, y: p.y } };      // he stays on the island
     const id = xSpot();
     if (!homes[id]) {
       const r = World.objects.find((o) => o.special === id);
@@ -210,7 +231,7 @@ const Game = (() => {
 
   // restore a saved game (called right after enter): your place, what you have solved, and X waiting at the next spot
   function load(d) {
-    const from = World.fromSave(d), at = findStand(from.x, from.y);     // a save holds whole pixels, which can land just inside a rock; one from the older, bigger island is moved to match
+    const there = d.place === 'port', from = there ? { x: d.x, y: d.y } : World.fromSave(d), at = there ? from : findStand(from.x, from.y);     // a save holds whole pixels, which can land just inside a rock; one from the older, bigger island is moved to match
     p.x = at.x; p.y = at.y;
     Object.assign(flags, d.flags);
     progress.solved = Object.assign({}, d.solved);
@@ -220,7 +241,7 @@ const Game = (() => {
     progress.best = Object.assign({}, d.best);
     progress.notes = JSON.parse(JSON.stringify(d.notes || {}));
     progress.seen = Object.assign({}, d.seen);
-    progress.nut = d.nut && !progress.items.includes('coconut') ? findStand(d.nut.x, d.nut.y) : null;
+    progress.nut = d.nut && !progress.items.includes('coconut') ? Object.assign({}, d.nut.place === 'port' ? { x: d.nut.x, y: d.nut.y } : findStand(d.nut.x, d.nut.y), { place: d.nut.place || 'island' }) : null;
     if (!d.flags.foe) { flags.foe = 0; flags.boatShown = false; }     // saved before Puff existed: the boat scene plays again, with it in
     if (flags.foe && d.flags.fought === undefined) flags.fought = true;
     if (progress.solved.shells) flags.scroll = flags.menuUnlocked = true;   // older saves could have the scroll with the menu still locked
@@ -230,6 +251,7 @@ const Game = (() => {
       showActor('x', s.x, s.y, dirToward(s.x, s.y, p.x, p.y));
     }
     Voyage.restore(); Encounter.stand();
+    if (there) go('port', d.x, d.y);
     snapCamera();
   }
 
@@ -238,7 +260,7 @@ const Game = (() => {
     active = false;
     keys = {};
     Sound.stopWaves(); Sound.stopHarbor();
-    Sound.setMusicLevel(0.8);
+    Sound.setPlace('island'); Sound.setMusicLevel(0.8);
   }
 
   function init() {
@@ -262,6 +284,7 @@ const Game = (() => {
 
   function update(dt) {
     if (Cutscene.isActive()) Cutscene.update(dt);
+    curtain = Math.max(0, curtain - dt * 1.4);
     const locked = Cutscene.isActive(); // during a scene the player can't walk
     // a spot that holds a problem: press E when you're next to it
     // spots stay usable before and after they're solved (X just comments). The closest thing wins, spot or X.
@@ -289,9 +312,11 @@ const Game = (() => {
     else if (wantLook && nearSpot) Cutscene.play(Problems.player(nearSpot.special));
     else if (wantLook && nearX) Cutscene.play(progress.solved.palms && !flags.foe ? Voyage.show() : Talk.chat());
     else if (wantLook && nearBoat) Cutscene.play(Voyage.board());
+    else if (wantLook && !locked && World.press && World.press()) { /* someone answered */ }
     else if (wantLook && !locked) Reactions.look();                  // an ordinary tree, rock, bush or the water
     wantLook = false;
     Reactions.update(dt, Cutscene.isActive());
+    if (World.update) World.update(dt, Cutscene.isActive());
     updateX(dt, Cutscene.isActive());
     for (const id in actors) {
       const a = actors[id];
@@ -327,12 +352,12 @@ const Game = (() => {
     if (p.moving && p.frame !== lastFrame && (p.frame === 1 || p.frame === 3)) {
       const surface = World.surfaceAt(p.x, p.y);
       Sound.step(surface);
-      if (surface === 'sand') {
+      if (surface !== 'grass' && surface !== 'wood') {
         for (let i = 0; i < 3; i++) {
           dust.push({ x: p.x + (Math.random() - 0.5) * 6, y: p.y - 1, vx: (Math.random() - 0.5) * 14, vy: -6 - Math.random() * 8, age: 0 });
         }
         dustSide = -dustSide;
-        prints.push({ x: Math.round(p.x + dustSide * 2 - 1), y: Math.round(p.y - 2), age: 0 });
+        if (surface === 'sand') prints.push({ x: Math.round(p.x + dustSide * 2 - 1), y: Math.round(p.y - 2), age: 0 });
       }
     }
     lastFrame = p.frame;
@@ -400,11 +425,12 @@ const Game = (() => {
     for (const id in actors) list.push({ type: 'actor', id, x: actors[id].x, y: actors[id].y });
     if (Encounter.at()) list.push({ type: 'foe', x: Encounter.at().x, y: Encounter.at().y });
     list.push(...Reactions.things(), ...Bag.things());
+    if (World.things) list.push(...World.things(t));
     list.sort((a, b) => a.y - b.y);
     const sway = (o, speed) => { const k = Reactions.frame(o); return k === null ? Math.floor(t * speed + o.phase) % 4 : k; };   // the wind, or you shaking it
     for (const o of list) {
       let img, fx, fy;
-      if (o.type === 'react') { o.draw(g, Math.round(o.x) - cx, Math.round(o.y) - cy); continue; }
+      if (o.draw) { o.draw(g, Math.round(o.x) - cx, Math.round(o.y) - cy, t); continue; }
       if (o.type === 'boat') { Voyage.drawBoat(g, Math.round(o.x) - cx, Math.round(o.y) - cy, t, spr); continue; }
       if (o.type === 'foe') { Encounter.drawWorld(g, Math.round(o.x) - cx, Math.round(o.y) - cy, t); continue; }
       if (o.type === 'player') {
@@ -443,6 +469,7 @@ const Game = (() => {
       if (o.special || o.coco) Problems.drawObject(g, o, Math.round(o.x) - cx, Math.round(o.y) - cy, [-1, 0, 1, 0][o.type === 'palm' ? sway(o, 2) : 0]);
     }
 
+    if (World.over) World.over(g, t, cx, cy);
     Reactions.drawBits(g, cx, cy);
     for (const d of dust) {
       g.globalAlpha = 1 - d.age / 0.45;
@@ -466,6 +493,7 @@ const Game = (() => {
         UI.arrow(g, ax, ay, dir, Math.round(Math.sin(t * 4) * 2));
       }
     }
+    if (World.front) World.front(g, t, cx, cy);
     if (nearSpot) {
       const ry = Math.round(nearSpot.y) - cy - (nearSpot.type === 'palm' ? 45 : 24) + (Math.floor(t * 3) % 2);
       PixelFont.draw(g, Problems.defs[nearSpot.special].prompt, Math.round(nearSpot.x) - cx, ry, { align: 'center', color: '#ffffff', outline: '#0a0e26' });
@@ -473,7 +501,7 @@ const Game = (() => {
     if (nearNut) PixelFont.draw(g, 'E: Pick up', Math.round(progress.nut.x) - cx, Math.round(progress.nut.y) - cy - 20 + (Math.floor(t * 3) % 2), { align: 'center', color: '#ffffff', outline: '#0a0e26' });
     if (nearBoat) {
       const b = Voyage.boat();
-      PixelFont.draw(g, 'E: Get in', Math.round(b.x) - cx, Math.round(b.y) - cy + 8 + (Math.floor(t * 3) % 2), { align: 'center', color: '#ffffff', outline: '#0a0e26' });
+      PixelFont.draw(g, 'E: Get in', Math.round(b.x) - cx, Math.round(b.y) - cy + (World.place === 'port' ? 3 : 8) + (Math.floor(t * 3) % 2), { align: 'center', color: '#ffffff', outline: '#0a0e26' });
     }
     if (nearFoe && !Cutscene.isActive()) {
       const f = Encounter.at();
@@ -483,10 +511,13 @@ const Game = (() => {
       const ry = Math.round(nearX.y) - cy - 34 + (Math.floor(t * 3) % 2);
       PixelFont.draw(g, 'E: Talk', Math.round(nearX.x) - cx, ry, { align: 'center', color: '#ffffff', outline: '#0a0e26' });
     }
+    if (curtain > 0) { g.fillStyle = 'rgba(0,0,0,' + Math.min(1, curtain).toFixed(3) + ')'; g.fillRect(0, 0, VW, VH); }
   }
 
   return {
-    init, enter, leave, load, update, draw,
+    init, enter, leave, load, update, draw, go,
+    curtain(v) { curtain = v; },                           // above 1: a moment of black first
+    busyPrompt: () => nearNut || nearBoat,                 // something more important is already asking for E
     isActive: () => active,
     clearKeys: () => { keys = {}; },
     p, actors, progress, flags, dirToward, findStand, xHome, showActor, moveActor, walkPlayer,

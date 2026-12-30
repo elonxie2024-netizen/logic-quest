@@ -8,7 +8,7 @@ const Dialogue = (() => {
   const SHOW_LINES = /[?&]lines\b/.test(location.search); // ?lines shows each line's number for editing
 
   let open = false, mode = 'text';
-  let who = '', face = 'normal', stage = false, lineNo = 0;
+  let who = '', face = 'normal', stage = false, lineNo = 0, alone = false;   // alone: nobody is talking, so no picture
   let lines = [], total = 0, shown = 0, finished = true, consumed = false;
   let options = [], sel = 0, picked = -1, rects = [];
   let lastTick = 0;
@@ -89,7 +89,7 @@ const Dialogue = (() => {
   function say(o) {
     open = true; mode = 'text';
     stage = !!o.stage;
-    if (o.who) who = o.who;
+    if (o.who) { who = o.who; alone = false; }
     if (o.face) face = o.face;
     lineNo = o.n || 0;
     passive = !!o.passive; inlineOpts = o.options || null; stay = false; promptLines = null;
@@ -188,9 +188,10 @@ const Dialogue = (() => {
     if (!open) return;
     UI.frame(g, BOX.x, BOX.y, BOX.w, BOX.h);
 
-    // portrait
-    UI.frame(g, 9, 112, 54, 54);
-    Portraits.draw(g, face, 10, 113);
+    // portrait, and the choices start where it would have been when there is none
+    const CX = alone ? 16 : TX;
+    if (!alone) { UI.frame(g, 9, 112, 54, 54);
+    Portraits.draw(g, face, 10, 113); }
 
     // name tab
     if (!stage && who) {
@@ -290,13 +291,13 @@ const Dialogue = (() => {
         const y = oy + i * 11;
         const label = (SHOW_LINES && o.n ? '[' + o.n + '] ' : '') + o.t;
         const color = o.done ? '#5a6190' : i === sel ? '#ffd23f' : '#ffffff';
-        PixelFont.draw(g, label, TX + 8, y, { color, shadow: sh, so: S, scale: S });
+        PixelFont.draw(g, label, CX + 8, y, { color, shadow: sh, so: S, scale: S });
         if (i === sel) {
-          const cx = TX + (Math.floor(t * 3) % 2);
+          const cx = CX + (Math.floor(t * 3) % 2);
           g.fillStyle = '#ffd23f';
           g.fillRect(cx, y + 1, 1, 4); g.fillRect(cx + 1, y + 2, 1, 2); g.fillRect(cx + 2, y + 2.5, 1, 1);
         }
-        if (!o.done) rects.push({ x: TX, y, w: TW, h: 8, idx: i });
+        if (!o.done) rects.push({ x: CX, y, w: TW, h: 8, idx: i });
       });
     }
   }
@@ -304,7 +305,7 @@ const Dialogue = (() => {
   return {
     init, say, choose, ask, quiz, takeAnswer() { const a = answer; answer = null; return a; }, advance, update, draw,
     hide() { open = false; },
-    speaker(w, f) { who = w; face = f; stage = false; },   // whose picture shows when a choice comes without a line before it
+    speaker(w, f) { who = w; face = f; stage = false; alone = !w; },   // whose picture shows when a choice comes without a line before it
     isOpen: () => open, natural: () => natural,
     mode: () => mode,
     consumed() { if (consumed) { consumed = false; return true; } return false; },

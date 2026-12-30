@@ -25,7 +25,8 @@ const World = (() => {
     0.04 * Math.sin(5 * th + 2.1) + 0.025 * Math.sin(8 * th + 0.7) + 0.012 * Math.sin(13 * th + 1.9);
 
   // Chamfer distance (in px) from every pixel to the nearest pixel whose mask equals `target`.
-  function chamfer(mask, target) {
+  function chamfer(mask, target, size) {
+    const [W, H] = size || [api.W, api.H];
     const INF = 1e9, d = new Float32Array(W * H);
     for (let i = 0; i < d.length; i++) d[i] = mask[i] === target ? 0 : INF;
     for (let y = 0; y < H; y++) {
@@ -252,5 +253,21 @@ const World = (() => {
   api.ISLE = 2;
   api.fromSave = (d) => (d.isle === api.ISLE ? { x: d.x, y: d.y } : { x: Math.round(CX + (d.x - 320) * RX / 240), y: Math.round(CY + (d.y - 240) * RY / 170) });
   api.build = build;
+
+  // ---- places ----
+  // World describes the place you are in. The island is built above; the dock on the mainland hands over the same things
+  // (port.js) and World.go swaps them, so walking, throwing and so on never need to know where they are.
+  // Extra things a place can have: update(dt, locked), things(t), over(), front(), press(), enter(), dock(), lift (camera, px).
+  const EXTRA = { update: null, things: null, over: null, front: null, press: null, enter: null, dock: null, lift: 0 };
+  let island = null;
+  Object.assign(api, EXTRA);
+  api.place = 'island';
+  api.tools = { chamfer, vnoise, hash };
+  api.go = (place) => {
+    if (place === api.place) return;
+    if (!island) island = Object.assign({}, api);
+    Object.assign(api, EXTRA, place === 'port' ? Port.world() : island);
+    api.place = place;
+  };
   return api;
 })();
