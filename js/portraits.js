@@ -1,4 +1,4 @@
-// Big pixel portraits of X with expressions, drawn in code on a 50x50 grid (outline makes 52x52), 1 world pixel each.
+// Big pixel portraits with expressions: X, and the people at the dock. Both are drawn in code on a 50x50 grid (outline makes 52x52), 1 world pixel each.
 // The letter is the serif X from maths books; the face sits where the two strokes cross.
 const Portraits = (() => {
   const cache = {};
@@ -54,7 +54,106 @@ const Portraits = (() => {
   for (let i = 0; i < 3; i++) FACES['read' + i] = [[20 + i, 25, 2, 2], [27 + i, 25, 2, 2], [20, 23, 3, 1], [28, 23, 3, 1], [24, 29, 4, 1]];
   const COLORS = { w: WHITE, p: PINK };
 
-  function build(face) {
+  // ---- ordinary people: a close look at the same description their little figure is drawn from (folk.js) ----
+  // A look is { brow: [inner, outer, lift of the right one], eye, mouth, more }. Brows: how far down each end sits.
+  const LOOKS = {
+    proud: { brow: [-2, -1], eye: 'shut', mouth: 'smile' },
+    caught: { brow: [-3, 0], eye: 'side', mouth: 'wave', more: 'sweat' },
+    shrug: { brow: [-2, -3], eye: 'half', mouth: 'crooked' },
+    doubtful: { brow: [0, 0, -4], eye: 'side', mouth: 'tilt' },
+    hush: { brow: [-2, -2], eye: 'side', mouth: 'dot', more: 'finger' },
+    thrilled: { brow: [-3, -3], eye: 'shine', mouth: 'laugh' },
+    determined: { brow: [2, -1], eye: 'open', mouth: 'grin' },
+    tired: { brow: [-1, 1], eye: 'low', mouth: 'flat', more: 'bags' },
+    unimpressed: { brow: [0, 0], eye: 'half', mouth: 'flat' },
+    fuming: { brow: [3, -1], eye: 'open', mouth: 'teeth', more: 'steam' },
+    haunted: { brow: [-3, 0], eye: 'tiny', mouth: 'gape' },
+    fedup: { brow: [2, 0], eye: 'half', mouth: 'shout' },
+    smug: { brow: [0, -2, -2], eye: 'half', mouth: 'smirk' },
+    sly: { brow: [1, -1, -2], eye: 'side', mouth: 'smirk' },
+    outraged: { brow: [3, -2], eye: 'wide', mouth: 'shout' },
+    blank: { brow: [0, 0], eye: 'open', mouth: 'flat' },
+    puzzled: { brow: [-1, 0, -4], eye: 'open', mouth: 'dot' },
+    stubborn: { brow: [2, 1], eye: 'half', mouth: 'pout' },
+    patient: { brow: [-1, -1], eye: 'shut', mouth: 'thin' },
+    strain: { brow: [3, 0], eye: 'twitch', mouth: 'teeth', more: 'vein' },
+  };
+  function someone(o, look) {
+    const c = document.createElement('canvas'); c.width = N; c.height = N;
+    const g = c.getContext('2d'), mix = Folk.mix, R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    const L = LOOKS[look] || LOOKS.blank, dark = '#1c1014', skin = o.skin, sh = mix(skin, INK, 0.2), li = mix(skin, '#ffffff', 0.18), hair = o.hair, hs = mix(hair, INK, 0.35), hl = mix(hair, '#ffffff', 0.18), cloth = o.shirt, cs = mix(cloth, INK, 0.28), hat = o.hat, wide = o.big ? 2 : 0;
+    // what they carry, behind them
+    if (o.spear) { R(5, 10, 2, 40, '#8a5a30'); R(4, 2, 4, 8, '#c8d0e0'); R(5, 0, 2, 2, '#c8d0e0'); R(4, 2, 1, 8, '#ffffff'); }
+    if (o.sack) { R(34, 24, 14, 26, '#c9a878'); R(36, 22, 10, 2, '#e8d0a4'); R(45, 26, 3, 24, '#a8845a'); R(36, 30, 5, 1, '#a8845a'); }
+    // shoulders
+    for (let y = 39; y < N; y++) { const w = Math.min(19 + wide, 10 + wide + (y - 39) * 2); R(25 - w, y, w * 2, 1, cloth); R(25 + w - 5, y, 5, 1, cs); }
+    R(20, 34, 10, 7, sh); R(21, 41, 8, 1, sh);
+    for (let i = 0; i < 6; i++) { R(18 + i, 39 + i, 2, 2, o.trim); R(30 - i, 39 + i, 2, 2, o.trim); }
+    if (o.apron) { R(16, 45, 18, 5, '#fff4dc'); R(14, 40, 3, 10, '#fff4dc'); R(33, 40, 3, 10, '#e4d2ae'); R(16, 45, 18, 1, '#d9c4a0'); }
+    if (o.sack) { R(33, 39, 3, 11, '#8a6238'); }
+    // head
+    R(15, 9, 20, 27, skin); R(14, 11, 22, 23, skin); R(17, 36, 16, 1, skin); R(33, 11, 3, 23, sh); R(32, 34, 3, 2, sh); R(15, 12, 1, 16, li);
+    R(12, 21, 2, 6, skin); R(36, 21, 2, 6, sh); R(13, 23, 1, 2, sh);
+    // hair: over the forehead, down the sides
+    R(14, 7, 22, 7, hair); R(16, 5, 18, 2, hair); R(13, 10, 3, 11, hair); R(34, 10, 3, 11, hs); R(17, 6, 10, 1, hl); R(18, 14, 4, 1, hair); R(25, 14, 6, 1, hair); R(31, 9, 5, 4, hs);
+    // beard: all round the mouth
+    if (o.beard) {
+      R(14, 26, 3, 9, hair); R(33, 26, 3, 9, hs); R(16, 29, 18, 7, hair); R(16, 36, 18, 2, hair); R(18, 38, 14, 2, hair); R(21, 40, 8, 1, hs); R(29, 35, 5, 3, hs); R(18, 28, 14, 1, hair); R(17, 36, 6, 1, hl);
+      R(19, 30, 12, 5, sh);
+    }
+    R(23, 25, 4, 2, sh); R(23, 24, 1, 1, li); R(25, 21, 1, 4, sh);                // nose
+    // eyes: whites with a dark middle
+    const eye = L.eye;
+    for (const s of [0, 1]) {
+      const x = s ? 28 : 17, W = 5;
+      if (eye === 'shut') { R(x, 23, 1, 1, dark); R(x + 1, 22, 3, 1, dark); R(x + 4, 23, 1, 1, dark); continue; }
+      if (eye === 'twitch' && s) { R(x, 22, W, 1, dark); R(x + 1, 21, 3, 1, sh); R(x + 1, 23, 3, 1, sh); R(x + 5, 21, 1, 1, dark); R(x + 5, 23, 1, 1, dark); continue; }
+      const tall = { wide: 6, tiny: 6, shine: 6, half: 3, low: 2, twitch: 6 }[eye] || 5, y = 25 - tall;
+      R(x, y, W, tall, '#ffffff'); R(x, y - 1, W, 1, dark);
+      if (eye === 'tiny' || eye === 'twitch') R(x + 2, y + 2, 1, 2, dark);
+      else if (eye === 'shine') { R(x + 1, y + 1, 3, 5, dark); R(x + 1, y + 1, 2, 2, '#ffffff'); R(x + 3, y + 4, 1, 1, '#ffffff'); }
+      else { const a = eye === 'side' ? 3 : 1 + s; R(x + a, y + (tall > 3 ? 1 : 0), 2, Math.min(3, tall), dark); }
+      if (eye === 'half' || eye === 'low') { R(x, y - 3, W, 2, sh); }
+    }
+    // brows
+    const bc = o.beard && hair === '#c9c2b8' ? '#8f887e' : mix(hair, dark, 0.45);
+    for (const s of [0, 1]) for (let i = 0; i < 7; i++) { const k = i / 6, y = 17 + Math.round(L.brow[1] + (L.brow[0] - L.brow[1]) * k) + (s && L.brow[2] || 0); R(s ? 34 - i : 15 + i, y, 1, 2, bc); }
+    // mouth
+    const M = (a, b, w, h, col) => R(a, b + (o.beard ? 1 : 0), w, h, col || dark), red = '#b8433c';
+    ({
+      smile() { M(20, 30, 1, 1); M(21, 31, 8, 1); M(29, 30, 1, 1); },
+      wave() { for (let i = 0; i < 11; i++) M(20 + i, 31 + [0, 0, 1, 1][i % 4], 1, 1); },
+      crooked() { M(20, 32, 4, 1); M(24, 31, 4, 1); M(28, 30, 2, 1); },
+      tilt() { M(21, 32, 3, 1); M(24, 31, 5, 1); },
+      dot() { M(23, 30, 4, 3); M(24, 31, 2, 1, red); },
+      laugh() { M(19, 29, 12, 2); M(20, 31, 10, 2); M(22, 33, 6, 1); M(20, 29, 10, 1, '#ffffff'); M(22, 32, 6, 1, red); },
+      grin() { M(20, 29, 1, 1); M(20, 30, 10, 3); M(29, 29, 1, 1); M(21, 30, 8, 2, '#ffffff'); },
+      flat() { M(21, 31, 8, 1); },
+      thin() { M(20, 30, 1, 1); M(21, 31, 3, 1); M(26, 31, 3, 1); M(24, 31, 2, 1); M(29, 30, 1, 1); M(22, 33, 6, 1, sh); },
+      teeth() { M(19, 29, 12, 5); M(20, 30, 10, 3, '#ffffff'); M(20, 31, 10, 1, '#b8b0b4'); for (const x of [22, 25, 28]) M(x, 30, 1, 3, '#b8b0b4'); },
+      gape() { M(22, 29, 6, 5); M(23, 28, 4, 1); M(23, 32, 4, 1, red); },
+      shout() { M(20, 29, 10, 5); M(21, 28, 8, 1); M(21, 29, 8, 1, '#ffffff'); M(22, 32, 6, 2, red); },
+      smirk() { M(21, 32, 6, 1); M(27, 31, 2, 1); M(29, 30, 1, 1); M(30, 29, 1, 1); },
+      pout() { M(21, 32, 1, 1); M(22, 31, 6, 1); M(28, 32, 1, 1); M(23, 33, 4, 1, sh); },
+    })[L.mouth]();
+    // hats, the same ones they wear in the street
+    const T = o.trim, ts = mix(T, INK, 0.3), tl = mix(T, '#ffffff', 0.3);
+    if (hat === 'straw') { R(4, 12, 42, 2, '#c99c48'); R(5, 10, 40, 2, '#f3dc94'); R(13, 2, 24, 8, '#f3dc94'); R(15, 0, 20, 2, '#f3dc94'); R(13, 7, 24, 3, T); R(32, 1, 5, 6, '#e8c56e'); for (let i = 6; i < 44; i += 4) R(i, 11, 2, 1, '#e8c56e'); }
+    if (hat === 'wide') { R(3, 12, 44, 2, ts); R(4, 10, 42, 2, T); R(13, 2, 24, 8, T); R(15, 0, 20, 2, tl); R(13, 8, 24, 2, ts); R(32, 2, 5, 6, ts); }
+    if (hat === 'wrap') { R(11, 7, 28, 7, T); R(13, 3, 24, 4, T); R(17, 1, 16, 2, T); for (let i = 0; i < 22; i++) R(13 + i, 11 - Math.round(i * 0.35), 3, 1, tl); for (let i = 0; i < 16; i++) R(20 + i, 13 - Math.round(i * 0.3), 3, 1, ts); R(24, 0, 5, 2, tl); }
+    if (hat === 'cap') { R(13, 3, 24, 9, T); R(16, 1, 18, 2, T); R(12, 11, 26, 3, ts); R(11, 13, 28, 1, ts); R(16, 2, 10, 1, tl); R(32, 3, 5, 8, mix(T, INK, 0.15)); R(24, 0, 3, 1, ts); }
+    if (hat === 'captain') { R(9, 1, 32, 6, '#fff8e6'); R(11, 0, 28, 1, '#ffffff'); R(34, 2, 7, 5, '#d9d2c0'); R(13, 7, 24, 4, '#274a78'); R(12, 11, 26, 3, dark); R(14, 11, 12, 1, '#4a4658'); R(22, 3, 6, 6, '#ffd23f'); R(24, 4, 2, 4, '#b8860b'); R(23, 5, 4, 1, '#b8860b'); }
+    if (hat === 'guard') { R(12, 5, 26, 8, '#8a93a8'); R(15, 3, 20, 2, '#b8c0d0'); R(12, 12, 26, 2, '#5f6880'); R(15, 5, 4, 6, '#b8c0d0'); R(11, 13, 4, 12, '#8a93a8'); R(35, 13, 4, 12, '#6e7790'); R(23, 0, 5, 4, '#c8433a'); R(27, 0, 4, 2, '#c8433a'); }
+    // and the rest of the look
+    if (L.more === 'sweat') { R(38, 15, 2, 2, '#8fd8ff'); R(37, 17, 4, 4, '#8fd8ff'); R(38, 21, 2, 1, '#5ab0e0'); R(38, 17, 1, 2, '#ffffff'); }
+    if (L.more === 'finger') { R(22, 27, 5, 14, INK); R(23, 28, 3, 13, li); R(23, 28, 3, 2, '#ffe6d0'); R(18, 39, 14, 9, INK); R(19, 40, 12, 7, skin); R(22, 40, 1, 7, sh); R(26, 40, 1, 7, sh); }
+    if (L.more === 'bags') { R(17, 26, 5, 1, mix(skin, INK, 0.35)); R(28, 26, 5, 1, mix(skin, INK, 0.35)); }
+    if (L.more === 'steam') for (const [x, y] of [[3, 14], [42, 14]]) { R(x + 1, y, 4, 5, '#f2eef4'); R(x, y + 1, 6, 3, '#f2eef4'); R(x + 1, y + 6, 2, 2, '#d8d0dc'); }
+    if (L.more === 'vein') { const v = '#d8323c'; R(37, 11, 3, 1, v); R(39, 9, 1, 3, v); R(41, 9, 1, 3, v); R(41, 11, 3, 1, v); R(37, 13, 3, 1, v); R(39, 13, 1, 3, v); R(41, 13, 3, 1, v); R(41, 13, 1, 3, v); R(16, 27, 4, 2, mix(skin, '#e0403a', 0.5)); R(30, 27, 4, 2, mix(skin, '#e0403a', 0.5)); }
+    return c;
+  }
+
+  function letter(face) {
     const base = bodyCanvas();
     const g = base.getContext('2d');
     for (const [x, y, w, h, c] of FACES[face] || FACES.normal) {
@@ -62,8 +161,13 @@ const Portraits = (() => {
       g.fillStyle = COLORS[c] || INK;
       g.fillRect(x, y, w, h);
     }
+    return base;
+  }
 
-    // dark outline around the letter, one pixel thick
+  // face: one of X's, or "who:look" for somebody at the dock (crowd.js knows who that is)
+  function build(face) {
+    const [whose, look] = face.split(':'), base = look ? someone(Crowd.person(whose), look) : letter(face), g = base.getContext('2d');
+    // dark outline around it all, one pixel thick
     const id = g.getImageData(0, 0, N, N).data;
     const solid = (x, y) => x >= 0 && y >= 0 && x < N && y < N && id[(y * N + x) * 4 + 3] > 0;
     const out = document.createElement('canvas');
@@ -92,5 +196,5 @@ const Portraits = (() => {
     g.drawImage(cache[face], x, y);
   }
 
-  return { draw, faces: Object.keys(FACES) };
+  return { draw, faces: Object.keys(FACES), looks: Object.keys(LOOKS) };
 })();

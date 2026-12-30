@@ -1,12 +1,11 @@
 // Crowd: everybody at the dock. Five pairs who are busy talking to each other, and passers-by who are busy with everything else.
-//  - Nobody waits for you. Near a pair, their conversation runs by itself in bubbles; walk off and it stops, come back soon and
-//    it goes on where it was, come back later and it starts over. The words are in portlines.js.
-//  - E next to one of them gets a short line back: they turn and face you for it, with their name on the bubble, then turn back. The conversation waits and carries on.
+//  - Nobody waits for you: they chat away in small bubbles with nothing to read in them. Press E next to either one and you hear
+//    the conversation from its first line, in the dialogue box like any other (cutscene.js, dialogue.js). The words are in portlines.js.
+//  - After that, E on one of them gets a line for you: they turn and face you for it. Walk away and you can hear it all again.
 //  - Nobody is in the way: you can walk through people, and the ones walking go round you.
 const Crowd = (() => {
-  const HEAR = 64, LEAVE = 76, REACH = 23;               // where a conversation starts, where it stops, and where E works
-  const SPLIT = 80, FORGET = 25, AGAIN = 9;              // longer lines become two bubbles; seconds until they start over
-  const NUMBERS = /[?&]lines\b/.test(location.search);
+  const REACH = 23, LEAVE = 76;                          // where E works, and how far off you've left them
+  const CUT = 423, SIGN = 434, FALL = 0.95;              // the line that gets cut off, the one that puts up a board, and how long the board takes to fall
   const M = Folk.make, S = Folk.SKIN, HR = Folk.HAIR;
 
   // ---- the pairs, from the boat to the gate. n: their first number. top: how far up the bubble hangs; foot: where the E goes ----
@@ -15,32 +14,18 @@ const Crowd = (() => {
       b: { x: 201, y: 171, dir: 1, who: M({ skin: S[4], hair: HR[4], shirt: '#d46a8a', trim: '#fff4dc', pants: '#e8c56e', hat: 'straw' }) } },
     { n: 411, a: { x: 266, y: 177, dir: 0, rod: true, who: M({ skin: S[2], hair: HR[0], shirt: '#e0a030', trim: '#8a5a2a', pants: '#5a3a28', hat: 'wide' }) },
       b: { x: 241, y: 174, dir: 2, who: M({ skin: S[3], hair: HR[0], shirt: '#2f8f9d', trim: '#fff4dc', pants: '#33405a', hat: 'cap' }) } },
-    { n: 421, cut: 423, a: { x: 306, y: 141, dir: 2, broom: true, who: M({ skin: S[1], hair: HR[3], shirt: '#7a4a86', trim: '#e0a030', pants: '#4a4658', apron: true, hat: 'cap', beard: true }) },
+    { n: 421, a: { x: 306, y: 141, dir: 2, broom: true, who: M({ skin: S[1], hair: HR[3], shirt: '#7a4a86', trim: '#e0a030', pants: '#4a4658', apron: true, hat: 'cap', beard: true }) },
       b: { x: 330, y: 138, dir: 1, who: M({ skin: S[0], hair: HR[1], shirt: '#4f8a5a', trim: '#f3ead6', hat: 'none', beard: true }) } },
     { n: 431, a: { x: 388, y: 129, dir: 2, top: 36, foot: 16, who: M({ skin: S[3], hair: HR[0], shirt: '#fff4dc', trim: '#c8433a', apron: true, hat: 'wrap', big: true, beard: true }) },
       b: { x: 443, y: 129, dir: 1, top: 36, foot: 16, who: M({ skin: S[4], hair: HR[4], shirt: '#3a6fb0', trim: '#ffd23f', apron: true, hat: 'none' }) } },
-    { n: 441, a: { x: 604, y: 129, dir: 1, spear: true, who: M({ skin: S[1], hair: HR[0], shirt: '#c8433a', trim: '#ffd23f', pants: '#4a4658', hat: 'guard', big: true }) },
-      b: { x: 578, y: 132, dir: 2, who: M({ skin: S[2], hair: HR[1], shirt: '#5a6a80', trim: '#e0a030', pants: '#5a3a28', hat: 'none' }), pose: 'sack' } },
+    { n: 441, a: { x: 604, y: 129, dir: 1, spear: true, who: M({ skin: S[1], hair: HR[0], shirt: '#c8433a', trim: '#ffd23f', pants: '#4a4658', hat: 'guard', big: true, spear: true }) },
+      b: { x: 578, y: 132, dir: 2, who: M({ skin: S[2], hair: HR[1], shirt: '#5a6a80', trim: '#e0a030', pants: '#5a3a28', hat: 'none', sack: true }), pose: 'sack' } },
   ];
-  // one line as one or two bubbles: a long one breaks after the sentence nearest its middle
-  function split(text) {
-    if (text.length <= SPLIT) return [text];
-    let best = -1;
-    for (const m of text.matchAll(/[.?!] /g)) if (best < 0 || Math.abs(m.index - text.length / 2) < Math.abs(best - text.length / 2)) best = m.index;
-    return best < 0 ? [text] : [text.slice(0, best + 1), text.slice(best + 2)];
-  }
-  const said = (n, who) => (PORT_LINES[n] === undefined ? [] : split(PORT_LINES[n]).map((text) => ({ n, who, text, typed: text.length / TYPE, dur: Math.max(2, 1.1 + text.length * 0.066) })));
-  const GAP = 0.35, TYPE = 42, SLOW = 17;                // letters a second; someone who gets cut off talks slower, so you've read it all when it happens
-
-  let near = null, reply = null, clock = 0;              // near: the pair you're listening to; reply: { list, i, t, pair } while someone answers you
-  function start() {
-    near = null; reply = null; clock = 0; heard = null; more = 0;
-    for (const p of PAIRS) { p.talk = [0, 1, 2, 3].flatMap((i) => said(p.n + i, i % 2 ? 'b' : 'a')); p.i = 0; p.t = 0; p.away = 0; p.rest = 0; p.sign = null; for (const l of p.talk) if (l.n === p.cut) { l.cut = true; l.rate = SLOW; l.dur = l.text.length / SLOW + 0.3; } }
-  }
+  let talking = null, clock = 0;                         // talking: { pair, o, n, t, you } while the dialogue box is theirs. you: they're answering you, not each other
+  function start() { talking = null; clock = 0; for (const p of PAIRS) { p.done = p.again = false; p.sign = null; } }
   const dist = (o) => Math.hypot(o.x - Game.p.x, (o.y - Game.p.y) * 1.15);
   const far = (p) => Math.min(dist(p.a), dist(p.b));
-  let more = 0;                                          // the number whoever answered last still has for you if you press again, or 0
-  let heard = null;                                      // whoever answered last: no E over them until you've stepped away
+  const person = (key) => PAIRS.find((p) => p.n === +key.slice(0, 3))[key[3]].who;        // for the portrait: '401a' is the first person of 401
   // who E would get an answer from
   function target() {
     let best = null, bd = REACH;
@@ -49,48 +34,64 @@ const Crowd = (() => {
   }
   function press() {
     const q = target(); if (!q) return false;
-    if (reply && reply.o === q.o) { if (reply.t < reply.list[reply.i].typed) { reply.t = reply.list[reply.i].typed; return true; } if (!more) return true; }
-    const again = heard === q.o && more, n = again || q.pair.n + (q.k === 'a' ? 4 : 5), list = said(n, q.k); if (!list.length) return true;
-    more = !again && q.k === 'b' && PORT_LINES[n + 1] !== undefined && n + 1 === q.pair.n + 6 ? n + 1 : 0;
-    reply = { list, i: 0, t: 0, pair: q.pair, o: q.o, name: PORT_NAMES[q.pair.n][q.k === 'a' ? 0 : 1] }; near = q.pair; heard = q.o; Sound.voice(0.6);
+    Cutscene.play(q.pair.done ? answer(q) : conversation(q));
     return true;
   }
-  // Jake's own name board goes up on his last line and comes down before they start again (port.js draws it)
-  const FALL = 0.95, SIGN = 434;
+  // one line in the dialogue box. A face can change halfway through it, and CUT doesn't wait for you: the next one talks over it
+  function say(D, p, k, n, you) {
+    const [face, first, face2, second] = PORT_LINES[n], name = PORT_NAMES[p.n][k === 'a' ? 0 : 1], pic = (f) => p.n + k + ':' + f;
+    talking = { pair: p, o: p[k], n, t: 0, you };
+    if (n !== CUT && !face2) return D.say(n, name, pic(face), first);
+    let turned = false, held = 0;
+    return {
+      init() { Dialogue.say({ n, who: name, face: pic(face), text: second ? first + ' ' + second : first, passive: n === CUT, speed: n === CUT ? 17 : 0 }); },
+      update(dt) {
+        if (face2 && !turned && Dialogue.shown() > first.length) { turned = true; Dialogue.speaker(name, pic(face2)); }
+        if (n === CUT && Dialogue.shown() >= first.length) held += dt;
+        return Dialogue.consumed() || held > 0.3;
+      },
+    };
+  }
+  // the view moves down until both of them stand clear of the box
+  function settle(q) {
+    const p = q.pair, low = Math.max(p.a.y, p.b.y) + (q.o.foot ? 9 : 0);
+    Game.tiltView(Math.max(0, low - 94 - (Game.p.y - 90 + World.lift)));
+    Game.p.dir = Game.dirToward(Game.p.x, Game.p.y, q.o.x, q.o.y);
+  }
+  const over = () => { talking = null; Game.tiltView(0); };
+  // the two of them, back and forth until it's over
+  function conversation(q) {
+    const p = q.pair;
+    return {
+      finalState() { p.done = true; over(); },
+      run: function* (D) {
+        settle(q);
+        for (let i = 0; i < 4; i++) if (PORT_LINES[p.n + i]) yield say(D, p, i % 2 ? 'b' : 'a', p.n + i, false);
+        yield D.hide();
+      },
+    };
+  }
+  // after that, each of them has something to say to you
+  function answer(q) {
+    const p = q.pair, last = p.n + 6, n = q.k === 'a' ? p.n + 4 : p.again && PORT_LINES[last] ? last : p.n + 5;
+    if (q.k === 'b') p.again = n !== last;
+    return { finalState: over, run: function* (D) { settle(q); yield say(D, p, q.k, n, true); yield D.hide(); } };
+  }
+  // Jake's own name board goes up on his last line and comes off once you've left (port.js draws it)
   function signs(dt) {
+    if (talking && talking.n === SIGN && talking.t > 0.45 && !talking.pair.sign) { talking.pair.sign = { t: 0 }; Sound.knock(); }
     for (const p of PAIRS) {
+      if (!talking && far(p) > LEAVE) { p.done = p.again = false; if (p.sign && p.sign.fall === undefined) { p.sign.fall = 0; Sound.knock(); } }      // you can hear them out again
       const s = p.sign; if (!s) continue; s.t += dt;
-      if (s.fall === undefined && !(reply && reply.pair === p) && (p === near ? p.rest && p.rest < FALL + 0.5 : p.away > FORGET - 3)) { s.fall = 0; if (p === near) Sound.knock(); }
       if (s.fall !== undefined && (s.fall += dt) > FALL) p.sign = null;
     }
   }
   const sign = () => PAIRS.find((p) => p.n === 431).sign;
-  function talk(dt) {
-    signs(dt);
-    if (reply) {
-      reply.t += dt;
-      if (reply.t > reply.list[reply.i].dur) { reply.i++; reply.t = 0; if (reply.i < reply.list.length) Sound.voice(0.6); }
-      if (reply.i >= reply.list.length || far(reply.pair) > LEAVE) reply = null;
-    }
-    if (heard && !reply && dist(heard) > REACH + 8) { heard = null; more = 0; }
-    let next = near && far(near) < LEAVE ? near : null;
-    for (const p of PAIRS) if (!reply && far(p) < HEAR && (!next || far(p) < far(next) - 12)) next = p;
-    if (next !== near) { if (near) near.away = 0; near = next; if (near && (near.away > FORGET || near.rest)) { near.i = 0; near.rest = near.sign ? FALL + 0.5 : 0; } if (near) near.t = -0.25; }
-    for (const p of PAIRS) if (p !== near) p.away += dt;
-    if (!near || reply || !near.talk.length) return;
-    const was = near.t; near.t += dt;
-    if (near.rest) { near.rest -= dt; if (near.rest <= 0) { near.rest = 0; near.i = 0; near.t = 0; } return; }
-    const l = near.talk[near.i];
-    if (was <= 0 && near.t > 0) Sound.voice(0.6);
-    if (l.n === SIGN && near.t > 0.45 && !near.sign) { near.sign = { t: 0 }; Sound.knock(); }
-    const next2 = near.talk[near.i + 1], pause = l.cut ? 0 : next2 && next2.n === l.n ? 0.12 : GAP;
-    if (near.t > l.dur + pause) { near.t = 0; near.i++; if (near.i >= near.talk.length) { near.i = 0; near.rest = AGAIN; } else Sound.voice(0.6); }
-  }
-  // what's being said right now: { text, o, shown }, or null
-  function speaking() {
-    if (reply) { const l = reply.list[reply.i]; return { n: l.n, text: l.text, o: reply.o, t: reply.t, dur: l.dur, name: reply.name }; }
-    if (!near || near.rest || near.t < 0) return null;
-    const l = near.talk[near.i]; return l && near.t <= l.dur ? { n: l.n, text: l.text, o: near[l.who], t: near.t, dur: l.dur, rate: l.rate, cut: l.cut } : null;
+  // while nobody listens they go on anyway, too far off to make out: whose turn it is, and what it looks like
+  function chatter(p, i) {
+    if (talking && talking.pair === p) return null;
+    const u = clock / 2.3 + i * 0.37, turn = Math.floor(u), t = (u - turn) * 2.3;
+    return { k: turn % 2 ? 'b' : 'a', t, kind: (turn * 5 + i) % 3, on: t < 1.85 };
   }
 
   // ---- the passers-by. Each has a round of errands: go somewhere, stand there a while looking at something, go on ----
@@ -175,24 +176,20 @@ const Crowd = (() => {
 
   function update(dt, locked) {
     clock += dt;
-    if (!locked) talk(dt); else { near = reply = null; }
+    if (talking) { talking.t += dt; if (!locked) talking = null; }
+    signs(dt);
     stroll(dt);
   }
   const nearness = () => { let n = 0; for (const f of folk) if (!f.inside) n += Math.max(0, 1 - Math.hypot(f.x - Game.p.x, f.y - Game.p.y) / 120); return Math.min(1, n / 4); };
 
   // ---- drawing ----
-  // while someone answers you they look at you, wherever you go; -1: they aren't. A corner doesn't make them flicker
-  function facing(o) {
-    if (!reply || reply.o !== o) return -1;
-    const dx = Game.p.x - o.x, dy = Game.p.y - o.y, side = Math.abs(dx), up = Math.abs(dy), was = reply.dir;
-    if (was === undefined || Math.abs(side - up) > 2) reply.dir = Game.dirToward(o.x, o.y, Game.p.x, Game.p.y);
-    return reply.dir;
-  }
+  // while someone answers you they look at you; -1: they aren't
+  const facing = (o) => (talking && talking.you && talking.o === o ? Game.dirToward(o.x, o.y, Game.p.x, Game.p.y) : -1);
   function things(t) {
-    const out = [], now = speaking();
+    const out = [], now = talking;
     for (const [i, p] of PAIRS.entries()) for (const k of ['a', 'b']) {
-      const o = p[k], turn = Math.floor(clock * 0.42 + i * 0.7) % 2 ? 'b' : 'a';                    // too far off to hear, you can still see whose turn it is
-      const on = now && (now.o === p.a || now.o === p.b) ? now.o === o && now.t < now.dur - (now.cut ? 0 : 0.6) : turn === k, busy = o.rod || o.broom || o.spear;
+      const o = p[k], c = chatter(p, i);
+      const on = c ? c.on && c.k === k : now.o === o && Dialogue.typing(), busy = o.rod || o.broom || o.spear;
       const f = on && now && now.n === SIGN && now.t < 0.9 ? 1 : on && !busy ? (Math.floor(clock * 3.2 + i) % 3 === 0 ? 1 : 0) : 0, up = on && Math.floor(clock * 5 + i) % 2 ? 1 : 0;
       const you = facing(o), dir = you < 0 ? o.dir : you;
       out.push({ x: o.x, y: o.y, draw(g, x, y) {
@@ -216,56 +213,28 @@ const Crowd = (() => {
     return out;
   }
 
-  // ---- the bubble ----
-  const Z = 0.75, CW = 6 * Z;
-  function wrap(text) {
-    const max = text.length > 80 ? 33 : text.length > 40 ? 28 : 24, out = [''];
-    for (const w of text.split(' ')) { const l = out.length - 1, s = (out[l] + ' ' + w).trim(); if (s.length > max && out[l]) out.push(w); else out[l] = s; }
-    return out;
-  }
-  let box = null;                                        // where it is now: { x, y, w, h, below, key }. It keeps its side as long as that works
-  const hits = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-  function place(s, cx, cy) {
-    const lines = s.lines || (s.lines = wrap(s.text)), tag = s.name ? PixelFont.measure(s.name, 1) + 10 : 0, up0 = tag ? 10 : 0, w = Math.max(tag + 10, Math.max(...lines.map((l) => l.length)) * CW + 9), h = lines.length * 8 + 6, o = s.o, sx = Math.round(o.x) - cx, sy = Math.round(o.y) - cy, p = Game.p;
-    const you = { x: Math.round(p.x) - cx - 8, y: Math.round(p.y) - cy - 19, w: 16, h: 21 }, pair = PAIRS.find((q) => q.a === o || q.b === o), heads = [pair.a, pair.b].map((q) => ({ x: q.x - cx - 6, y: q.y - cy - 18, w: 12, h: 18 })), button = { x: 0, y: 0, w: 22, h: 20 }, ferry = { x: 148 - cx, y: 181 - cy, w: 90, h: 48 }, names = pair.n === 431 ? [383, 448].map((x) => ({ x: x - 14 - cx, y: 95 - cy, w: 28, h: 15 })) : [];
-    const spots = [];
-    for (const [below, up] of [[false, 0], [false, 24], [true, 0]]) for (const dx of [0, -34, 34, -62, 62]) {
-      const x = Math.max(3, Math.min(317 - w, sx - w / 2 + dx)), y = below ? sy + (o.foot || 0) + 21 + up0 : sy - (o.top || 20) - 7 - h - up, r = { x: Math.round(x), y: Math.round(Math.max(3 + up0, Math.min(177 - h, y))), w, h, below }, all = { x: r.x, y: r.y - up0, w, h: h + up0 };
-      const reach = Math.abs(Math.max(r.x + 5, Math.min(r.x + w - 5, sx)) - sx);
-      r.bad = hits(all, you) * 3 + hits(all, button) * 4 + hits(all, ferry) * 0.5 + heads.reduce((n, q) => n + hits(all, q) * 2, 0) + names.reduce((n, q) => n + hits(r, q) * 0.6, 0) + Math.abs(r.y - y) * 3 + (below ? (pair.n === 401 ? 90 : 14) : 0) + (up ? 12 + hits({ x: sx - 2, y: sy - (o.top || 20) - 7 - up, w: 5, h: up }, you) : 0) + Math.abs(dx) * 0.3 + reach * 6 + (box && box.o === o && box.below === below && box.up === up && box.dx === dx ? -26 : 0);
-      r.dx = dx; r.up = up; r.o = o; spots.push(r);
-    }
-    box = spots.sort((a, b) => a.bad - b.bad)[0];
-    return { box, lines, sx, sy };
-  }
+  // ---- over their heads: small bubbles with no words in them, and the E ----
+  const hits = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   function draw(g, t, cx, cy) {
-    const s = speaking(), q = Cutscene.isActive() ? null : target();
-    let r = null;
-    if (s) {
-      const P = place(s, cx, cy), b = r = P.box, ink = Folk.INK, to = s.o === (reply && reply.o) ? '#fff0b8' : '#fffaf0';
-      const pop = s.t < 0.08 ? 1 : 0; g.globalAlpha = s.cut ? 1 : Math.min(1, (s.dur - s.t) / 0.15 + 0.01);
-      g.fillStyle = ink; g.fillRect(b.x + 1, b.y + pop, b.w - 2, b.h); g.fillRect(b.x, b.y + 1 + pop, b.w, b.h - 2);
-      g.fillStyle = to; g.fillRect(b.x + 1, b.y + 1 + pop, b.w - 2, b.h - 2);
-      const tx = Math.round(Math.max(b.x + 5, Math.min(b.x + b.w - 6, P.sx)));                         // the tail
-      const L = 4 + b.up; for (let i = 0; i < L; i++) { const y = b.below ? b.y - i : b.y + b.h - 1 + i, w = Math.round(3 * (1 - i / L)); g.fillStyle = ink; g.fillRect(tx - w - 1, y, w * 2 + 3, 1); g.fillStyle = to; g.fillRect(tx - w, y, w * 2 + 1, 1); }
-      g.fillStyle = ink; g.fillRect(tx, b.below ? b.y - L : b.y + b.h + L - 1, 1, 1);
-      if (s.name) {                                      // who's talking to you, the way the dialogue box shows it; on the other side if the tail is there
-        const w = PixelFont.measure(s.name, 1) + 10, x = b.below && tx < b.x + w + 8 ? b.x + b.w - w - 4 : b.x + 4;
-        tag = { x, y: b.y - 10, w, h: 11 }; UI.frame(g, x, b.y - 10, w, 11); PixelFont.draw(g, s.name, x + 5, b.y - 7, { color: '#ffd23f' });
-      }
-      let n = Math.floor(s.t * (s.rate || TYPE));
-      P.lines.forEach((l, i) => { PixelFont.draw(g, l.slice(0, Math.max(0, n)), b.x + 5, b.y + 4 + i * 8 + pop, { color: ink, scale: Z }); n -= l.length + 1; });
-      if (NUMBERS && String(s.n) !== s.text) PixelFont.draw(g, String(s.n), b.x + b.w - 2, b.y - 5, { align: 'right', color: '#ffffff', outline: ink, scale: 0.5 });
-      g.globalAlpha = 1;
-    }
-    if (!s || !s.name) tag = null;
+    const px = Math.round(Game.p.x) - cx, py = Math.round(Game.p.y) - cy, you = { x: px - 6, y: py - 17, w: 12, h: 17 }, ink = Folk.INK;
+    PAIRS.forEach((p, i) => {
+      const c = chatter(p, i); if (!c || !c.on) return;
+      const o = p[c.k], x = o.x - cx, y = o.y - cy - (o.top || 20) - 13 + (c.t < 0.08 ? 1 : 0), b = { x: x - 9, y, w: 18, h: 10 };
+      if (x < -12 || x > 332 || hits(b, you) || hits(b, { x: 0, y: 0, w: 22, h: 20 })) return;
+      const R = (a, d, w, h, k) => { g.fillStyle = k; g.fillRect(x + a, y + d, w, h); };
+      R(-8, 0, 16, 10, ink); R(-9, 1, 18, 8, ink); R(-2, 10, 4, 1, ink); R(-1, 11, 2, 1, ink); R(-8, 1, 16, 8, '#fffaf0'); R(-1, 9, 2, 2, '#fffaf0');
+      const n = 1 + Math.floor(c.t * 7);                                                         // it comes out bit by bit, like talking
+      if (c.kind === 0) for (let q = 0; q < Math.min(3, n); q++) R(-5 + q * 4, 5, 2, 2, ink);
+      else for (let q = 0; q < Math.min(12, n * 2); q++) { const w = c.kind === 1 ? [0, 1, 2, 1][q % 4] : [2, 0, 1, 3, 1, 0][q % 6]; if (c.kind === 1 || q % 7 !== 6) R(-6 + q, 3 + w, 1, 2, ink); }
+    });
     badge = null;
-    if (q && (q.o !== heard || more) && !Game.busyPrompt()) {      // a small E at their feet, over the one person who'd answer
-      const x = Math.round(q.o.x) - cx, y = Math.round(q.o.y) - cy + (q.o.foot || 0) - (q.o.foot ? 10 : -4) + (Math.floor(t * 3) % 2), k = { x: x - 5, y: Math.min(168, y), w: 11, h: 11 };
-      if (!r || !(hits(r, k) || (tag && hits(tag, k)))) { badge = k; g.fillStyle = '#0a0e26'; g.fillRect(k.x, k.y + 1, 11, 9); g.fillRect(k.x + 1, k.y, 9, 11); g.fillStyle = '#ffffff'; g.fillRect(k.x + 1, k.y + 1, 9, 8); g.fillStyle = '#b8c0d8'; g.fillRect(k.x + 1, k.y + 8, 9, 1); PixelFont.draw(g, 'E', k.x + 3, k.y + 1, { color: '#0a0e26' }); }
+    const q = Cutscene.isActive() ? null : target();
+    if (q && !Game.busyPrompt()) {                       // a small E at their feet, for the one person who'd answer
+      const x = Math.round(q.o.x) - cx, y = Math.round(q.o.y) - cy + (q.o.foot || 0) - (q.o.foot ? 10 : -4) + (Math.floor(t * 3) % 2), k = badge = { x: x - 5, y: Math.min(168, y), w: 11, h: 11 };
+      g.fillStyle = '#0a0e26'; g.fillRect(k.x, k.y + 1, 11, 9); g.fillRect(k.x + 1, k.y, 9, 11); g.fillStyle = '#ffffff'; g.fillRect(k.x + 1, k.y + 1, 9, 8); g.fillStyle = '#b8c0d8'; g.fillRect(k.x + 1, k.y + 8, 9, 1); PixelFont.draw(g, 'E', k.x + 3, k.y + 1, { color: '#0a0e26' });
     }
   }
-  let badge = null, tag = null;
+  let badge = null;
 
-  return { enter, update, things, draw, press, nearness, target, sign, _test: { PAIRS, facing, folk: () => folk, speaking, box: () => box, badge: () => badge, tag: () => tag, split, wrap, near: () => near, stroll } };
+  return { enter, update, things, draw, press, nearness, target, sign, person, _test: { PAIRS, facing, folk: () => folk, talking: () => talking, chatter, badge: () => badge, stroll } };
 })();

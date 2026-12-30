@@ -8,7 +8,7 @@ const Dialogue = (() => {
   const SHOW_LINES = /[?&]lines\b/.test(location.search); // ?lines shows each line's number for editing
 
   let open = false, mode = 'text';
-  let who = '', face = 'normal', stage = false, lineNo = 0, alone = false;   // alone: nobody is talking, so no picture
+  let who = '', face = 'normal', stage = false, lineNo = 0, alone = false, speed = SPEED;   // alone: nobody is talking, so no picture
   let lines = [], total = 0, shown = 0, finished = true, consumed = false;
   let options = [], sel = 0, picked = -1, rects = [];
   let lastTick = 0;
@@ -91,7 +91,7 @@ const Dialogue = (() => {
     stage = !!o.stage;
     if (o.who) { who = o.who; alone = false; }
     if (o.face) face = o.face;
-    lineNo = o.n || 0;
+    lineNo = o.n || 0; speed = o.speed || SPEED;
     passive = !!o.passive; inlineOpts = o.options || null; stay = false; promptLines = null;
     const L = layout(o.text);
     lines = L.lines; total = L.total;
@@ -126,7 +126,7 @@ const Dialogue = (() => {
   function update(dt) {
     if (open && mode === 'text' && finished && inlineOpts) { mode = 'choice'; options = inlineOpts; sel = 0; picked = -1; stay = true; return; }
     if (!open || mode !== 'text' || finished) return;
-    shown = Math.min(total, shown + SPEED * dt);
+    shown = Math.min(total, shown + speed * dt);
     const rev = Math.floor(shown);
     if (rev - lastTick >= 4) { lastTick = rev; if (!stage) Sound.talk(); }
     if (shown >= total) { finished = true; natural = true; }
@@ -155,7 +155,7 @@ const Dialogue = (() => {
         e.preventDefault();
         return;
       }
-      if (c === 'Enter' || c === 'Space' || c === 'KeyZ') advance();
+      if (c === 'Enter' || c === 'Space' || c === 'KeyZ' || (c === 'KeyE' && mode === 'text' && !e.repeat)) advance();
       else if (c === 'ArrowUp' || c === 'KeyW') move(-1);
       else if (c === 'ArrowDown' || c === 'KeyS') move(1);
       else return;
@@ -306,7 +306,7 @@ const Dialogue = (() => {
     init, say, choose, ask, quiz, takeAnswer() { const a = answer; answer = null; return a; }, advance, update, draw,
     hide() { open = false; },
     speaker(w, f) { who = w; face = f; stage = false; alone = !w; },   // whose picture shows when a choice comes without a line before it
-    isOpen: () => open, natural: () => natural,
+    isOpen: () => open, natural: () => natural, shown: () => shown, typing: () => open && mode === 'text' && !finished,
     mode: () => mode,
     consumed() { if (consumed) { consumed = false; return true; } return false; },
     picked: () => picked,
