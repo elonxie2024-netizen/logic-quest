@@ -1,13 +1,14 @@
 // ============================================================================================
 //  WHAT THE PEOPLE AT THE DOCK SAY
 //
-//  Each line is [face, "what they say"]. Up to about 170 characters fits in the box.
-//  If a face should change halfway: [face, "first part", face, "second part"].
+//  Each line is [face, "what they say"]. Up to about 250 characters fits in the box.
+//  If a face should change on the way: [face, "first part", face, "second part"], and so on.
 //
 //  1 to 4: the pair talking to each other, in order. Odd is the first person, even the second.
 //          A conversation can be shorter: take a line out and it ends earlier.
 //  5 and 6: what each of them says to you once they're done. 5 is the first person, 6 is the second.
 //  7:       what the second person says if you ask again. After that they start over at 6.
+//  The people walking around, from 461 on, only have something to say when you press E.
 //  To underline a word, put _ on both sides of it: "_like_ this". The _ never shows.
 //  Keep the double quotes around a line. Inside it, use ' and never ".
 //
@@ -22,6 +23,21 @@ const PORT_NAMES = {
   421: ["Sweeper", "Neighbor"],
   431: ["Jeff", "Jake"],
   441: ["Gatekeeper", "Traveler"],
+  // the people walking around: one name each
+  461: ["Dock worker"],
+  462: ["Porter"],
+  464: ["Pot carrier"],
+  466: ["Sack carrier"],
+  467: ["Delivery man"],
+  468: ["Shopper"],
+  469: ["Customer"],
+  470: ["Old man"],
+  471: ["Kid"],
+  472: ["Other kid"],
+  473: ["Gossip"],
+  474: ["Listener"],
+  475: ["Old-timer"],
+  476: ["Lost man"],
 };
 
 const PORT_LINES = {
@@ -69,4 +85,22 @@ const PORT_LINES = {
   // Your own thoughts, when you try something that only works back on the island (no face)
   451: "The starfish wouldn't like it here.",      // throwing the starfish back
   452: "The coconut wouldn't reach the island from here.",      // playing the practical joke on Puff
+
+  // The people walking around
+  461: ["stubborn", "I'm unloading these mysterious crates, let me focus."],      // carries crates from the quay into a house
+  462: ["determined", "*huff* These goods aren't heavy at all! Bring it on!", "strain", "Oof."],      // the big one with the big crate. He strains until you press
+  463: ["proud", "That was nothing!"],      // and then
+  464: ["patient", "These pots are for Jeff, Jake, and their shops!"],      // brings pots to both stalls
+  465: "So that's why they're selling the same thing.",      // your own thought, right after 464
+  466: ["determined", "I won't stop! Another haul!"],      // keeps marching while you talk
+  467: ["fedup", "Dang, the gate is closed. I can't deliver this."],      // at the gate with a sack
+  468: ["doubtful", "Hmm, this one seems to offer exquisite craftsmanship...", "thrilled", "but oh, I see this one compensates in marketing arrangement!", "puzzled", "There seems to be more ease in purchasing, but this one has more styling..."],      // between the two stalls
+  469: ["fuming", "I'm only here since Jeff is terrible."],      // at Jake's stall
+  470: ["blank", "Just looking."],      // old man
+  471: ["thrilled", "I'm winning the race!"],      // the first child
+  472: ["puzzled", "What race?"],      // the one running after them
+  473: ["hush", "Shh, I'm in the middle of these rumors!", "sly", "Anyways, I heard that -"],      // cut off by the next line
+  474: ["unimpressed", "It's not even interesting."],      // her friend
+  475: ["proud", "Ah, I remember back in my day, that ferry was lookin' like new. Cause it was new.", "fuming", "And now these young whippersnappers broke it,", "tired", "oh, I remember..."],      // old bald man near the ferry
+  476: ["haunted", "Oh no, how do I exit?"],      // goes everywhere, except out
 };

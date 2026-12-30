@@ -88,11 +88,12 @@ const Portraits = (() => {
     const c = document.createElement('canvas'); c.width = N; c.height = N;
     const g = c.getContext('2d'), mix = Folk.mix, R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     const L = LOOKS[look] || LOOKS.blank, dark = '#1c1014', skin = o.skin, sh = mix(skin, INK, 0.2), li = mix(skin, '#ffffff', 0.18), hair = o.hair, hs = mix(hair, INK, 0.35), hl = mix(hair, '#ffffff', 0.18), cloth = o.shirt, cs = mix(cloth, INK, 0.28), hat = o.hat, wide = o.big ? 2 : 0;
+    const kid = o.small, thin = kid || o.fem; if (kid) g.translate(0, 6);
     // what they carry, behind them
     if (o.spear) { R(5, 10, 2, 40, '#8a5a30'); R(4, 2, 4, 8, '#c8d0e0'); R(5, 0, 2, 2, '#c8d0e0'); R(4, 2, 1, 8, '#ffffff'); }
     if (o.sack) { R(34, 24, 14, 26, '#c9a878'); R(36, 22, 10, 2, '#e8d0a4'); R(45, 26, 3, 24, '#a8845a'); R(36, 30, 5, 1, '#a8845a'); }
     // shoulders
-    for (let y = 39; y < N; y++) { const w = Math.min(19 + wide, 10 + wide + (y - 39) * 2); R(25 - w, y, w * 2, 1, cloth); R(25 + w - 5, y, 5, 1, cs); }
+    for (let y = 39; y < N; y++) { const w = Math.min((kid ? 14 : 19) + wide, (kid ? 8 : 10) + wide + (y - 39) * 2); R(25 - w, y, w * 2, 1, cloth); R(25 + w - 5, y, 5, 1, cs); }
     R(20, 34, 10, 7, sh); R(21, 41, 8, 1, sh);
     for (let i = 0; i < 6; i++) { R(18 + i, 39 + i, 2, 2, o.trim); R(30 - i, 39 + i, 2, 2, o.trim); }
     if (o.apron) { R(16, 45, 18, 5, '#fff4dc'); R(14, 40, 3, 10, '#fff4dc'); R(33, 40, 3, 10, '#e4d2ae'); R(16, 45, 18, 1, '#d9c4a0'); }
@@ -101,7 +102,9 @@ const Portraits = (() => {
     R(15, 9, 20, 27, skin); R(14, 11, 22, 23, skin); R(17, 36, 16, 1, skin); R(33, 11, 3, 23, sh); R(32, 34, 3, 2, sh); R(15, 12, 1, 16, li);
     R(12, 21, 2, 6, skin); R(36, 21, 2, 6, sh); R(13, 23, 1, 2, sh);
     // hair: over the forehead, down the sides
-    R(14, 7, 22, 7, hair); R(16, 5, 18, 2, hair); R(13, 10, 3, 11, hair); R(34, 10, 3, 11, hs); R(17, 6, 10, 1, hl); R(18, 14, 4, 1, hair); R(25, 14, 6, 1, hair); R(31, 9, 5, 4, hs);
+    if (o.long) { R(10, 14, 5, 24, hair); R(35, 14, 5, 24, hs); R(11, 38, 4, 2, hair); R(35, 38, 4, 2, hs); R(11, 16, 1, 20, hl); }
+    if (hat === 'bald') { R(16, 6, 18, 3, skin); R(18, 5, 14, 1, skin); R(18, 7, 6, 1, li); R(18, 8, 3, 1, li); R(32, 7, 3, 4, sh); R(12, 17, 3, 6, hair); R(35, 17, 3, 6, hs); }
+    else { R(14, 7, 22, 7, hair); R(16, 5, 18, 2, hair); R(13, 10, 3, 11, hair); R(34, 10, 3, 11, hs); R(17, 6, 10, 1, hl); R(18, 14, 4, 1, hair); R(25, 14, 6, 1, hair); R(31, 9, 5, 4, hs); }
     // beard: all round the mouth
     if (o.beard) {
       R(14, 26, 3, 9, hair); R(33, 26, 3, 9, hs); R(16, 29, 18, 7, hair); R(16, 36, 18, 2, hair); R(18, 38, 14, 2, hair); R(21, 40, 8, 1, hs); R(29, 35, 5, 3, hs); R(18, 28, 14, 1, hair); R(17, 36, 6, 1, hl);
@@ -121,9 +124,10 @@ const Portraits = (() => {
       else { const a = eye === 'side' ? 3 : 1 + s; R(x + a, y + (tall > 3 ? 1 : 0), 2, Math.min(3, tall), dark); }
       if (eye === 'half' || eye === 'low') { R(x, y - 3, W, 2, sh); }
     }
+    if (o.fem && eye !== 'shut') { R(16, 20, 1, 2, dark); R(33, 20, 1, 2, dark); }      // lashes
     // brows
     const bc = o.beard && hair === '#c9c2b8' ? '#8f887e' : mix(hair, dark, 0.45);
-    for (const s of [0, 1]) for (let i = 0; i < 7; i++) { const k = i / 6, y = 17 + Math.round(L.brow[1] + (L.brow[0] - L.brow[1]) * k) + (s && L.brow[2] || 0); R(s ? 34 - i : 15 + i, y, 1, 2, bc); }
+    for (const s of [0, 1]) for (let i = 0; i < 7; i++) { const k = i / 6, y = 17 + Math.round(L.brow[1] + (L.brow[0] - L.brow[1]) * k) + (s && L.brow[2] || 0); R(s ? 34 - i : 15 + i, y + (thin ? 1 : 0), 1, thin ? 1 : 2, bc); }
     // mouth
     const M = (a, b, w, h, col) => R(a, b + (o.beard ? 1 : 0), w, h, col || dark), red = '#b8433c';
     ({
@@ -147,6 +151,7 @@ const Portraits = (() => {
     if (hat === 'straw') { R(4, 12, 42, 2, '#c99c48'); R(5, 10, 40, 2, '#f3dc94'); R(13, 2, 24, 8, '#f3dc94'); R(15, 0, 20, 2, '#f3dc94'); R(13, 7, 24, 3, T); R(32, 1, 5, 6, '#e8c56e'); for (let i = 6; i < 44; i += 4) R(i, 11, 2, 1, '#e8c56e'); }
     if (hat === 'wide') { R(3, 12, 44, 2, ts); R(4, 10, 42, 2, T); R(13, 2, 24, 8, T); R(15, 0, 20, 2, tl); R(13, 8, 24, 2, ts); R(32, 2, 5, 6, ts); }
     if (hat === 'wrap') { R(11, 7, 28, 7, T); R(13, 3, 24, 4, T); R(17, 1, 16, 2, T); for (let i = 0; i < 22; i++) R(13 + i, 11 - Math.round(i * 0.35), 3, 1, tl); for (let i = 0; i < 16; i++) R(20 + i, 13 - Math.round(i * 0.3), 3, 1, ts); R(24, 0, 5, 2, tl); }
+    if (hat === 'scarf') { R(13, 4, 24, 8, T); R(16, 2, 18, 2, T); R(11, 8, 4, 30, T); R(35, 8, 4, 30, ts); R(13, 36, 24, 5, T); R(29, 37, 8, 4, ts); R(17, 3, 10, 1, tl); R(12, 12, 1, 22, tl); R(18, 40, 14, 2, ts); }
     if (hat === 'cap') { R(13, 3, 24, 9, T); R(16, 1, 18, 2, T); R(12, 11, 26, 3, ts); R(11, 13, 28, 1, ts); R(16, 2, 10, 1, tl); R(32, 3, 5, 8, mix(T, INK, 0.15)); R(24, 0, 3, 1, ts); }
     if (hat === 'captain') { R(9, 1, 32, 6, '#fff8e6'); R(11, 0, 28, 1, '#ffffff'); R(34, 2, 7, 5, '#d9d2c0'); R(13, 7, 24, 4, '#274a78'); R(12, 11, 26, 3, dark); R(14, 11, 12, 1, '#4a4658'); R(22, 3, 6, 6, '#ffd23f'); R(24, 4, 2, 4, '#b8860b'); R(23, 5, 4, 1, '#b8860b'); }
     if (hat === 'guard') { R(12, 5, 26, 8, '#8a93a8'); R(15, 3, 20, 2, '#b8c0d0'); R(12, 12, 26, 2, '#5f6880'); R(15, 5, 4, 6, '#b8c0d0'); R(11, 13, 4, 12, '#8a93a8'); R(35, 13, 4, 12, '#6e7790'); R(23, 0, 5, 4, '#c8433a'); R(27, 0, 4, 2, '#c8433a'); }

@@ -2,10 +2,11 @@
 //  - Nobody waits for you: they chat away in small bubbles with nothing to read in them. Press E next to either one and you hear
 //    the conversation from its first line, in the dialogue box like any other (cutscene.js, dialogue.js). The words are in portlines.js.
 //  - After that, E on one of them gets a line for you: they turn and face you for it. Walk away and you can hear it all again.
+//  - The passers-by answer E too: they stop, look at you, say their line and go on.
 //  - Nobody is in the way: you can walk through people, and the ones walking go round you.
 const Crowd = (() => {
   const REACH = 23, LEAVE = 76;                          // where E works, and how far off you've left them
-  const FERRY = 401, CUT = 423, SIGN = 434, FALL = 0.95;              // the pair by the ferry, the line that gets cut off, the one that puts up a board, and how long the board takes to fall
+  const FERRY = 401, CUT = [423, 473], SIGN = 434, FALL = 0.95;              // the pair by the ferry, the lines that get cut off, the one that puts up a board, and how long the board takes to fall
   const M = Folk.make, S = Folk.SKIN, HR = Folk.HAIR;
 
   // ---- the pairs, from the boat to the gate. n: their first number. top: how far up the bubble hangs; foot: where the E goes ----
@@ -22,44 +23,50 @@ const Crowd = (() => {
       b: { x: 578, y: 132, dir: 2, who: M({ skin: S[2], hair: HR[1], shirt: '#5a6a80', trim: '#e0a030', pants: '#5a3a28', hat: 'none', sack: true }), pose: 'sack' } },
   ];
   let talking = null, clock = 0;                         // talking: { pair, o, n, t, you } while the dialogue box is theirs. you: they're answering you, not each other
-  function start() { talking = null; clock = 0; for (const p of PAIRS) { p.done = p.again = false; p.sign = null; } }
+  let held = [];                                         // the passers-by who stopped because you're talking to them
+  function start() { talking = null; held = []; clock = 0; for (const p of PAIRS) { p.done = p.again = false; p.sign = null; } }
   const dist = (o) => Math.hypot(o.x - Game.p.x, (o.y - Game.p.y) * 1.15);
   const far = (p) => Math.min(dist(p.a), dist(p.b));
-  const person = (key) => PAIRS.find((p) => p.n === +key.slice(0, 3))[key[3]].who;        // for the portrait: '401a' is the first person of 401
-  // who E would get an answer from
+  const person = (key) => { const n = +key.slice(0, 3); return key[3] === 'f' ? ROUNDS.find((r) => r.says[0] === n).who : PAIRS.find((p) => p.n === n)[key[3]].who; };        // for the portrait: '401a' is the first person of 401, '461f' a passer-by
+  // who E would get an answer from: whoever is nearest. Behind a stall, it is the counter that counts
   function target() {
-    let best = null, bd = REACH;
-    for (const p of PAIRS) for (const k of ['a', 'b']) { const d = dist(p[k]) - (p[k].foot ? 4 : 0); if (d < bd) { bd = d; best = { pair: p, k, o: p[k] }; } }
+    let best = null, bd = 99;
+    for (const p of PAIRS) for (const k of ['a', 'b']) { const o = p[k]; if (dist(o) - (o.foot ? 4 : 0) >= REACH) continue; const d = o.foot ? dist({ x: o.x, y: o.y + 14 }) : dist(o); if (d < bd) { bd = d; best = { pair: p, k, o: p[k] }; } }
+    for (const f of folk) { if (f.inside || f.y < 126) continue; const d = dist(f); if (d < REACH && d < bd) { bd = d; best = { o: f }; } }
     return best;
   }
   function press() {
     const q = target(); if (!q) return false;
-    Cutscene.play(q.pair.done ? answer(q) : conversation(q));
+    Cutscene.play(!q.pair ? chat(q) : q.pair.done ? answer(q) : conversation(q));
     return true;
   }
-  // one line in the dialogue box. A face can change halfway through it, and CUT doesn't wait for you: the next one talks over it
-  function say(D, p, k, n, you) {
-    const [face, first, face2, second] = PORT_LINES[n], name = PORT_NAMES[p.n][k === 'a' ? 0 : 1], pic = (f) => p.n + k + ':' + f;
-    talking = { pair: p, o: p[k], n, t: 0, you };
-    if (n !== CUT && !face2) return D.say(n, name, pic(face), first);
-    const half = Dialogue.plain(first).length; let turned = false, held = 0;
+  // one line in the dialogue box. A face can change on the way, and the ones in CUT don't wait for you: the next one talks over them
+  const say = (D, p, k, n, you) => speak(D, p.n + k, PORT_NAMES[p.n][k === 'a' ? 0 : 1], n, { pair: p, o: p[k], n, t: 0, you });
+  function speak(D, id, name, n, now) {
+    const L = PORT_LINES[n], parts = [], cut = CUT.includes(n);
+    for (let i = 0; i < L.length; i += 2) parts.push({ face: id + ':' + L[i], text: L[i + 1] });
+    talking = now;
+    if (!cut && parts.length === 1) return D.say(n, name, parts[0].face, parts[0].text);
+    const text = parts.map((q) => q.text).join(' '); let i = 0, end = Dialogue.plain(parts[0].text).length, quiet = 0;
     return {
-      init() { Dialogue.say({ n, who: name, face: pic(face), text: second ? first + ' ' + second : first, passive: n === CUT, speed: n === CUT ? 17 : 0 }); },
+      init() { Dialogue.say({ n, who: name, face: parts[0].face, text, passive: cut, speed: cut ? 17 : 0 }); },
       update(dt) {
-        if (face2 && !turned && Dialogue.shown() > half) { turned = true; Dialogue.speaker(name, pic(face2)); }
-        if (n === CUT && Dialogue.shown() >= half) held += dt;
-        return Dialogue.consumed() || held > 0.3;
+        while (i < parts.length - 1 && Dialogue.shown() > end) { i++; end += 1 + Dialogue.plain(parts[i].text).length; Dialogue.speaker(name, parts[i].face); now.part = i; }
+        if (cut && !Dialogue.typing()) quiet += dt;
+        return Dialogue.consumed() || quiet > 0.3;
       },
     };
   }
+  // your own thought: just the words, no name and no picture
+  const thought = (n) => ({ init() { Dialogue.speaker('', 'normal'); Dialogue.say({ n, stage: true, text: PORT_LINES[n] }); }, update: () => Dialogue.consumed() });
   // the view moves down until both of them stand clear of the box. By the ferry it goes on until the whole ferry does too
   function settle(q) {
-    const p = q.pair, low = Math.max(p.a.y, p.b.y) + (q.o.foot ? 9 : 0);
-    if (p.n === FERRY) Game.lookDown(Port.FERRY.y + 4 - 101);
+    const p = q.pair, low = p ? Math.max(p.a.y, p.b.y) + (q.o.foot ? 9 : 0) : Math.max(q.o.y, Game.p.y);
+    if (p && p.n === FERRY) Game.lookDown(Port.FERRY.y + 4 - 101);
     else Game.tiltView(Math.max(0, low - 94 - (Game.p.y - 90 + World.lift)));
     Game.p.dir = Game.dirToward(Game.p.x, Game.p.y, q.o.x, q.o.y);
   }
-  const over = () => { talking = null; Game.tiltView(0); Game.lookDown(null); };
+  const over = () => { talking = null; held = []; Game.tiltView(0); Game.lookDown(null); };
   // the two of them, back and forth until it's over
   function conversation(q) {
     const p = q.pair;
@@ -77,6 +84,19 @@ const Crowd = (() => {
     const p = q.pair, last = p.n + 6, n = q.k === 'a' ? p.n + 4 : p.again && PORT_LINES[last] ? last : p.n + 5;
     if (q.k === 'b') p.again = n !== last;
     return { finalState: over, run: function* (D) { settle(q); yield say(D, p, q.k, n, true); yield D.hide(); } };
+  }
+  // a passer-by stops for you, says it, and goes on. The two friends are one conversation, whichever you ask
+  function chat(q) {
+    const lead = q.o.side ? folk[q.o.follow] : q.o, all = [lead, ...folk.filter((f) => f.side && folk[f.follow] === lead)];
+    held = [q.o, ...(q.o === lead ? [] : [lead])];
+    return {
+      finalState: over,
+      run: function* (D) {
+        settle(q);
+        for (const f of all) for (const n of f.says) yield typeof PORT_LINES[n] === 'string' ? thought(n) : speak(D, f.says[0] + 'f', PORT_NAMES[f.says[0]][0], n, { o: f, n, t: 0, part: 0, you: true });
+        yield D.hide();
+      },
+    };
   }
   // Jake's own name board goes up on his last line and comes off once you've left (port.js draws it)
   function signs(dt) {
@@ -96,30 +116,30 @@ const Crowd = (() => {
   }
 
   // ---- the passers-by. Each has a round of errands: go somewhere, stand there a while looking at something, go on ----
-  // at: [x, y]; wait: seconds; dir: where they look; door: which house they go into; pose: how they walk on from here
+  // at: [x, y]; wait: seconds; dir: where they look; door: which house they go into; pose: how they walk on from here. says: their lines, one after the other
   const D = Port.DOORS.map((d) => d.x);
   const door = (i, wait, pose) => ({ at: [D[i], 119], door: true, wait, pose });
   const at = (x, y, wait, dir, pose) => ({ at: [x, y], wait, dir, pose });
   const ROUNDS = [
     // porters: crates from the quay into the houses, and back for the next one
-    { who: M({ skin: S[2], hair: HR[0], shirt: '#f3ead6', trim: '#c8433a', pants: '#5a3a28', hat: 'none' }), v: 34, stops: [at(50, 168, 1.2, 1, 'carry'), door(2, 2.5, 'none')] },
-    { who: M({ skin: S[1], hair: HR[1], shirt: '#c8433a', trim: '#5a6a80', hat: 'none', load: '#d9a060', big: true }), v: 31, stops: [at(306, 166, 1.4, 0, 'carry'), at(432, 146, 1.6, 3, 'none'), at(406, 171, 1.2, 1, 'carry'), door(4, 3, 'none')] },
-    { who: M({ skin: S[3], hair: HR[0], shirt: '#5a6a80', trim: '#e0a030', hat: 'none', load: '#c8604a', jar: true }), v: 29, stops: [door(0, 3, 'carry'), at(398, 147, 1.8, 3, 'none'), at(500, 160, 1, 0, 'none')] },
-    { who: M({ skin: S[0], hair: HR[2], shirt: '#4f8a5a', trim: '#8a5a2a', pants: '#33405a', hat: 'cap' }), v: 27, stops: [at(472, 165, 1.3, 0, 'sack'), door(3, 2.4, 'none'), at(110, 212, 2.2, 0, 'none')] },
+    { says: [461], who: M({ skin: S[2], hair: HR[0], shirt: '#f3ead6', trim: '#c8433a', pants: '#5a3a28', hat: 'none' }), v: 34, stops: [at(50, 168, 1.2, 1, 'carry'), door(2, 2.5, 'none')] },
+    { says: [462, 463], who: M({ skin: S[1], hair: HR[1], shirt: '#c8433a', trim: '#5a6a80', hat: 'none', load: '#d9a060', big: true }), v: 31, stops: [at(306, 166, 1.4, 0), at(432, 146, 1.6, 3), at(406, 171, 1.2, 1), door(4, 3)], pose: 'carry' },
+    { says: [464, 465], who: M({ skin: S[3], hair: HR[0], shirt: '#5a6a80', trim: '#e0a030', hat: 'none', load: '#c8604a', jar: true }), v: 29, stops: [at(508, 168, 1.4, 0, 'carry'), at(398, 147, 1.8, 3, 'carry'), at(452, 147, 1.8, 3, 'none')] },
+    { says: [466], who: M({ skin: S[0], hair: HR[2], shirt: '#4f8a5a', trim: '#8a5a2a', pants: '#33405a', hat: 'cap', sack: true }), v: 27, busy: true, stops: [at(472, 165, 1.3, 0, 'sack'), door(3, 2.4, 'none'), at(110, 212, 2.2, 0, 'sack')] },
     // shopping
-    { who: M({ skin: S[4], hair: HR[1], shirt: '#2f8f9d', trim: '#fff4dc', robe: true, hat: 'scarf' }), v: 24, stops: [door(1, 4, 'basket'), at(376, 147, 3.5, 3, 'basket'), at(456, 147, 3, 3, 'basket'), at(152, 130, 2.6, 3, 'basket')], pose: 'basket' },
-    { who: M({ skin: S[1], hair: HR[0], shirt: '#d46a8a', trim: '#7a4a86', robe: true, hat: 'wrap' }), v: 22, stops: [at(438, 147, 3.8, 3, 'basket'), at(58, 130, 3, 3, 'basket'), door(5, 4, 'basket')], pose: 'basket' },
-    { who: M({ skin: S[3], hair: HR[3], shirt: '#fff4dc', trim: '#3a6fb0', robe: true, hat: 'wide', beard: true }), v: 17, stops: [at(230, 160, 3, 0), at(390, 147, 4, 3), at(520, 168, 5, 0), at(470, 144, 2, 3)] },
+    { says: [468], who: M({ skin: S[4], hair: HR[1], shirt: '#2f8f9d', trim: '#fff4dc', robe: true, hat: 'scarf', fem: true }), v: 24, stops: [at(409, 147, 3.5, 1), at(421, 147, 3.5, 2)], pose: 'basket' },
+    { says: [469], who: M({ skin: S[1], hair: HR[0], shirt: '#d46a8a', trim: '#7a4a86', robe: true, hat: 'wrap', fem: true }), v: 22, stops: [at(468, 147, 9, 1), at(482, 152, 3, 1)], pose: 'basket' },
+    { says: [470], who: M({ skin: S[3], hair: HR[3], shirt: '#fff4dc', trim: '#3a6fb0', robe: true, hat: 'wide', beard: true }), v: 17, stops: [at(230, 160, 3, 0), at(390, 147, 4, 3), at(520, 168, 5, 0), at(470, 144, 2, 3)] },
     // children, running, one after the other
-    { who: M({ skin: S[4], hair: HR[4], shirt: '#e0a030', trim: '#c8433a', small: true }), v: 58, kid: true, stops: [at(70, 160, 0.4, 2), at(250, 152, 0.3, 1), at(150, 146, 0.8, 0), at(330, 160, 0.4, 2), at(480, 152, 0.6, 1), at(210, 150, 0.3, 1)] },
-    { who: M({ skin: S[2], hair: HR[0], shirt: '#3a6fb0', trim: '#fff4dc', small: true, long: true }), v: 57, follow: 7 },
+    { says: [471], who: M({ skin: S[4], hair: HR[4], shirt: '#e0a030', trim: '#c8433a', small: true }), v: 58, kid: true, stops: [at(70, 160, 0.4, 2), at(250, 152, 0.3, 1), at(150, 146, 0.8, 0), at(330, 160, 0.4, 2), at(480, 152, 0.6, 1), at(210, 150, 0.3, 1)] },
+    { says: [472], who: M({ skin: S[2], hair: HR[0], shirt: '#3a6fb0', trim: '#fff4dc', small: true, long: true }), v: 57, follow: 7 },
     // two friends taking a walk
-    { who: M({ skin: S[1], hair: HR[0], shirt: '#7a4a86', trim: '#d46a8a', robe: true, long: true }), v: 19, stops: [at(560, 158, 3, 3), at(204, 152, 2.5, 0), at(500, 164, 4, 0), at(352, 160, 3, 3)] },
-    { who: M({ skin: S[3], hair: HR[1], shirt: '#d9703a', trim: '#f3ead6', hat: 'straw' }), v: 19, follow: 9, side: true },
+    { says: [473], who: M({ skin: S[1], hair: HR[0], shirt: '#7a4a86', trim: '#d46a8a', robe: true, long: true, fem: true }), v: 19, stops: [at(560, 158, 3, 3), at(204, 152, 2.5, 0), at(500, 164, 4, 0), at(352, 160, 3, 3)] },
+    { says: [474], who: M({ skin: S[3], hair: HR[1], shirt: '#d9703a', trim: '#f3ead6', hat: 'straw', fem: true }), v: 19, follow: 9, side: true },
     // the rest
-    { who: M({ skin: S[0], hair: HR[3], shirt: '#8a93a8', trim: '#5a3420', hat: 'bald', beard: true }), v: 14, stops: [at(300, 168, 6, 0), door(4, 5), at(224, 168, 5, 0)] },
-    { who: M({ skin: S[2], hair: HR[1], shirt: '#c8433a', trim: '#fff4dc', pants: '#8a6a48', hat: 'straw' }), v: 26, stops: [at(540, 146, 2, 2), door(2, 3), at(118, 206, 3.4, 2), at(460, 146, 2.4, 3)] },
-    { who: M({ skin: S[4], hair: HR[2], shirt: '#5a6a80', trim: '#4f8a5a', hat: 'cap' }), v: 30, stops: [door(5, 3, 'sack'), at(556, 142, 2, 2, 'sack'), at(100, 160, 1, 0, 'none'), door(0, 3)] },
+    { says: [475], who: M({ skin: S[0], hair: HR[3], shirt: '#8a93a8', trim: '#5a3420', hat: 'bald', beard: true }), v: 14, stops: [at(222, 166, 6, 0), at(156, 168, 6, 0)] },
+    { says: [476], who: M({ skin: S[2], hair: HR[1], shirt: '#c8433a', trim: '#fff4dc', pants: '#8a6a48', hat: 'straw' }), v: 26, stops: [at(540, 146, 2, 2), door(2, 3), at(118, 206, 3.4, 2), at(460, 146, 2.4, 3)] },
+    { says: [467], who: M({ skin: S[4], hair: HR[2], shirt: '#5a6a80', trim: '#4f8a5a', hat: 'cap', sack: true }), v: 30, stops: [at(554, 146, 8, 2), at(534, 158, 3, 2)], pose: 'sack' },
   ];
   let folk = [];
   const LANE = [147, 166];
@@ -143,6 +163,7 @@ const Crowd = (() => {
   }
   function stroll(dt, quiet) {
     for (const f of folk) {
+      if (held.includes(f)) { f.moving = false; f.frame = 0; if (f.busy) { f.step += dt * 5.3; f.frame = Math.floor(f.step) % 4; } continue; }
       let to = null, v = f.v;
       if (f.follow !== undefined) {
         const l = folk[f.follow], gap = f.side ? 13 : 17;
@@ -177,7 +198,7 @@ const Crowd = (() => {
 
   function update(dt, locked) {
     clock += dt;
-    if (talking) { talking.t += dt; if (!locked) talking = null; }
+    if (talking) { talking.t += dt; if (!locked) over(); }
     signs(dt);
     stroll(dt);
   }
@@ -208,7 +229,8 @@ const Crowd = (() => {
     for (const f of folk) {
       if (f.y < 128) for (const [i, d] of Port.DOORS.entries()) if (Math.abs(d.x - f.x) < 3 && !(f.inside && f.wait > 0.4)) open.add(i);
       if (f.inside) continue;
-      out.push({ x: f.x, y: f.y, draw(g, x, y) { if (f.y < 125) g.globalAlpha = Math.max(0, Math.min(1, (f.y - 119) / 6)); Folk.draw(g, f.who, x, y, f.dir, f.frame, f.pose); g.globalAlpha = 1; } });
+      const you = !f.busy && !f.moving ? facing(f) : -1, dir = you < 0 ? f.dir : you, shake = talking && talking.o === f && talking.n === 462 && talking.part ? Math.floor(clock * 22) % 2 : 0;      // 462: it is heavy
+      out.push({ x: f.x, y: f.y, draw(g, x, y) { if (f.y < 125) g.globalAlpha = Math.max(0, Math.min(1, (f.y - 119) / 6)); Folk.draw(g, f.who, x + shake, y, dir, f.frame, f.pose); g.globalAlpha = 1; } });
     }
     for (const i of open) out.push({ x: Port.DOORS[i].x, y: 118.2, draw(g, x, y) { g.fillStyle = '#2a1216'; g.fillRect(x - 6, y - 20, 12, 20); g.fillStyle = Port.DOORS[i].paint; g.fillRect(x - 6, y - 20, 2, 20); g.fillRect(x + 4, y - 20, 2, 20); } });
     return out;

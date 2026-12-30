@@ -220,7 +220,7 @@ const Dialogue = (() => {
     const drawLines = (rev) => {
     let y = TY;
     for (const ln of lines) {
-      let x = TX;
+      let x = CX;
       const base = y + ln.asc;
       for (const a of ln.atoms) {
         if (a.math) {
