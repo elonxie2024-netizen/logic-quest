@@ -48,12 +48,12 @@ const Port = (() => {
     seed = 21;
     for (let x = 4; x < 334;) { const w = 24 + Math.floor(rnd() * 24), h = 12 + Math.floor(rnd() * 6), y = 70 - Math.floor(rnd() * 9), col = mix(['#f0d9b0', '#e6b98a', '#d98f62', '#e8c56e'][Math.floor(rnd() * 4)], '#e0a878', 0.4); roof(g, x, y, Math.min(w, 340 - x), h, 9, col, true); x += w + 3 + Math.floor(rnd() * 8); }
     cityAcross(g);
-    // the street: worn slabs, sand blown over them
+    // the street: worn slabs, sand blown over them, except where somebody keeps sweeping
     R(0, BASE, W, QUAY - BASE, '#e2bd88');
     for (let y = BASE, r = 0; y < QUAY; y += 7, r++) for (let x = -((r * 7) % 13); x < W; x += 13) {
       const n = hash(x, y, 7); R(x, y, 13, 7, n < 0.16 ? '#d9b27c' : n > 0.86 ? '#ecca98' : '#e2bd88'); R(x, y, 13, 1, '#d2a873'); R(x, y, 1, 7, '#d2a873'); if (n > 0.4) R(x + 2, y + 1, 6, 1, '#f0d3a2'); if (n > 0.7) R(x + 5, y + 4, 3, 1, '#cda06a');
     }
-    for (let y = BASE; y < QUAY; y++) for (let x = 0; x < W; x++) { const n = vnoise(x, y * 1.6, 30, 12); if (n > 0.66 && (n - 0.66) * 6 > BAY[(y & 3) * 4 + (x & 3)] / 16) R(x, y, 1, 1, '#efce96'); }
+    for (let y = BASE; y < QUAY; y++) for (let x = 0; x < W; x++) { const n = vnoise(x, y * 1.6, 30, 12) - Math.max(0, 1 - Math.hypot((x - 318) / 62, (y - 141) / 40)) * 1.5; if (n > 0.66 && (n - 0.66) * 6 > BAY[(y & 3) * 4 + (x & 3)] / 16) R(x, y, 1, 1, '#efce96'); }
     R(0, BASE, W, 3, '#b98a60'); R(0, BASE + 3, W, 1, '#cfa06e');                   // the shade under the walls
     // the low wall along the inlet
     R(INLET.x0 - 4, 107, INLET.x1 - INLET.x0 + 8, 12, INK); R(INLET.x0 - 4, 108, INLET.x1 - INLET.x0 + 8, 4, '#f0d4a4'); R(INLET.x0 - 4, 112, INLET.x1 - INLET.x0 + 8, 6, '#b8744e');
@@ -199,12 +199,26 @@ const Port = (() => {
       R(-3 + s, -24, 7, 8, INK); R(-4 + s, -18, 9, 3, INK); R(-2 + s, -24, 5, 6, '#e0a030'); R(-3 + s, -18, 7, 2, '#ffd23f'); R(-1 + s, -24, 1, 6, '#fff0a8'); R(0 - s, -15, 1, 2, INK);
     });
   }
-  function stall(x, y, w, col, goods) {
+  // the same pots in the same places on both stalls: [height, colour]
+  const POTS = [[7, '#c8604a'], [5, '#2f8f9d'], [6, '#e0a030'], [5, '#c8604a'], [7, '#2f8f9d']];
+  // a name on a board. lean: how far it drops for each pixel along; a leaning one steps down letter by letter
+  function board(g, x, y, name, col, ink, lean) {
+    const w = name.length * 6 + 4, down = (i) => Math.round(Math.max(0, Math.min(name.length - 1, Math.floor((i - 2) / 6))) * 6 * lean);
+    for (let i = 0; i < w; i++) { const d = y + down(i); g.fillStyle = INK; g.fillRect(x + i, d, 1, 11); if (i && i < w - 1) { g.fillStyle = col; g.fillRect(x + i, d + 1, 1, 9); g.fillStyle = mix(col, '#ffffff', 0.35); g.fillRect(x + i, d + 1, 1, 1); } }
+    [...name].forEach((c, i) => PixelFont.draw(g, c, x + 3 + i * 6, y + 2 + down(3 + i * 6), { color: ink }));
+  }
+  function stall(x, y, w, col, second) {
     return thing('stall', x, y, [-w / 2, -7, w, 7], (g, sx, sy) => {
       const R = F(g, sx - w / 2, sy); for (const a of [-1, w - 1]) { R(a, -34, 3, 35, INK); R(a + 1, -33, 1, 33, '#8a5a30'); }
       R(-2, -13, w + 4, 14, INK); R(-1, -12, w + 2, 5, '#d99a5e'); R(-1, -7, w + 2, 7, '#a8683c'); for (let i = 3; i < w; i += 7) R(i, -7, 1, 7, '#7a4628'); R(-1, -7, w + 2, 1, '#7a4628');
-      goods.forEach((c, i) => { const n = Math.floor((w - 2) / goods.length), a = 1 + i * n; R(a, -12, n - 1, 5, INK); for (let q = 0; q < n - 3; q += 3) { R(a + 1 + q, -11, 2, 2, c); R(a + 1 + q, -9, 2, 1, mix(c, INK, 0.3)); R(a + 1 + q, -11, 1, 1, mix(c, '#ffffff', 0.5)); } });
+      POTS.forEach(([h, c], i) => { const a = i * 7 + 1; R(a - 1, -8 - h, 7, h + 1, INK); R(a + 1, -10 - h, 3, 2, INK); R(a, -7 - h, 5, h - 1, c); R(a + 1, -9 - h, 3, 1, mix(c, '#ffffff', 0.35)); R(a, -7 - h, 1, h - 2, mix(c, '#ffffff', 0.5)); R(a + 4, -7 - h, 1, h - 1, mix(c, INK, 0.3)); });
       awning(g, sx - w / 2 - 4, sy - 39, w + 8, col);
+      if (!second) { board(g, sx - 14, sy - 41, 'JEFF', '#6b3f26', '#fff0c8', 0); return; }
+      const s = Crowd.sign(); if (!s) return;                      // his own, put up in a hurry; it lets go of one nail, then falls behind the counter
+      const u = s.fall || 0, late = Math.max(0, u - 0.35);
+      g.save(); g.beginPath(); g.rect(sx - 40, sy - 70, 80, 57); g.clip();
+      g.translate(sx - 13, sy - 42 + Math.round(150 * late * late) - (s.t < 0.07 ? 2 : 0)); g.rotate(Math.min(0.35, u) * 2.2);
+      board(g, -1, -1, 'JAKE', '#e8c890', '#8a2a2a', 0.17); g.restore();
     });
   }
   const bollard = (x) => thing('post', x, QUAY - 2, null, (g, sx, sy) => { const R = F(g, sx, sy); R(-3, -7, 7, 8, INK); R(-2, -6, 5, 6, '#5a4a58'); R(-2, -6, 5, 1, '#a898a8'); R(-2, -3, 5, 1, '#33262e'); });
@@ -226,7 +240,7 @@ const Port = (() => {
     return [
       crate(26, 174, 2), crate(39, 175), crate(32, 179 - 14), barrel(17, 129), barrel(75, 128), crate(125, 129), sacks(66, 176), pots(196, 127), barrel(241, 128), crate(297, 129, 2), 
       crate(300, 176), barrel(312, 175), sacks(366, 176), crate(383, 175, 2), crate(396, 176), pots(343, 127), barrel(414, 130), barrel(424, 128), crate(472, 175), barrel(485, 176), sacks(536, 128), crate(552, 128, 2), crate(538, 176), crate(618, 175), barrel(616, 165),
-      laundry(248, 126, 44), bell(143, 176), stall(383, 138, 36, '#c8433a', ['#e8a040', '#c8433a', '#f0d060', '#7a9a4a']), stall(448, 138, 36, '#2f8f9d', ['#d46a8a', '#f3ead6', '#7a4a86', '#8fc4d4']),
+      laundry(248, 126, 44), bell(143, 176), stall(383, 138, 36, '#c8433a', false), stall(448, 138, 36, '#2f8f9d', true),
       thing('palm', 354, 131, [-3, -3, 6, 3]), thing('palm', 512, 130, [-3, -3, 6, 3]), thing('palm', 82, 131, [-3, -3, 6, 3]),
       ...[60, 156, 220, 318, 430, 506, 574].map(bollard),
       ...[[328, 172], [337, 175], [345, 171], [498, 172], [512, 175], [98, 221], [521, 170]].map(([x, y]) => gull(x, y)),

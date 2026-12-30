@@ -59,7 +59,7 @@ const Dev = (() => {
     F.starBack = on.starBack; F.bitten = on.bitten;  F.landed = on.port;
     const place = on.port ? 'port' : 'island';
     if (place !== World.place) Game.go(place);
-    P.nut = on.nut ? P.nut || Object.assign({ place }, Game.findStand(Game.p.x + 20, Game.p.y + 4)) : null;
+    P.nut = on.nut ? P.nut || Object.assign({}, Game.findStand(Game.p.x + 20, Game.p.y + 4), { place }) : null;
     replay = !on.intro;
 
     Options.setHighlight(false);

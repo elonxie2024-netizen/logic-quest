@@ -219,7 +219,7 @@ const Harbor = (() => {
       for (let i = x + 1; i < x + w - 3; i += 4) { const q = goods[(i >> 2) % goods.length]; R(i, 95, 3, 3, INK); R(i, 95, 3, 2, q); R(i + 1, 94, 1, 1, q); }
       awning(g, x - 2, 82, w + 4, col);
     };
-    stall(158, 25, '#c8433a', ['#e8a040', '#c8433a', '#f0d060']); stall(188, 22, '#2f8f9d', ['#d46a8a', '#f3ead6', '#7a4a86']);
+    stall(158, 25, '#c8433a', ['#c8604a', '#2f8f9d', '#e0a030']); stall(188, 22, '#2f8f9d', ['#c8604a', '#2f8f9d', '#e0a030']);
     // the crane at the end of the quay
     R(218, 62, 5, 44, INK); R(219, 62, 3, 44, '#8a5a30'); R(214, 104, 13, 4, INK); R(215, 104, 11, 3, '#6e4520'); for (let i = 0; i < 24; i++) R(220 + i, 66 - Math.round(i * 0.75), 2, 3, i % 5 ? '#8a5a30' : INK);
     for (let i = 0; i < 12; i++) R(220 + i, 78 - i, 2, 1, '#5b3818');

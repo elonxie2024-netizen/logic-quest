@@ -28,20 +28,20 @@ const PORT_LINES = {
   416: "Don't listen to him! He's always like this.",      // friend, to you
 
   // C. In front of a house
-  421: "421",      // sweeper
-  422: "422",      // neighbour
-  423: "423",      // sweeper
-  424: "424",      // neighbour
-  425: "A few months back, a kid came here throwing paper everywhere. He looked a bit like you, but more annoying",      // sweeper, to you
-  426: "426",      // neighbour, to you
+  421: "Ugh, there's always a mess over here.",      // sweeper
+  422: "It looks clean to me.",      // neighbour
+  423: "It was terrible, remember? A few months ago, when...",      // sweeper, cut off by the next line
+  424: "Can you stop telling that story?",      // neighbour
+  425: "Someone was tearing paper and scattering them everywhere. He looked a bit like you, but more annoying.",      // sweeper, to you
+  426: "He's been ranting every day, even though all the paper is cleaned up already.",      // neighbour, to you
 
-  // D. Behind the two market stalls
-  431: "431",      // first seller
-  432: "432",      // second seller
-  433: "433",      // first seller
-  434: "434",      // second seller
-  435: "435",      // first seller, to you
-  436: "436",      // second seller, to you
+  // D. Behind the two market stalls: Jeff, then Jake. Their names are on their boards
+  431: "My stall is better! The products are far superior to your ripoffs.",      // Jeff
+  432: "We sell the exact same thing!",      // Jake
+  433: "Well, mine has my name on the shop, so it's better.",      // Jeff
+  434: "I'm putting my name too!",      // Jake, and up goes his board
+  435: "His goods are terrible.",      // Jeff, to you
+  436: "His goods are terrible.",      // Jake, to you
 
   // E. At the closed gate
   441: "441",      // gatekeeper

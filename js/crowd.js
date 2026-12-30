@@ -1,7 +1,7 @@
 // Crowd: everybody at the dock. Five pairs who are busy talking to each other, and passers-by who are busy with everything else.
 //  - Nobody waits for you. Near a pair, their conversation runs by itself in bubbles; walk off and it stops, come back soon and
 //    it goes on where it was, come back later and it starts over. The words are in portlines.js.
-//  - E next to one of them gets a short line back. The conversation waits for it and carries on.
+//  - E next to one of them gets a short line back: they turn and face you for it, then turn back. The conversation waits and carries on.
 //  - Nobody is in the way: you can walk through people, and the ones walking go round you.
 const Crowd = (() => {
   const HEAR = 64, LEAVE = 76, REACH = 23;               // where a conversation starts, where it stops, and where E works
@@ -12,13 +12,13 @@ const Crowd = (() => {
   // ---- the pairs, from the boat to the gate. n: their first number. top: how far up the bubble hangs; foot: where the E goes ----
   const PAIRS = [
     { n: 401, a: { x: 178, y: 171, dir: 2, who: M({ skin: S[0], hair: HR[3], shirt: '#274a78', trim: '#ffd23f', pants: '#33405a', hat: 'captain', beard: true, big: true }) },
-      b: { x: 201, y: 171, dir: 1, who: M({ skin: S[4], hair: HR[4], shirt: '#d46a8a', trim: '#fff4dc', pants: '#e8c56e', hat: 'straw', long: true }) } },
+      b: { x: 201, y: 171, dir: 1, who: M({ skin: S[4], hair: HR[4], shirt: '#d46a8a', trim: '#fff4dc', pants: '#e8c56e', hat: 'straw' }) } },
     { n: 411, a: { x: 266, y: 177, dir: 0, rod: true, who: M({ skin: S[2], hair: HR[0], shirt: '#e0a030', trim: '#8a5a2a', pants: '#5a3a28', hat: 'wide' }) },
       b: { x: 241, y: 174, dir: 2, who: M({ skin: S[3], hair: HR[0], shirt: '#2f8f9d', trim: '#fff4dc', pants: '#33405a', hat: 'cap' }) } },
-    { n: 421, a: { x: 306, y: 141, dir: 2, broom: true, who: M({ skin: S[1], hair: HR[3], shirt: '#7a4a86', trim: '#e0a030', robe: true, apron: true, hat: 'bun' }) },
+    { n: 421, cut: 423, a: { x: 306, y: 141, dir: 2, broom: true, who: M({ skin: S[1], hair: HR[3], shirt: '#7a4a86', trim: '#e0a030', pants: '#4a4658', apron: true, hat: 'cap', beard: true }) },
       b: { x: 330, y: 138, dir: 1, who: M({ skin: S[0], hair: HR[1], shirt: '#4f8a5a', trim: '#f3ead6', hat: 'none', beard: true }) } },
-    { n: 431, a: { x: 388, y: 129, dir: 2, top: 32, foot: 16, who: M({ skin: S[3], hair: HR[0], shirt: '#fff4dc', trim: '#c8433a', apron: true, hat: 'wrap', big: true }) },
-      b: { x: 443, y: 129, dir: 1, top: 32, foot: 16, who: M({ skin: S[4], hair: HR[2], shirt: '#3a6fb0', trim: '#ffd23f', apron: true, hat: 'scarf' }) } },
+    { n: 431, a: { x: 388, y: 129, dir: 2, top: 36, foot: 16, who: M({ skin: S[3], hair: HR[0], shirt: '#fff4dc', trim: '#c8433a', apron: true, hat: 'wrap', big: true, beard: true }) },
+      b: { x: 443, y: 129, dir: 1, top: 36, foot: 16, who: M({ skin: S[4], hair: HR[4], shirt: '#3a6fb0', trim: '#ffd23f', apron: true, hat: 'none' }) } },
     { n: 441, a: { x: 604, y: 129, dir: 1, spear: true, who: M({ skin: S[1], hair: HR[0], shirt: '#c8433a', trim: '#ffd23f', pants: '#4a4658', hat: 'guard', big: true }) },
       b: { x: 578, y: 132, dir: 2, who: M({ skin: S[2], hair: HR[1], shirt: '#5a6a80', trim: '#e0a030', pants: '#5a3a28', hat: 'none' }), pose: 'sack' } },
   ];
@@ -29,13 +29,13 @@ const Crowd = (() => {
     for (const m of text.matchAll(/[.?!] /g)) if (best < 0 || Math.abs(m.index - text.length / 2) < Math.abs(best - text.length / 2)) best = m.index;
     return best < 0 ? [text] : [text.slice(0, best + 1), text.slice(best + 2)];
   }
-  const said = (n, who) => (PORT_LINES[n] === undefined ? [] : split(PORT_LINES[n]).map((text) => ({ n, who, text, typed: text.length / 42, dur: Math.max(2, 1.1 + text.length * 0.066) })));
-  const GAP = 0.35;
+  const said = (n, who) => (PORT_LINES[n] === undefined ? [] : split(PORT_LINES[n]).map((text) => ({ n, who, text, typed: text.length / TYPE, dur: Math.max(2, 1.1 + text.length * 0.066) })));
+  const GAP = 0.35, TYPE = 42, SLOW = 17;                // letters a second; someone who gets cut off talks slower, so you've read it all when it happens
 
   let near = null, reply = null, clock = 0;              // near: the pair you're listening to; reply: { list, i, t, pair } while someone answers you
   function start() {
     near = null; reply = null; clock = 0; heard = null;
-    for (const p of PAIRS) { p.talk = [0, 1, 2, 3].flatMap((i) => said(p.n + i, i % 2 ? 'b' : 'a')); p.i = 0; p.t = 0; p.away = 0; p.rest = 0; }
+    for (const p of PAIRS) { p.talk = [0, 1, 2, 3].flatMap((i) => said(p.n + i, i % 2 ? 'b' : 'a')); p.i = 0; p.t = 0; p.away = 0; p.rest = 0; p.sign = null; for (const l of p.talk) if (l.n === p.cut) { l.cut = true; l.rate = SLOW; l.dur = l.text.length / SLOW + 0.3; } }
   }
   const dist = (o) => Math.hypot(o.x - Game.p.x, (o.y - Game.p.y) * 1.15);
   const far = (p) => Math.min(dist(p.a), dist(p.b));
@@ -53,7 +53,18 @@ const Crowd = (() => {
     reply = { list, i: 0, t: 0, pair: q.pair, o: q.o }; near = q.pair; heard = q.o; Sound.voice(0.6);
     return true;
   }
+  // Jake's own name board goes up on his last line and comes down before they start again (port.js draws it)
+  const FALL = 0.95, SIGN = 434;
+  function signs(dt) {
+    for (const p of PAIRS) {
+      const s = p.sign; if (!s) continue; s.t += dt;
+      if (s.fall === undefined && !(reply && reply.pair === p) && (p === near ? p.rest && p.rest < FALL + 0.5 : p.away > FORGET - 3)) { s.fall = 0; if (p === near) Sound.knock(); }
+      if (s.fall !== undefined && (s.fall += dt) > FALL) p.sign = null;
+    }
+  }
+  const sign = () => PAIRS.find((p) => p.n === 431).sign;
   function talk(dt) {
+    signs(dt);
     if (reply) {
       reply.t += dt;
       if (reply.t > reply.list[reply.i].dur) { reply.i++; reply.t = 0; if (reply.i < reply.list.length) Sound.voice(0.6); }
@@ -62,21 +73,22 @@ const Crowd = (() => {
     if (heard && !reply && dist(heard) > REACH + 8) heard = null;
     let next = near && far(near) < LEAVE ? near : null;
     for (const p of PAIRS) if (!reply && far(p) < HEAR && (!next || far(p) < far(next) - 12)) next = p;
-    if (next !== near) { if (near) near.away = 0; near = next; if (near && (near.away > FORGET || near.rest)) { near.i = 0; near.rest = 0; } if (near) near.t = -0.25; }
+    if (next !== near) { if (near) near.away = 0; near = next; if (near && (near.away > FORGET || near.rest)) { near.i = 0; near.rest = near.sign ? FALL + 0.5 : 0; } if (near) near.t = -0.25; }
     for (const p of PAIRS) if (p !== near) p.away += dt;
     if (!near || reply || !near.talk.length) return;
     const was = near.t; near.t += dt;
     if (near.rest) { near.rest -= dt; if (near.rest <= 0) { near.rest = 0; near.i = 0; near.t = 0; } return; }
     const l = near.talk[near.i];
     if (was <= 0 && near.t > 0) Sound.voice(0.6);
-    const more = near.talk[near.i + 1], pause = more && more.n === l.n ? 0.12 : GAP;
+    if (l.n === SIGN && near.t > 0.45 && !near.sign) { near.sign = { t: 0 }; Sound.knock(); }
+    const more = near.talk[near.i + 1], pause = l.cut ? 0 : more && more.n === l.n ? 0.12 : GAP;
     if (near.t > l.dur + pause) { near.t = 0; near.i++; if (near.i >= near.talk.length) { near.i = 0; near.rest = AGAIN; } else Sound.voice(0.6); }
   }
   // what's being said right now: { text, o, shown }, or null
   function speaking() {
     if (reply) { const l = reply.list[reply.i]; return { n: l.n, text: l.text, o: reply.o, t: reply.t, dur: l.dur }; }
     if (!near || near.rest || near.t < 0) return null;
-    const l = near.talk[near.i]; return l && near.t <= l.dur ? { n: l.n, text: l.text, o: near[l.who], t: near.t, dur: l.dur } : null;
+    const l = near.talk[near.i]; return l && near.t <= l.dur ? { n: l.n, text: l.text, o: near[l.who], t: near.t, dur: l.dur, rate: l.rate, cut: l.cut } : null;
   }
 
   // ---- the passers-by. Each has a round of errands: go somewhere, stand there a while looking at something, go on ----
@@ -147,7 +159,7 @@ const Crowd = (() => {
       const shy = (o, r, k) => { const ax = f.x - o.x, ay = (f.y - o.y) * 1.3, q = Math.hypot(ax, ay); if (q > r || (ax * dx + ay * dy) > 3) return; const w = k * (1 - q / r), side = ay * dx - ax * dy; const s = side > 0.5 || (side >= -0.5 && f.k % 2) ? w : -w; px -= dy * s; py += dx * s; };      // always to the side, so nobody is ever held up
       if (d > 9 && f.y > 136 && f.y < 176) { if (!quiet) shy(Game.p, 20, 1.7); for (const p of PAIRS) { shy(p.a, 15, 1.4); shy(p.b, 15, 1.4); } for (const o of folk) if (o !== f && !o.inside && folk[f.follow] !== o && folk[o.follow] !== f) shy(o, 13, 1); }
       let nx = f.x + (dx + px) * v * dt, ny = f.y + (dy + py) * v * dt;
-      if (py || px) { ny = Math.max(138, Math.min(175, ny)); if (!Game.canStandAt(nx, ny)) { nx = f.x + dx * v * dt; ny = f.y + dy * v * dt; } }
+      if (py || px) { ny = Math.max(Math.min(138, to.y), Math.min(Math.max(175, to.y), ny)); if (!Game.canStandAt(nx, ny)) { nx = f.x + dx * v * dt; ny = f.y + dy * v * dt; } }
       if (d <= v * dt + 0.6) {
         f.x = to.x; f.y = to.y;
         if (f.path) { f.path.shift(); if (!f.path.length && f.stops) { const s = f.stops[f.i]; f.wait = s.wait * span(0.8, 1.3); if (s.dir !== undefined) f.dir = s.dir; f.inside = !!s.door; f.moving = false; f.frame = 0; } }
@@ -167,20 +179,29 @@ const Crowd = (() => {
   const nearness = () => { let n = 0; for (const f of folk) if (!f.inside) n += Math.max(0, 1 - Math.hypot(f.x - Game.p.x, f.y - Game.p.y) / 120); return Math.min(1, n / 4); };
 
   // ---- drawing ----
+  // while someone answers you they look at you, wherever you go; -1: they aren't. A corner doesn't make them flicker
+  function facing(o) {
+    if (!reply || reply.o !== o) return -1;
+    const dx = Game.p.x - o.x, dy = Game.p.y - o.y, side = Math.abs(dx), up = Math.abs(dy), was = reply.dir;
+    if (was === undefined || Math.abs(side - up) > 2) reply.dir = Game.dirToward(o.x, o.y, Game.p.x, Game.p.y);
+    return reply.dir;
+  }
   function things(t) {
     const out = [], now = speaking();
     for (const [i, p] of PAIRS.entries()) for (const k of ['a', 'b']) {
       const o = p[k], turn = Math.floor(clock * 0.42 + i * 0.7) % 2 ? 'b' : 'a';                    // too far off to hear, you can still see whose turn it is
-      const on = now && (now.o === p.a || now.o === p.b) ? now.o === o && now.t < now.dur - 0.6 : turn === k, busy = o.rod || o.broom || o.spear;
-      const f = on && !busy ? (Math.floor(clock * 3.2 + i) % 3 === 0 ? 1 : 0) : 0, up = on && Math.floor(clock * 5 + i) % 2 ? 1 : 0;
+      const on = now && (now.o === p.a || now.o === p.b) ? now.o === o && now.t < now.dur - (now.cut ? 0 : 0.6) : turn === k, busy = o.rod || o.broom || o.spear;
+      const f = on && now && now.n === SIGN && now.t < 0.9 ? 1 : on && !busy ? (Math.floor(clock * 3.2 + i) % 3 === 0 ? 1 : 0) : 0, up = on && Math.floor(clock * 5 + i) % 2 ? 1 : 0;
+      const you = facing(o), dir = you < 0 ? o.dir : you;
       out.push({ x: o.x, y: o.y, draw(g, x, y) {
-        const big = o.rod && now && now.n === 411;                            // "this big": the rod stands by itself meanwhile
-        const sway = o.broom ? Math.round(Math.sin(clock * 3.4) * 3) : 0;
-        Folk.draw(g, o.who, x, y - (busy ? up : 0), o.dir, f, big ? 'wide' : busy ? 'hold' : o.pose || 'talk');
+        const big = o.rod && now && now.n === 411, stood = big || (o.rod && (dir === 1 || dir === 3));       // "this big", or looking away from the water: the rod stands by itself meanwhile
+        const sway = o.broom && you < 0 ? Math.round(Math.sin(clock * 3.4) * 3) : 0;
+        Folk.draw(g, o.who, x, y - (busy ? up : 0), dir, f, big ? 'wide' : stood ? 'none' : busy ? 'hold' : o.pose || 'talk');
         const R = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(x + a, y + b, w, h); };
-        if (o.broom) { for (let q = 0; q < 17; q++) { const a = 5 + Math.round((sway + 4) * q / 17); R(a - 1, -17 + q, 3, 1, Folk.INK); } for (let q = 0; q < 17; q++) R(5 + Math.round((sway + 4) * q / 17), -17 + q, 1, 1, '#c08848'); R(5 + sway, -1, 8, 4, Folk.INK); R(6 + sway, 0, 6, 2, '#e8c56e'); if (Math.abs(sway) > 2) { R(14 + sway, 0, 2, 1, '#f7e2b4'); R(16 + sway, -2, 1, 1, '#f7e2b4'); } }
-        if (o.spear) { R(-8, -27, 3, 28, Folk.INK); R(-7, -22, 1, 22, '#8a5a30'); R(-7, -26, 1, 4, '#c8d0e0'); }
-        if (o.rod) { R(-19, -7, 9, 9, Folk.INK); R(-18, -6, 7, 3, '#3a2a30'); R(-18, -3, 7, 4, '#8a93a8'); R(-18, -3, 2, 4, '#c8d0e0'); R(-18, -7, 7, 1, '#c8d0e0'); if (big) g.translate(8, 6); for (let q = 0; q < 12; q++) { R(5 + q, -8 - q, 2, 2, Folk.INK); } for (let q = 0; q < 12; q++) R(5 + q, -8 - q, 1, 1, '#b07a3e'); const b = Math.round(Math.sin(clock * 2)); g.fillStyle = 'rgba(255,250,235,0.85)'; g.fillRect(x + 17, y - 19, 0.5, 44 + b); R(16, 25 + b, 3, 3, '#c8433a'); R(16, 25 + b, 3, 1, '#ffffff'); R(14, 28, 7, 1, 'rgba(232,246,255,0.8)'); if (big) g.translate(-8, -6); }
+        if (o.broom && you >= 0) { const s = dir === 1 ? -9 : 7; R(s - 1, -19, 3, 18, Folk.INK); R(s, -18, 1, 17, '#c08848'); R(s - 3, -2, 8, 4, Folk.INK); R(s - 2, -1, 6, 2, '#e8c56e'); }      // held still at his side
+        else if (o.broom) { for (let q = 0; q < 17; q++) { const a = 5 + Math.round((sway + 4) * q / 17); R(a - 1, -17 + q, 3, 1, Folk.INK); } for (let q = 0; q < 17; q++) R(5 + Math.round((sway + 4) * q / 17), -17 + q, 1, 1, '#c08848'); R(5 + sway, -1, 8, 4, Folk.INK); R(6 + sway, 0, 6, 2, '#e8c56e'); }
+        if (o.spear) { const s = dir === 2 ? 6 : -8; R(s, -27, 3, 28, Folk.INK); R(s + 1, -22, 1, 22, '#8a5a30'); R(s + 1, -26, 1, 4, '#c8d0e0'); }
+        if (o.rod) { R(-19, -7, 9, 9, Folk.INK); R(-18, -6, 7, 3, '#3a2a30'); R(-18, -3, 7, 4, '#8a93a8'); R(-18, -3, 2, 4, '#c8d0e0'); R(-18, -7, 7, 1, '#c8d0e0'); if (stood) g.translate(8, 6); for (let q = 0; q < 12; q++) { R(5 + q, -8 - q, 2, 2, Folk.INK); } for (let q = 0; q < 12; q++) R(5 + q, -8 - q, 1, 1, '#b07a3e'); const b = Math.round(Math.sin(clock * 2)); g.fillStyle = 'rgba(255,250,235,0.85)'; g.fillRect(x + 17, y - 19, 0.5, 44 + b); R(16, 25 + b, 3, 3, '#c8433a'); R(16, 25 + b, 3, 1, '#ffffff'); R(14, 28, 7, 1, 'rgba(232,246,255,0.8)'); if (stood) g.translate(-8, -6); }
       } });
     }
     const open = new Set();
@@ -204,12 +225,12 @@ const Crowd = (() => {
   const hits = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   function place(s, cx, cy) {
     const lines = s.lines || (s.lines = wrap(s.text)), w = Math.max(...lines.map((l) => l.length)) * CW + 9, h = lines.length * 8 + 6, o = s.o, sx = Math.round(o.x) - cx, sy = Math.round(o.y) - cy, p = Game.p;
-    const you = { x: Math.round(p.x) - cx - 8, y: Math.round(p.y) - cy - 19, w: 16, h: 21 }, pair = PAIRS.find((q) => q.a === o || q.b === o), heads = [pair.a, pair.b].map((q) => ({ x: q.x - cx - 6, y: q.y - cy - 18, w: 12, h: 18 })), button = { x: 0, y: 0, w: 22, h: 20 };
+    const you = { x: Math.round(p.x) - cx - 8, y: Math.round(p.y) - cy - 19, w: 16, h: 21 }, pair = PAIRS.find((q) => q.a === o || q.b === o), heads = [pair.a, pair.b].map((q) => ({ x: q.x - cx - 6, y: q.y - cy - 18, w: 12, h: 18 })), button = { x: 0, y: 0, w: 22, h: 20 }, names = pair.n === 431 ? [383, 448].map((x) => ({ x: x - 14 - cx, y: 95 - cy, w: 28, h: 15 })) : [];
     const spots = [];
     for (const [below, up] of [[false, 0], [false, 24], [true, 0]]) for (const dx of [0, -34, 34, -62, 62]) {
       const x = Math.max(3, Math.min(317 - w, sx - w / 2 + dx)), y = below ? sy + (o.foot || 0) + 21 : sy - (o.top || 20) - 7 - h - up, r = { x: Math.round(x), y: Math.round(Math.max(3, Math.min(177 - h, y))), w, h, below };
       const reach = Math.abs(Math.max(r.x + 5, Math.min(r.x + w - 5, sx)) - sx);
-      r.bad = hits(r, you) * 3 + hits(r, button) * 4 + heads.reduce((n, q) => n + hits(r, q) * 2, 0) + Math.abs(r.y - y) * 3 + (below ? (pair.n === 401 ? 90 : 14) : 0) + (up ? 12 + hits({ x: sx - 2, y: sy - (o.top || 20) - 7 - up, w: 5, h: up }, you) : 0) + Math.abs(dx) * 0.3 + reach * 6 + (box && box.o === o && box.below === below && box.up === up && box.dx === dx ? -26 : 0);
+      r.bad = hits(r, you) * 3 + hits(r, button) * 4 + heads.reduce((n, q) => n + hits(r, q) * 2, 0) + names.reduce((n, q) => n + hits(r, q) * 0.6, 0) + Math.abs(r.y - y) * 3 + (below ? (pair.n === 401 ? 90 : 14) : 0) + (up ? 12 + hits({ x: sx - 2, y: sy - (o.top || 20) - 7 - up, w: 5, h: up }, you) : 0) + Math.abs(dx) * 0.3 + reach * 6 + (box && box.o === o && box.below === below && box.up === up && box.dx === dx ? -26 : 0);
       r.dx = dx; r.up = up; r.o = o; spots.push(r);
     }
     box = spots.sort((a, b) => a.bad - b.bad)[0];
@@ -220,13 +241,13 @@ const Crowd = (() => {
     let r = null;
     if (s) {
       const P = place(s, cx, cy), b = r = P.box, ink = Folk.INK, to = s.o === (reply && reply.o) ? '#fff0b8' : '#fffaf0';
-      const pop = s.t < 0.08 ? 1 : 0; g.globalAlpha = Math.min(1, (s.dur - s.t) / 0.15 + 0.01);
+      const pop = s.t < 0.08 ? 1 : 0; g.globalAlpha = s.cut ? 1 : Math.min(1, (s.dur - s.t) / 0.15 + 0.01);
       g.fillStyle = ink; g.fillRect(b.x + 1, b.y + pop, b.w - 2, b.h); g.fillRect(b.x, b.y + 1 + pop, b.w, b.h - 2);
       g.fillStyle = to; g.fillRect(b.x + 1, b.y + 1 + pop, b.w - 2, b.h - 2);
       const tx = Math.round(Math.max(b.x + 5, Math.min(b.x + b.w - 6, P.sx)));                         // the tail
       const L = 4 + b.up; for (let i = 0; i < L; i++) { const y = b.below ? b.y - i : b.y + b.h - 1 + i, w = Math.round(3 * (1 - i / L)); g.fillStyle = ink; g.fillRect(tx - w - 1, y, w * 2 + 3, 1); g.fillStyle = to; g.fillRect(tx - w, y, w * 2 + 1, 1); }
       g.fillStyle = ink; g.fillRect(tx, b.below ? b.y - L : b.y + b.h + L - 1, 1, 1);
-      let n = Math.floor(s.t * 42);
+      let n = Math.floor(s.t * (s.rate || TYPE));
       P.lines.forEach((l, i) => { PixelFont.draw(g, l.slice(0, Math.max(0, n)), b.x + 5, b.y + 4 + i * 8 + pop, { color: ink, scale: Z }); n -= l.length + 1; });
       if (NUMBERS && String(s.n) !== s.text) PixelFont.draw(g, String(s.n), b.x + b.w - 2, b.y - 5, { align: 'right', color: '#ffffff', outline: ink, scale: 0.5 });
       g.globalAlpha = 1;
@@ -239,5 +260,5 @@ const Crowd = (() => {
   }
   let badge = null;
 
-  return { enter, update, things, draw, press, nearness, target, _test: { PAIRS, folk: () => folk, speaking, box: () => box, badge: () => badge, split, wrap, near: () => near, stroll } };
+  return { enter, update, things, draw, press, nearness, target, sign, _test: { PAIRS, facing, folk: () => folk, speaking, box: () => box, badge: () => badge, split, wrap, near: () => near, stroll } };
 })();
