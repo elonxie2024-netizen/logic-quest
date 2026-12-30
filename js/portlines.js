@@ -8,6 +8,7 @@
 //          A conversation can be shorter: take a line out and it ends earlier.
 //  5 and 6: what each of them says to you once they're done. 5 is the first person, 6 is the second.
 //  7:       what the second person says if you ask again. After that they start over at 6.
+//  To underline a word, put _ on both sides of it: "_like_ this". The _ never shows.
 //  Keep the double quotes around a line. Inside it, use ' and never ".
 //
 //  The faces, for anybody: proud, caught, shrug, doubtful, hush, thrilled, determined, tired,
@@ -63,7 +64,7 @@ const PORT_LINES = {
   444: ["stubborn", "I'll just stay here."],      // traveler
   445: ["blank", "It's closed for now."],      // gatekeeper, to you
   446: ["patient", "I'm waiting very patiently."],      // traveler, to you
-  447: ["strain", "VERY patiently."],      // traveler, if you ask again
+  447: ["strain", "_VERY_ patiently."],      // traveler, if you ask again
 
   // Your own thoughts, when you try something that only works back on the island (no face)
   451: "The starfish wouldn't like it here.",      // throwing the starfish back

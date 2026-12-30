@@ -5,7 +5,7 @@
 //  - Nobody is in the way: you can walk through people, and the ones walking go round you.
 const Crowd = (() => {
   const REACH = 23, LEAVE = 76;                          // where E works, and how far off you've left them
-  const CUT = 423, SIGN = 434, FALL = 0.95;              // the line that gets cut off, the one that puts up a board, and how long the board takes to fall
+  const FERRY = 401, CUT = 423, SIGN = 434, FALL = 0.95;              // the pair by the ferry, the line that gets cut off, the one that puts up a board, and how long the board takes to fall
   const M = Folk.make, S = Folk.SKIN, HR = Folk.HAIR;
 
   // ---- the pairs, from the boat to the gate. n: their first number. top: how far up the bubble hangs; foot: where the E goes ----
@@ -42,23 +42,24 @@ const Crowd = (() => {
     const [face, first, face2, second] = PORT_LINES[n], name = PORT_NAMES[p.n][k === 'a' ? 0 : 1], pic = (f) => p.n + k + ':' + f;
     talking = { pair: p, o: p[k], n, t: 0, you };
     if (n !== CUT && !face2) return D.say(n, name, pic(face), first);
-    let turned = false, held = 0;
+    const half = Dialogue.plain(first).length; let turned = false, held = 0;
     return {
       init() { Dialogue.say({ n, who: name, face: pic(face), text: second ? first + ' ' + second : first, passive: n === CUT, speed: n === CUT ? 17 : 0 }); },
       update(dt) {
-        if (face2 && !turned && Dialogue.shown() > first.length) { turned = true; Dialogue.speaker(name, pic(face2)); }
-        if (n === CUT && Dialogue.shown() >= first.length) held += dt;
+        if (face2 && !turned && Dialogue.shown() > half) { turned = true; Dialogue.speaker(name, pic(face2)); }
+        if (n === CUT && Dialogue.shown() >= half) held += dt;
         return Dialogue.consumed() || held > 0.3;
       },
     };
   }
-  // the view moves down until both of them stand clear of the box
+  // the view moves down until both of them stand clear of the box. By the ferry it goes on until the whole ferry does too
   function settle(q) {
     const p = q.pair, low = Math.max(p.a.y, p.b.y) + (q.o.foot ? 9 : 0);
-    Game.tiltView(Math.max(0, low - 94 - (Game.p.y - 90 + World.lift)));
+    if (p.n === FERRY) Game.lookDown(Port.FERRY.y + 4 - 101);
+    else Game.tiltView(Math.max(0, low - 94 - (Game.p.y - 90 + World.lift)));
     Game.p.dir = Game.dirToward(Game.p.x, Game.p.y, q.o.x, q.o.y);
   }
-  const over = () => { talking = null; Game.tiltView(0); };
+  const over = () => { talking = null; Game.tiltView(0); Game.lookDown(null); };
   // the two of them, back and forth until it's over
   function conversation(q) {
     const p = q.pair;

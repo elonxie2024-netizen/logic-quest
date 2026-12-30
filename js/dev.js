@@ -63,7 +63,7 @@ const Dev = (() => {
     replay = !on.intro;
 
     Options.setHighlight(false);
-    Game.setPose(null); Game.tiltView(0); Game.clearKeys();
+    Game.setPose(null); Game.tiltView(0); Game.lookDown(null); Game.clearKeys();
     Voyage.reset(); Encounter.reset(); Talk.reset(); Problems.reset(); Reactions.reset(); Bag.reset();
     Voyage.restore(); Encounter.stand();
     if (on.intro && place === 'island') { const s = Game.xHome(); Game.showActor('x', s.x, s.y, 0); } else delete Game.actors.x;

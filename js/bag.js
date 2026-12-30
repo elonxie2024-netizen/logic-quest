@@ -52,7 +52,7 @@ const Bag = (() => {
     return true;
   }
   const say = (o) => { m = Object.assign({ id: m.id }, o); sel = 0; rects = []; shown = 0; last = null; };
-  const think = (n, text) => say({ n, text });
+  const think = (n, text) => say({ n, text: Dialogue.plain(text) });
   const ask = (n, text, list) => say({ n, text, list });
   function leaveFor(scene) { shut(); Options.close(); Cutscene.play(scene); }
   function pick(i) { const it = m.list[i]; if (it) { Sound.select(); it.do(); } }

@@ -18,6 +18,10 @@ const Game = (() => {
   const flags = { scroll: false, menuUnlocked: false, introDone: false, boatShown: false, foe: 0, fought: false, starBack: false, bitten: false, landed: false }; // landed: you have been to the mainland, so later trips are short. fought: a fight with Puff has begun at least once. boatShown: X has brought his boat in. menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
   let nearSpot = null, nearX = null, nearBoat = false, nearFoe = false, nearNut = false, wantLook = false, auto = false; // auto: a scene is walking the player
   let tilt = 0, tiltTo = 0; // a scene can slide the view down toward the water, clear of the dialogue box
+  // or down to a fixed height, even past the edge of the map (it's all water there). from, to: how far below the usual view; k: 0 to 1 on the way
+  const DIP = 1.3, dip = { from: 0, to: 0, k: 1 }, dipNow = () => dip.from + (dip.to - dip.from) * dip.k * dip.k * (3 - 2 * dip.k);
+  const undip = () => { dip.from = dip.to = 0; dip.k = 1; };
+  const usualY = (y, off) => Math.max(0, Math.min(World.H - VH, Math.round(y) - VH / 2 + World.lift + Math.round(off)));
   let watching = null;      // a scene can have the view follow something else: anything with an x and y
 
   function build() {
@@ -42,7 +46,7 @@ const Game = (() => {
   function snapCamera() {
     const c = watching || p;
     cam.x = Math.max(0, Math.min(World.W - VW, Math.round(c.x) - VW / 2));
-    cam.y = Math.max(0, Math.min(World.H - VH, Math.round(c.y) - VH / 2 + World.lift + Math.round(tilt)));
+    cam.y = usualY(c.y, tilt) + Math.round(dipNow());
   }
 
   function enter(x, y) {
@@ -57,7 +61,7 @@ const Game = (() => {
     progress.solved = {}; progress.entries = []; progress.items = []; progress.money = 0; progress.best = {}; progress.notes = {}; progress.seen = {}; progress.nut = null;
     flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false; flags.foe = 0; flags.fought = false; flags.starBack = false; flags.bitten = false; flags.landed = false;
     Voyage.reset(); Talk.reset(); Encounter.reset(); Problems.reset(); Reactions.reset(); Bag.reset(); watching = null; Options.setHighlight(false);
-    tilt = tiltTo = 0;
+    tilt = tiltTo = 0; undip();
     snapCamera();
     active = true;
     Sound.setMusicLevel(0.42); Sound.setPlace('island');
@@ -70,7 +74,7 @@ const Game = (() => {
   function go(place, x, y) {
     World.go(place);
     for (const k of Object.keys(actors)) delete actors[k];
-    xWay = null; dust = []; prints = []; watching = null; tilt = tiltTo = 0; p.pose = null;
+    xWay = null; dust = []; prints = []; watching = null; tilt = tiltTo = 0; undip(); p.pose = null;
     Reactions.reset(); Bag.clear(); Talk.reset();
     const d = Voyage.dock();
     let at = x === undefined ? findStand(d.x, d.shoreY - 4) : findStand(x, y);
@@ -368,6 +372,7 @@ const Game = (() => {
     prints = prints.filter((f) => f.age < 4);
 
     tilt += Math.max(-40 * dt, Math.min(40 * dt, tiltTo - tilt));
+    if (dip.k < 1) dip.k = Math.min(1, dip.k + dt / DIP);
     snapCamera();
   }
 
@@ -402,6 +407,7 @@ const Game = (() => {
   function draw(g, t) {
     g.imageSmoothingEnabled = false;
     const cx = Math.round(cam.x), cy = Math.round(cam.y);
+    if (cy > World.H - VH) { g.fillStyle = '#3189cc'; g.fillRect(0, World.H - cy, VW, VH); }      // open water below the map
     g.drawImage(World.ground, cx, cy, VW, VH, 0, 0, VW, VH);
     g.drawImage(World.foam[Math.floor(t * 4.5) % World.foam.length], cx, cy, VW, VH, 0, 0, VW, VH);
     drawWaterDashes(g, t, cx, cy);
@@ -524,6 +530,8 @@ const Game = (() => {
     WALK, route, followActor, followPlayer, settleX,
     sprites: () => spr,
     tiltView(px) { tiltTo = px; },
+    // ease the view down until its top is at y; null: back to where it usually is
+    lookDown(y) { const to = y === null ? 0 : y - usualY(p.y, 0); if (to === dip.to) return; dip.from = dipNow(); dip.to = to; dip.k = 0; },
     watch(o) { watching = o; }, watched: () => watching,
     canStandAt: canStand,
     setPose(pose) { p.pose = pose; },

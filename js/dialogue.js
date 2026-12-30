@@ -40,8 +40,10 @@ const Dialogue = (() => {
     Sound.move();
   }
 
+  const plain = (s) => s.replace(/_/g, '');              // a line without its underline marks: what you actually read
   function layout(textStr) {
     board = null;
+    let under = false;                                     // _word_ in a line is drawn underlined
     const parts = textStr.split(/\{\{(.+?)\}\}/);
     const atoms = [];
     parts.forEach((part, i) => {
@@ -59,7 +61,11 @@ const Dialogue = (() => {
           atoms.push({ math: true, e, w: e.w + 4, count: 10 });
         }
       } else {
-        for (const m of part.matchAll(/\S+\s*/g)) atoms.push({ s: m[0], w: m[0].length * CW, count: m[0].length });
+        for (const m of part.matchAll(/\S+\s*/g)) {
+          let s = '', u = null;                            // u: from which letter to which it's underlined
+          for (const ch of m[0]) { if (ch === '_') under = !under; else { if (under) u = [u ? u[0] : s.length, s.length + 1]; s += ch; } }
+          atoms.push({ s, u, w: s.length * CW, count: s.length });
+        }
       }
     });
 
@@ -184,6 +190,15 @@ const Dialogue = (() => {
     });
   }
 
+  // a word as far as it has been typed (n letters), with its underline: one letter-pixel thick, a little dimmer
+  function word(g, a, n, x, base, color, sh) {
+    PixelFont.draw(g, a.s.slice(0, n), x, base - GH, { color, shadow: sh, so: S, scale: S });
+    if (!a.u || n <= a.u[0]) return;
+    const x0 = x + a.u[0] * CW, w = (Math.min(n, a.u[1]) - a.u[0]) * CW - S;
+    g.fillStyle = sh; g.fillRect(x0 + S, base + S * 2, w, S);
+    g.fillStyle = '#aab3dc'; g.fillRect(x0, base + S, w, S);
+  }
+
   function draw(g, t) {
     if (!open) return;
     UI.frame(g, BOX.x, BOX.y, BOX.w, BOX.h);
@@ -221,7 +236,7 @@ const Dialogue = (() => {
           }
         } else {
           const n = Math.max(0, Math.min(a.s.length, rev - a.start));
-          if (n > 0) PixelFont.draw(g, a.s.slice(0, n), x, base - GH, { color: body, shadow: sh, so: S, scale: S });
+          if (n > 0) word(g, a, n, x, base, body, sh);
         }
         x += a.w;
       }
@@ -280,7 +295,7 @@ const Dialogue = (() => {
               MathText.draw(g, a.e, x + 1, base - a.e.base + 1, sh);
               MathText.draw(g, a.e, x, base - a.e.base, '#c9d0f0');
             } else if (!a.board) {
-              PixelFont.draw(g, a.s, x, base - GH, { color: '#c9d0f0', shadow: sh, so: S, scale: S });
+              word(g, a, a.s.length, x, base, '#c9d0f0', sh);
             }
             x += a.w;
           }
@@ -303,7 +318,7 @@ const Dialogue = (() => {
   }
 
   return {
-    init, say, choose, ask, quiz, takeAnswer() { const a = answer; answer = null; return a; }, advance, update, draw,
+    init, plain, say, choose, ask, quiz, takeAnswer() { const a = answer; answer = null; return a; }, advance, update, draw,
     hide() { open = false; },
     speaker(w, f) { who = w; face = f; stage = false; alone = !w; },   // whose picture shows when a choice comes without a line before it
     isOpen: () => open, natural: () => natural, shown: () => shown, typing: () => open && mode === 'text' && !finished,
