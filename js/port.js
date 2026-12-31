@@ -184,12 +184,12 @@ const Port = (() => {
   function laundry(x, y, w) {
     const cloth = ['#fff4dc', '#d46a8a', '#8fc4d4', '#e8c56e', '#fff4dc', '#7a9a6a'];
     return thing('laundry', x, y, [-1, -2, 2, 2], function (g, sx, sy, t) {
-      const R = F(g, sx, sy), k = Reactions.frame(this), h = 23, air = Fx.wind(x, y, t);
+      const R = F(g, sx, sy), k = Reactions.frame(this), h = 23, air = Fx.wind(x, y, t), gust = Fx.push(x + w / 2, y);
       for (const a of [0, w]) { R(a - 1, -h - 2, 3, h + 3, INK); R(a, -h - 1, 1, h + 1, '#8a5a30'); }
       for (let i = 0; i <= w; i++) R(i, -h + 1 + Math.round(Math.sin(i / w * Math.PI) * 2), 1, 1, '#5b3818');
       cloth.forEach((c, i) => {
         const a = 4 + i * Math.floor((w - 6) / 6), l = 7 + (i * 5) % 4, y0 = -h + 2 + Math.round(Math.sin(a / w * Math.PI) * 2);
-        for (let q = 0; q < l; q++) { const s = Math.round(k === null ? Math.sin(t * 1.8 + i * 0.9 - q * 0.35) * q * (0.05 + air * 0.13) : (k - 1) * q * 0.4); R(a + s - 1, y0 + q, 7, 1, INK); R(a + s, y0 + q, 5, 1, q === l - 1 ? mix(c, INK, 0.25) : c); }
+        for (let q = 0; q < l; q++) { const s = Math.round(k === null ? Math.sin(t * 1.8 + i * 0.9 - q * 0.35) * q * (0.05 + air * 0.13) + gust * q * 0.2 : (k - 1) * q * 0.4); R(a + s - 1, y0 + q, 7, 1, INK); R(a + s, y0 + q, 5, 1, q === l - 1 ? mix(c, INK, 0.25) : c); }
         R(a - 1, y0 + l, 7, 1, 'rgba(51,24,28,0.9)');
       });
     }, { span: w });
@@ -319,7 +319,7 @@ const Port = (() => {
       if (x < -10 || x > 330) continue; g.globalAlpha = [0.46, 0.34, 0.22, 0.1][Math.floor(u * 4)]; g.fillStyle = '#f4e6dc'; g.fillRect(Math.round(x - r), Math.round(y - r * 0.6), Math.round(r * 2), Math.round(r * 1.3)); g.fillRect(Math.round(x - r * 0.6), Math.round(y - r), Math.round(r * 1.3), Math.round(r * 2));
     }
     g.globalAlpha = 1;
-    for (const [x0, y0, x1, y1] of [[74, 84, 128, 80], [194, 80, 243, 82], [297, 82, 354, 98]]) { const n = x1 - x0; for (let i = 0; i <= n; i++) { const x = x0 + i - cx, y = Math.round(y0 + (y1 - y0) * i / n + Math.sin(i / n * Math.PI) * 6) - cy; if (x < -4 || x > 324) continue; g.fillStyle = '#5b3818'; g.fillRect(x, y, 1, 1); if (i % 7 === 3 && i < n - 3) { const s = Fx.wind(x0 + i, y0, t) < 0.3 ? 0 : [0, 1, 1, 0][Math.floor(t * 3 - i * 0.12 + x0) % 4]; g.fillStyle = Folk.CLOTH[(i * 3) % 5]; g.fillRect(x, y + 1, 4, 2); g.fillRect(x + 1, y + 3, 2 + s, 2); } } }
+    for (const [x0, y0, x1, y1] of [[74, 84, 128, 80], [194, 80, 243, 82], [297, 82, 354, 98]]) { const n = x1 - x0; for (let i = 0; i <= n; i++) { const x = x0 + i - cx, y = Math.round(y0 + (y1 - y0) * i / n + Math.sin(i / n * Math.PI) * 6) - cy; if (x < -4 || x > 324) continue; g.fillStyle = '#5b3818'; g.fillRect(x, y, 1, 1); if (i % 7 === 3 && i < n - 3) { const p = Fx.push(x0 + i, y0 + 20), s = p ? p : Fx.wind(x0 + i, y0, t) < 0.3 ? 0 : [0, 1, 1, 0][Math.floor(t * 3 - i * 0.12 + x0) % 4]; g.fillStyle = Folk.CLOTH[(i * 3) % 5]; g.fillRect(x, y + 1, 4, 2); g.fillRect(x + 1, y + 3, 2 + s, 2); } } }
   }
 
   // ---- gulls ----

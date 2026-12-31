@@ -374,7 +374,7 @@ const Game = (() => {
 
     for (const d of dust) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; }
     dust = dust.filter((d) => d.age < 0.45);
-    Fx.update(dt);
+    Fx.update(dt, cam);
     for (const f of prints) f.age += dt;
     prints = prints.filter((f) => f.age < 4);
 
@@ -403,7 +403,7 @@ const Game = (() => {
   function drawTufts(g, t, cx, cy) {
     for (const f of World.tufts) {
       if (f.x < cx - 6 || f.x > cx + VW + 6 || f.y < cy - 6 || f.y > cy + VH + 6) continue;
-      const k = Math.floor(t * 2.5 + f.phase) % 3, l = k - 1;
+      const l = Fx.push(f.x, f.y) ? 1 : Math.floor(t * 2.5 + f.phase) % 3 - 1;
       const x = f.x - cx, y = f.y - cy;
       g.fillStyle = '#3c9d4a';
       g.fillRect(x - 2, y - 2, 1, 2); g.fillRect(x, y - 3, 1, 3); g.fillRect(x + 2, y - 2, 1, 2);
@@ -442,7 +442,7 @@ const Game = (() => {
     list.push(...Reactions.things(), ...Bag.things());
     if (World.things) list.push(...World.things(t));
     list.sort((a, b) => a.y - b.y);
-    const sway = (o, speed) => { const k = Reactions.frame(o); return k === null ? Fx.lean(o.x, o.y, t, speed) + 1 : k; };   // the wind, or you shaking it
+    const sway = (o, speed) => { const k = Reactions.frame(o); return k === null ? Fx.lean(o.x, o.y, t, speed) + 1 : k; };      // 3: leaning hard, in a gust   // the wind, or you shaking it
     for (const o of list) {
       let img, fx, fy;
       if (o.draw) { o.draw(g, Math.round(o.x) - cx, Math.round(o.y) - cy, t); continue; }
@@ -482,7 +482,7 @@ const Game = (() => {
           g.fillStyle = '#4a2f10'; g.fillRect(ax + 3, ay - 6, 1, 1);
         }
       }
-      if (o.special || o.coco) Problems.drawObject(g, o, Math.round(o.x) - cx, Math.round(o.y) - cy, [-1, 0, 1, 0][o.type === 'palm' ? sway(o, 2) : 0]);
+      if (o.special || o.coco) Problems.drawObject(g, o, Math.round(o.x) - cx, Math.round(o.y) - cy, [-1, 0, 1, 2][o.type === 'palm' ? sway(o, 2) : 0]);
     }
 
     if (World.over) World.over(g, t, cx, cy);

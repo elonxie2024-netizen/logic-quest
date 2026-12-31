@@ -89,7 +89,7 @@ const Sprites = (() => {
     }
   }
   function palmFrame(k) {
-    const s = [-1, 0, 1, 0][k];
+    const s = [-1, 0, 1, 2][k];                            // 2: in a gust
     const c = mk(40, 44), g = c.getContext('2d');
     ellipse(g, SHADOW, 20, 42, 9, 2);
     let tx = 20, ty = 14;
@@ -139,7 +139,7 @@ const Sprites = (() => {
   ];
 
   function treeFrame(variant, k) {
-    const s = [-1, 0, 1, 0][k];
+    const s = [-1, 0, 1, 2][k];
     const c = mk(26, 32), g = c.getContext('2d');
     ellipse(g, SHADOW, 13, 30, 7, 2);
 

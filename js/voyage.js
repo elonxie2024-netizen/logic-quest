@@ -115,7 +115,7 @@ const Voyage = (() => {
     g.fillStyle = '#e8f6ff'; g.fillRect(160 - w - 2, HZ - 2 + Math.max(2, i(7 * s)), w * 2 + 4, 1);
     for (const [px, ps] of [[-108, 1.1], [-74, 0.9], [70, 0.9], [92, 1.1], [114, 1]]) {
       const pw = i(40 * s * ps), ph = i(44 * s * ps);
-      g.drawImage(spr.palm[Math.floor(clock * 2 + ps * 7) % 4], i(160 + px * s - pw / 2), HZ + 1 - ph, pw, ph);
+      g.drawImage(spr.palm[[0, 1, 2, 1][Math.floor(clock * 2 + ps * 7) % 4]], i(160 + px * s - pw / 2), HZ + 1 - ph, pw, ph);
     }
     const xs = Math.max(5, i(30 * s));
     g.drawImage(spr.x, 0, 0, spr.x.width, spr.x.height, i(160 - xs / 2 + 22 * s), HZ + i(4 * s) - xs, xs, xs);
