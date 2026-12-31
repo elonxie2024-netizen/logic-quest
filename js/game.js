@@ -442,7 +442,7 @@ const Game = (() => {
     list.push(...Reactions.things(), ...Bag.things());
     if (World.things) list.push(...World.things(t));
     list.sort((a, b) => a.y - b.y);
-    const sway = (o, speed) => { const k = Reactions.frame(o); return k === null ? Math.floor(t * speed + o.phase) % 4 : k; };   // the wind, or you shaking it
+    const sway = (o, speed) => { const k = Reactions.frame(o); return k === null ? Fx.lean(o.x, o.y, t, speed) + 1 : k; };   // the wind, or you shaking it
     for (const o of list) {
       let img, fx, fy;
       if (o.draw) { o.draw(g, Math.round(o.x) - cx, Math.round(o.y) - cy, t); continue; }
