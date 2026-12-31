@@ -17,6 +17,7 @@ const Voyage = (() => {
     return { x, shoreY: y - 1, y: y + 14 };
   }
 
+  const NEAR = 5;               // the row of the boat's picture where its near side starts
   function boatSprite() {
     const c = document.createElement('canvas');
     c.width = 44; c.height = 18;
@@ -50,8 +51,11 @@ const Voyage = (() => {
     }
     g.fillStyle = 'rgba(16,40,90,0.35)';
     g.fillRect(sx - 18, sy + 1, 36, 1); g.fillRect(sx - 15, sy + 2, 30, 1); g.fillRect(sx - 9, sy + 3, 17, 1);
-    if (boat.rider) g.drawImage(sprites.player[0][0], 0, 0, 16, 15, sx - 8, sy - 22 + bob, 16, 15);
     g.drawImage(boatImg, sx - 22, sy - 14 + bob);
+    if (boat.rider) {                                                  // you sit in it: over the far side and the inside, with only the near side in front of you
+      g.drawImage(sprites.player[0][0], 0, 0, 16, 16, sx - 8, sy - 21 + bob, 16, 16);
+      g.drawImage(boatImg, 0, NEAR, 44, 18 - NEAR, sx - 22, sy - 14 + NEAR + bob, 44, 18 - NEAR);
+    }
     g.fillStyle = 'rgba(232,246,255,0.8)';
     g.fillRect(sx - 15 + (Math.floor(t * 2) % 2), sy + 1, 9, 1); g.fillRect(sx + 6 - (Math.floor(t * 2) % 2), sy + 1, 8, 1);
   }
