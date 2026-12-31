@@ -423,7 +423,7 @@ const Bag = (() => {
   // How fast you tap decides which way the coconut goes: from UP taps a second it rises, between HOLD and UP it stays
   // where it is, slower than that it sinks. CURLS times to the top and you're done.
   const CURLS = 10, HOLD = 4.75, UP = 6.6;
-  let L = null;                                             // { a: how far up, 0-1; n: curls done; down: on the way back; taps; clock; over }
+  let L = null;                                             // { a: how far up, 0-1; n: curls done; down: on the way back; taps; clock; over; low: sinking, 0-1 }
   let lastTap = -1e9;
   function tap() { if (L && !L.over && !Options.isOpen()) { L.taps.push(L.clock); if (!L.down) Sound.move(); } }
   // taps a second over the last second, dropping as soon as you stop
@@ -438,11 +438,12 @@ const Bag = (() => {
       finalState: tidy,
       run: function* (D) {
         yield D.fade(1, 0.25);
-        L = { a: 0, n: 0, down: false, taps: [], clock: 0, over: 0 };
+        L = { a: 0, n: 0, down: false, taps: [], clock: 0, over: 0, low: 0 };
         yield D.overlay(drawLift);
         yield D.fade(0, 0.25);
         yield { update(dt) {
           L.clock += dt;
+          const was = L.a;
           const r = rate();
           if (L.over) { L.over += dt; return L.over > 2; }
           if (L.down) { L.a = Math.max(0, L.a - 1.7 * dt); if (L.a <= 0) L.down = false; }
@@ -451,6 +452,7 @@ const Bag = (() => {
             L.a = Math.max(0, L.a);
             if (L.a >= 1) { L.a = 1; L.n++; if (L.n >= CURLS) { L.over = 0.001; Sound.gold(); } else { L.down = true; Sound.select(); } }
           }
+          L.low = Math.max(0, Math.min(1, L.low + (L.a < was ? 7 : -7) * dt));   // on the way down the muscles let go a little
           return false;
         } };
         yield D.fade(1, 0.25);
@@ -471,6 +473,53 @@ const Bag = (() => {
       }
     }
   }
+  // Your bent arm, on a grid of 2-pixel squares, from the shoulder S to the elbow E to the hand H. Everything about the
+  // muscles comes from how far the elbow is bent (in 8 steps): the biceps gets shorter and taller and moves up the arm,
+  // keeping its size; the triceps underneath goes from long and firm to slack; the forearm fills out next to the elbow.
+  const STAGES = 8, BENT = 1.4;                             // BENT: the angle at the top of a curl
+  const SKIN = '#f5c9a0', LIT = '#ffe0c2', SHADE = '#d99f74', EDGE = '#2a1708';
+  const hump = (s, mid, half) => { const d = (s - mid) / half; return Math.abs(d) < 1 ? (1 - d * d) * (1 - d * d * 0.35) : 0; };
+  function muscles(S, E, H, low, extra) {
+    const bend = Math.atan2(E[1] - S[1], E[0] - S[0]) - Math.atan2(H[1] - E[1], H[0] - E[0]);
+    const k = Math.round(Math.max(0, Math.min(1, bend / BENT)) * (1 - 0.16 * low) * STAGES) / STAGES;
+    const tall = 4.6 + 10.7 * k, half = 6.2 / (tall + 9.5);   // taller means shorter, so there's always as much of it; half: half its length, as a share of the upper arm
+    return { bend, k, half, mid: 0.66 - 0.1 * k, tall: tall + extra };
+  }
+  function arm(g, S, E, H, low, extra) {
+    const m = muscles(S, E, H, low, extra), k = m.k, late = Math.max(0, k - 0.5) * 2;
+    const ux = E[0] - S[0], uy = E[1] - S[1], ul = Math.hypot(ux, uy), fx = H[0] - E[0], fy = H[1] - E[1], fl = Math.hypot(fx, fy);
+    const top = (s) => 18 - s * (6 + 2 * k) + m.tall * hump(s, m.mid, m.half);
+    const under = (s) => 18 - s * 6.5 + (2 + 3 * k) * hump(s, 0.5 + 0.06 * k, 0.46 - 0.12 * k);
+    const inner = (s) => 12 - s * 4 + (2 + 3.5 * late) * hump(s, 0.27, 0.36);
+    const outer = (s) => 12 - s * 4 + (2.5 + 1.5 * late) * hump(s, 0.25, 0.4);
+    const x0 = 40, y0 = 20, W = 100, h = 76, cells = new Uint8Array(W * h);
+    for (let j = 1; j < h - 1; j++) for (let i = 1; i < W - 1; i++) {
+      const x = x0 + i * 2 + 1, y = y0 + j * 2 + 1; let c = 0;
+      const ax = x - S[0], ay = y - S[1], s = (ax * ux + ay * uy) / ul / ul, d = (ay * ux - ax * uy) / ul;     // d: below the bone
+      if (s >= 0 && s <= 1 && (d < 0 ? -d <= top(s) : d <= under(s))) {
+        c = 1;
+        if (d < 0 && -d > top(s) - 9 - k * 2 && -d < top(s) - 3 && s < m.mid + m.half * 0.55) c = 2;
+        const q = (s - m.mid) / m.half, line = 1 - k * 3 + q * q * 9;      // the lower edge of the biceps, once it stands out
+        if (k > 0.3 && q > -0.6 && q < 0.95 && Math.abs(-d - line) < 1.1) c = 3;
+        if (d > under(s) - 3) c = 3;
+      }
+      const bx = x - E[0], by = y - E[1], u = (bx * fx + by * fy) / fl / fl, e = (by * fx - bx * fy) / fl;
+      const r = Math.hypot(bx, by);
+      if (r <= 12 && !c) c = by > 7 ? 3 : 1;
+      if (u >= 0 && u <= 1 && (e < 0 ? -e <= inner(u) : e <= outer(u))) {
+        if (c !== 3 || u > 0.15) c = e > outer(u) - 3 ? 3 : e < 0 && -e > inner(u) - 8 && -e < inner(u) - 2 && u > 0.16 ? 2 : 1;
+      }
+      const hr = Math.hypot(x - H[0], y - H[1]); if (hr <= 9 && !c) c = 1;
+      cells[j * W + i] = c;
+    }
+    const COL = [null, SKIN, LIT, SHADE, EDGE];
+    for (let j = 1; j < h - 1; j++) for (let i = 1; i < W - 1; i++) { const n = j * W + i; if (!cells[n] && [n - 1, n + 1, n - W, n + W].some((o) => cells[o] > 0 && cells[o] < 4)) cells[n] = 4; }
+    for (let j = 0; j < h; j++) for (let i = 0; i < W;) {
+      const c = cells[j * W + i]; let w = 1; while (i + w < W && cells[j * W + i + w] === c) w++;
+      if (c) { g.fillStyle = COL[c]; g.fillRect(x0 + i * 2, y0 + j * 2, w * 2, 2); }
+      i += w;
+    }
+  }
   function drawLift(g, t) {
     if (!L) return;
     g.fillStyle = '#8fd3f7'; g.fillRect(0, 0, 320, 70);
@@ -485,8 +534,10 @@ const Bag = (() => {
     const r = L.over ? 0 : rate(), strain = !L.down && !L.over && r > 3 ? Math.sin(L.clock * 55) * 0.8 : 0;
     const a = (50 - L.a * 116) * Math.PI / 180, ex = 142, ey = 108 + strain, hx = ex + Math.cos(a) * 66, hy = ey + Math.sin(a) * 66 * (a > 0 ? 0.72 : 1);
     const nut = Content.sprite(F().bitten ? 'bitten' : 'coconut');
-    limb(g, [[62, 90, 21, 104, 93 - L.a * 5, 19 + L.a * 7], [104, 93 - L.a * 5, 19 + L.a * 7, ex, ey, 14]], '#f5c9a0', '#ffe0c2');
-    limb(g, [[ex, ey, 14, hx, hy, 9]], '#f5c9a0', '#ffe0c2');
+    // hanging nearly straight the elbow drops into line; working hard, or worn out by the last few, the muscle trembles by one square
+    const slack = Math.max(0, 1 - L.a / 0.4), tired = L.n >= CURLS - 3 && !L.over;
+    const shake = (r > UP && !L.down && !L.over && Math.floor(L.clock * 16) % 2) || (tired && Math.floor(L.clock * 9) % 2) ? 1.6 : 0;
+    arm(g, [56, 91], [ex - 6 * slack, ey + 12 * slack].map((v) => Math.round(v / 2) * 2), [hx, hy], L.low, shake);
     limb(g, [[8, 90, 34, 58, 90, 26]], '#3aa0e8', '#7cc4f5');
     g.drawImage(nut, Math.round(hx - 27), Math.round(hy - 40), 56, 52);
     limb(g, [[hx - 9, hy + 5, 5, hx + 11, hy + 5, 5]], '#f5c9a0', '#ffe0c2');
@@ -580,6 +631,6 @@ const Bag = (() => {
     name: (id) => (id === 'coconut' && F().bitten ? 'Coconut with teeth marks' : Content.items[id].name),
     sprite: (id) => Content.sprite(id === 'coconut' && F().bitten ? 'bitten' : id),
     reset() { m = mind = null; clear(); L = null; },
-    _test: { menu: () => m, mind: () => mind, weights: () => L, setLuck(f) { luck = f; }, throwNut, throwStar, bonk, lift, rate },
+    _test: { menu: () => m, mind: () => mind, weights: () => L, muscles, setLuck(f) { luck = f; }, throwNut, throwStar, bonk, lift, rate },
   };
 })();
