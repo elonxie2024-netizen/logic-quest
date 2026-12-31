@@ -108,8 +108,10 @@ const World = (() => {
             if (t < 0) c = sand();
             else if (t < 1) c = bay < t ? grassEdge : sand();
             else {
-              const n2 = vnoise(x, y, 18, 5), n3 = vnoise(x, y, 26, 9);
-              c = n2 > 0.62 ? gPatch : n3 < 0.3 ? gDark : gBase;
+              // the darker patches: bent a little so they don't run in straight strips, with a broken edge
+              const wx = x + (vnoise(x, y, 22, 31) - 0.5) * 34, wy = y + (vnoise(x, y, 22, 32) - 0.5) * 34, soft = (bay - 0.5) * 0.05;
+              const n2 = vnoise(wx, wy, 18, 5), n3 = vnoise(wx, wy, 26, 9);
+              c = n2 + soft > 0.62 ? gPatch : n3 + soft < 0.3 ? gDark : gBase;
               if (h < 0.05) c = gSpeck; else if (h > 0.965) c = gLight;
             }
           }

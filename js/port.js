@@ -54,7 +54,7 @@ const Port = (() => {
       const n = hash(x, y, 7); R(x, y, 13, 7, n < 0.16 ? '#d9b27c' : n > 0.86 ? '#ecca98' : '#e2bd88'); R(x, y, 13, 1, '#d2a873'); R(x, y, 1, 7, '#d2a873'); if (n > 0.4) R(x + 2, y + 1, 6, 1, '#f0d3a2'); if (n > 0.7) R(x + 5, y + 4, 3, 1, '#cda06a');
     }
     for (let y = BASE; y < QUAY; y++) for (let x = 0; x < W; x++) { const n = vnoise(x, y * 1.6, 30, 12) - Math.max(0, 1 - Math.hypot((x - 318) / 62, (y - 141) / 40)) * 1.5; if (n > 0.66 && (n - 0.66) * 6 > BAY[(y & 3) * 4 + (x & 3)] / 16) R(x, y, 1, 1, '#efce96'); }
-    R(0, BASE, W, 3, '#b98a60'); R(0, BASE + 3, W, 1, '#cfa06e');                   // the shade under the walls
+    R(0, BASE, W, 3, '#b98a60'); R(0, BASE + 3, W, 1, '#cfa06e'); for (let x = 0; x < W; x += 2) R(x, BASE + 4, 1, 1, '#cfa06e');                   // the shade under the walls
     // the low wall along the inlet
     R(INLET.x0 - 4, 107, INLET.x1 - INLET.x0 + 8, 12, INK); R(INLET.x0 - 4, 108, INLET.x1 - INLET.x0 + 8, 4, '#f0d4a4'); R(INLET.x0 - 4, 112, INLET.x1 - INLET.x0 + 8, 6, '#b8744e');
     for (let x = INLET.x0 - 4; x < INLET.x1 + 4; x += 10) { R(x, 112, 1, 6, '#8a5038'); R(x + 3, 114, 4, 1, '#d08c60'); }
