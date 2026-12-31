@@ -115,7 +115,9 @@ const World = (() => {
           }
           put(i, c);
         } else {
-          const idx = Math.max(0, Math.min(5, Math.floor(dLand[i] / 11 + (bay - 0.5) * 0.9)));
+          // the depth lines wander a little, so they aren't an exact copy of the coast
+          const drift = (vnoise(x, y, 34, 14) - 0.5) * 0.9 * Math.min(1, dLand[i] / 14);
+          const idx = Math.max(0, Math.min(5, Math.floor(dLand[i] / 11 + drift + (bay - 0.5) * 0.9)));
           put(i, waterCols[idx]);
         }
       }
@@ -239,9 +241,9 @@ const World = (() => {
       c.width = W; c.height = H;
       const g = c.getContext('2d');
       for (const i of coast) {
-        const x = i % W, y = (i / W) | 0, dl = dLand[i], bay = B(x, y);
-        if (Math.abs(dl - ring) < 1.1 && bay < 0.8) g.fillStyle = '#e8f6ff';
-        else if (Math.abs(dl - (ring + 1.8)) < 0.8 && bay < 0.45) g.fillStyle = '#bfe3ff';
+        const x = i % W, y = (i / W) | 0, dl = dLand[i], n = vnoise(x, y, 7, 61);
+        if (Math.abs(dl - ring) < (n < 0.24 ? 0.5 : 1.05)) g.fillStyle = '#e8f6ff';         // the edge of the wave: one line, thinner here and there
+        else if (n > 0.52 && Math.abs(dl - (ring + 1.9)) < 0.7) g.fillStyle = '#bfe3ff';      // what it leaves behind it, in patches
         else continue;
         g.fillRect(x, y, 1, 1);
       }

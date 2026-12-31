@@ -49,7 +49,7 @@ const Voyage = (() => {
       }
     }
     g.fillStyle = 'rgba(16,40,90,0.35)';
-    g.fillRect(sx - 18, sy + 1, 36, 2);
+    g.fillRect(sx - 18, sy + 1, 36, 1); g.fillRect(sx - 15, sy + 2, 30, 1); g.fillRect(sx - 9, sy + 3, 17, 1);
     if (boat.rider) g.drawImage(sprites.player[0][0], 0, 0, 16, 15, sx - 8, sy - 22 + bob, 16, 15);
     g.drawImage(boatImg, sx - 22, sy - 14 + bob);
     g.fillStyle = 'rgba(232,246,255,0.8)';
@@ -89,7 +89,7 @@ const Voyage = (() => {
     g.restore();
   }
 
-  let ride = 0, clock = 0, ending = 0, dark = 0;      // ride: 0..1 out into the fog; ending: 0..1 the fog closing over the boat; dark: then black
+  let seams = null, ride = 0, clock = 0, ending = 0, dark = 0;      // ride: 0..1 out into the fog; ending: 0..1 the fog closing over the boat; dark: then black
   function drawRide(g) {
     g.imageSmoothingEnabled = false;
     const HZ = 62, s = 1 - 0.78 * Math.pow(ride, 0.7), i = Math.round;
@@ -97,6 +97,8 @@ const Voyage = (() => {
     g.fillStyle = '#b5e5fb'; g.fillRect(0, HZ - 18, 320, 18);
     const sea = ['#5cc8f2', '#46b2ea', '#3a9ae0', '#2f86d6', '#2a70c8'];
     [0, 8, 24, 50, 84].forEach((y, n) => { g.fillStyle = sea[n]; g.fillRect(0, HZ + y, 320, 180 - HZ - y); });
+    if (!seams) { seams = document.createElement('canvas'); seams.width = 320; seams.height = 8; const q = seams.getContext('2d'); for (let n = 1; n < 5; n++) { q.fillStyle = sea[n]; for (let x = 0; x < 320; x++) { if (x % 4 === (n & 1) * 2) q.fillRect(x, n * 2 - 2, 1, 1); if (x % 2 === (n & 1)) q.fillRect(x, n * 2 - 1, 1, 1); } } }
+    [8, 24, 50, 84].forEach((y, n) => g.drawImage(seams, 0, n * 2, 320, 2, 0, HZ + y - 2, 320, 2));     // one blue running into the next
     g.fillStyle = 'rgba(214,240,255,0.7)';
     for (let r = 0; r < 14; r++) {                                    // ripples sliding away behind the boat
       const f = ((r / 14) + 1 - (clock * 0.09) % 1) % 1, y = HZ + 3 + f * f * 112;

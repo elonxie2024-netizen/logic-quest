@@ -29,7 +29,7 @@ const Port = (() => {
   const T = () => World.tools;
 
   // ---- the ground ----
-  function paintGround(land, dLand) {
+  function paintGround(land, dLand, dQuay) {
     ground = mk(W, H);
     const g = ground.getContext('2d'), { vnoise, hash } = T();
     const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
@@ -38,7 +38,7 @@ const Port = (() => {
     const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x += 2) {
       if (land[y * W + x] && land[y * W + x + 1]) continue;
-      const d = dLand[y * W + x] / 13 + (BAY[(y & 3) * 4 + ((x >> 1) & 3)] / 16 - 0.5) * 0.9;
+      const i = y * W + x, d = Math.min(dQuay[i], dLand[i] + 9 + 5 * vnoise(x, y, 20, 15)) / 13 + (y > SEA ? (vnoise(x, y, 36, 14) - 0.5) * 0.7 * Math.min(1, dLand[i] / 14) : 0) + (BAY[(y & 3) * 4 + ((x >> 1) & 3)] / 16 - 0.5) * 0.9;
       R(x, y, 2, 1, SEAS[Math.max(0, Math.min(4, Math.floor(d)))]);
     }
     // sand behind the houses, then red rock
@@ -68,6 +68,7 @@ const Port = (() => {
     R(0, SEA, W, 3, 'rgba(24,60,110,0.35)');
     // red rock closes both ends of the street
     side(g, 0, 11, 1); side(g, 629, 640, -1);
+    for (const [a, w] of [[0, 14], [630, 10]]) { R(a, 200, w, 1, INK); R(a, 201, w, 2, 'rgba(24,60,110,0.35)'); }     // where it goes into the water
     pier(g);
   }
 
@@ -283,7 +284,7 @@ const Port = (() => {
   let pics = null;
   function drawSmall(g, p, x, y, t, i) {
     const bob = Math.round(Math.sin(t * 1.5 + i * 2) * 0.8);
-    g.fillStyle = 'rgba(16,40,90,0.35)'; g.fillRect(x - 19, y - 1, 38, 3); g.drawImage(p.c, x - p.ax, y - p.ay + bob);
+    g.fillStyle = 'rgba(16,40,90,0.35)'; g.fillRect(x - 19, y - 1, 38, 2); g.fillRect(x - 16, y + 1, 32, 1); g.fillRect(x - 11, y + 2, 21, 1); g.drawImage(p.c, x - p.ax, y - p.ay + bob);
     g.fillStyle = 'rgba(232,246,255,0.8)'; const o = Math.floor(t * 2 + i) % 2; g.fillRect(x - 15 + o, y + 1, 9, 1); g.fillRect(x + 6 - o, y + 1, 8, 1);
   }
   let rowers = null;
@@ -346,12 +347,16 @@ const Port = (() => {
     }
     const inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H, dW = T().chamfer(land, 0, [W, H]), dL = T().chamfer(land, 1, [W, H]);
     for (let y = QUAY + 2; y < SEA; y++) for (let x = 0; x < W; x++) if (!land[y * W + x]) dL[y * W + x] = 0;
-    paintGround(land, dL);
+    // how far from the street, not counting the pier: the sea is hardly shallower under that
+    const quay = land.slice(); for (let y = QUAY + 2; y < H; y++) for (let x = PIER.x0; x < PIER.x1; x++) quay[y * W + x] = 0;
+    paintGround(land, dL, T().chamfer(quay, 1, [W, H]));
     const objs = objects();
     const foam = [0, 1, 2, 1].map((k) => {                              // the water moving along the wall and round the pier
       const c = mk(W, H), g = c.getContext('2d'); g.fillStyle = 'rgba(232,246,255,0.8)';
-      for (let x = 0; x < W; x += 5) if ((x * 7 + k * 3) % 11 < 6 && !onPier(x, SEA + 1)) g.fillRect(x + k, SEA + (x % 3 === 0 ? 1 : 0) + (k === 2 ? 1 : 0), 4, 1);
-      for (let y = SEA + 2; y < PIER.y1; y += 6) { g.fillRect(PIER.x0 - 4 - k, y + k, 3, 1); g.fillRect(PIER.x1 + 2 + k, y + 2, 3, 1); }
+      const { hash } = T();
+      for (let x = 12, i = 0; x < W - 14; i++) { const w = 3 + Math.floor(hash(i, 1, 90) * 5); if (hash(i, 2, 90) < 0.68 && !onPier(x, SEA + 1) && !onPier(x + w + 2, SEA + 1)) g.fillRect(x + k, SEA + (hash(i, 3, 90) < 0.4 ? 1 : 0) + (k === 2 ? 1 : 0), w, 1); x += w + 1 + Math.floor(hash(i, 4, 90) * 3); }
+      for (let y = SEA + 3, i = 0; y < PIER.y1 - 2; y += 5, i++) { if (hash(i, 5, 90) < 0.62) g.fillRect(PIER.x0 - 4 - k, y + (k >> 1), 2 + (i % 2), 1); if (hash(i, 6, 90) < 0.62) g.fillRect(PIER.x1 + 2 + k, y + 2, 2 + (i % 2), 1); }
+      g.fillRect(k, 202, 5, 1); g.fillRect(8 + k, 201, 4, 1); g.fillRect(W - 11 + k, 201, 4, 1); g.fillRect(W - 6 + k, 202, 4, 1);
       for (let x = PIER.x0 - 2; x < PIER.x1; x += 6) g.fillRect(x + k, PIER.y1 + 7, 4, 1);
       return c;
     });

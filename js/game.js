@@ -377,17 +377,18 @@ const Game = (() => {
   }
 
   function drawWaterDashes(g, t, cx, cy) {
-    const r0 = Math.floor(cy / 7) - 1, r1 = Math.ceil((cy + VH) / 7);
+    const r0 = Math.floor(cy / 7) - 1, r1 = Math.ceil((cy + VH) / 7), span = World.W + 30, gap = span / 14;
     g.fillStyle = 'rgba(190,232,255,0.5)';
     for (let r = r0; r <= r1; r++) {
       const y = r * 7 + ((r * 3) % 5);
       if (y < cy || y >= cy + VH) continue;
+      const speed = 3 + ((r * 5 + 8) % 4) * 1.5;                       // a whole row drifts together, so its dashes never run into each other
       for (let k = 0; k < 14; k++) {
-        const speed = 3 + ((r * 5 + k) % 4) * 2;
-        const x = Math.floor(((k * 47 + r * 31 + t * speed) % (World.W + 30)) - 15);
+        const h = World.tools.hash(k, r, 83), w = 4 + ((k + r + 3) % 3) * 2;
+        const x = Math.floor((k * gap + h * (gap - 12) + r * 31 + 620 + t * speed) % span) - 15;
         if (x < cx - 8 || x > cx + VW) continue;
-        if (!World.isWater(x, y) || World.distToLand(x, y) < 10) continue;
-        g.fillRect(x - cx, y - cy, 4 + ((k + r) % 3) * 2, 1);
+        if (!World.isWater(x, y) || World.distToLand(x, y) < 10 || World.distToLand(x + w, y) < 10) continue;
+        g.fillRect(x - cx, y - cy, w, 1);
       }
     }
   }
