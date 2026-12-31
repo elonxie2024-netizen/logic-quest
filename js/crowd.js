@@ -229,7 +229,7 @@ const Crowd = (() => {
       out.push({ x: o.x, y: o.y, draw(g, x, y) {
         const big = o.rod && now && now.n === 411, stood = big || (o.rod && (dir === 1 || dir === 3));       // "this big", or looking away from the water: the rod stands by itself meanwhile
         const sway = o.broom && you < 0 ? Math.round(Math.sin(clock * 3.4) * 3) : 0;
-        Folk.draw(g, o.who, x, y - (busy ? up : 0), dir, f, big ? 'wide' : stood ? 'none' : busy ? 'hold' : o.pose || 'talk');
+        Folk.draw(g, o.who, x, y - (busy ? up : 0), dir, f, big ? 'wide' : stood ? 'none' : busy ? 'hold' : o.pose || 'talk', Fx.blink(i * 2 + (k === 'a' ? 0 : 1), clock));
         const R = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(x + a, y + b, w, h); };
         if (o.broom && you >= 0) { const s = dir === 1 ? -9 : 7; R(s - 1, -19, 3, 18, Folk.INK); R(s, -18, 1, 17, '#c08848'); R(s - 3, -2, 8, 4, Folk.INK); R(s - 2, -1, 6, 2, '#e8c56e'); }      // held still at his side
         else if (o.broom) { for (let q = 0; q < 17; q++) { const a = 5 + Math.round((sway + 4) * q / 17); R(a - 1, -17 + q, 3, 1, Folk.INK); } for (let q = 0; q < 17; q++) R(5 + Math.round((sway + 4) * q / 17), -17 + q, 1, 1, '#c08848'); R(5 + sway, -1, 8, 4, Folk.INK); R(6 + sway, 0, 6, 2, '#e8c56e'); }
@@ -242,7 +242,7 @@ const Crowd = (() => {
       if (f.y < 128) for (const [i, d] of Port.DOORS.entries()) if (Math.abs(d.x - f.x) < 3 && !(f.inside && f.wait > 0.4)) open.add(i);
       if (f.inside) continue;
       const you = !f.busy && !f.moving ? facing(f) : -1, dir = you < 0 ? f.dir : you, shake = talking && talking.o === f && talking.n === 462 && talking.part ? Math.floor(clock * 22) % 2 : 0;      // 462: it is heavy
-      out.push({ x: f.x, y: f.y, draw(g, x, y) { if (f.y < 125) g.globalAlpha = Math.max(0, Math.min(1, (f.y - 119) / 6)); Folk.draw(g, f.who, x + shake, y, dir, f.frame, f.pose); g.globalAlpha = 1; } });
+      out.push({ x: f.x, y: f.y, draw(g, x, y) { if (f.y < 125) g.globalAlpha = Math.max(0, Math.min(1, (f.y - 119) / 6)); Folk.draw(g, f.who, x + shake, y, dir, f.frame, f.pose, Fx.blink(f.k + 20, clock)); g.globalAlpha = 1; } });
     }
     for (const i of open) out.push({ x: Port.DOORS[i].x, y: 118.2, draw(g, x, y) { g.fillStyle = '#2a1216'; g.fillRect(x - 6, y - 20, 12, 20); g.fillStyle = Port.DOORS[i].paint; g.fillRect(x - 6, y - 20, 2, 20); g.fillRect(x + 4, y - 20, 2, 20); } });
     return out;

@@ -13,7 +13,7 @@ const Game = (() => {
   const p = { x: 0, y: 0, dir: 3, frame: 0, walk: 0, moving: false, pose: null };
   const actors = {}; // other characters in the world, e.g. X: { x, y, dir, moving, t, frame }
   const cam = { x: 0, y: 0 };
-  let dust = [], prints = [], dustSide = 1, lastFrame = 0;
+  let dust = [], prints = [], dustSide = 1, lastFrame = 0, idle = 0;      // idle: seconds you've been standing
   const progress = { solved: {}, entries: [], items: [], money: 0, best: {}, notes: {}, seen: {}, nut: null }; // what you've solved, the scroll's pages (by id) and your items (by id)
   const flags = { scroll: false, menuUnlocked: false, introDone: false, boatShown: false, foe: 0, fought: false, starBack: false, bitten: false, landed: false }; // landed: you have been to the mainland, so later trips are short. fought: a fight with Puff has begun at least once. boatShown: X has brought his boat in. menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
   let nearSpot = null, nearX = null, nearBoat = false, nearFoe = false, nearNut = false, wantLook = false, auto = false; // auto: a scene is walking the player
@@ -356,6 +356,8 @@ const Game = (() => {
       p.frame = 0;
     }
 
+    idle = p.moving || still ? 0 : idle + dt;
+
     // footsteps: dust, prints, sound on each step
     if (p.moving && p.frame !== lastFrame && (p.frame === 1 || p.frame === 3)) {
       const surface = World.surfaceAt(p.x, p.y);
@@ -451,12 +453,13 @@ const Game = (() => {
           g.drawImage(spr.playerShadow, Math.round(p.x) - 8 - cx, Math.round(p.y) - 3 - cy);
           if (!p.pose && (Bag.drawPlayer(g, spr.player, Math.round(p.x) - 8 - cx, Math.round(p.y) - 18 - cy) || Reactions.drawPlayer(g, spr.player, Math.round(p.x) - 8 - cx, Math.round(p.y) - 18 - cy))) continue;
           if (p.pose === 'sit') { img = spr.sit; fx = 8; fy = 18; }
+          else if (!p.moving && !p.pose) { img = spr.idle[p.dir][(idle > 1.4 && (idle - 1.4) % 2.4 < 1.1 ? 1 : 0) + (Fx.blink(1, t) ? 2 : 0)]; fx = 8; fy = 18; }      // standing: a slow breath, now and then a blink
           else { img = spr.player[p.dir][p.frame]; fx = 8; fy = 18; }
         }
       } else if (o.type === 'actor') {
         const a = actors[o.id];
         g.drawImage(spr.xShadow, Math.round(a.x) - 8 - cx, Math.round(a.y) - 4 - cy);
-        img = spr.x; fx = 10; fy = 19 + (a.frame ? 1 : 0); // X bobs as it walks
+        img = Fx.blink(9, t) ? spr.xShut : spr.x; fx = 10; fy = 19 + (a.frame ? 1 : 0); // X bobs as it walks
       } else if (o.type === 'pool') {
         Problems.drawObject(g, o, Math.round(o.x) - cx, Math.round(o.y) - cy);
         continue;

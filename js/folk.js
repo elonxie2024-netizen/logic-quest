@@ -1,26 +1,28 @@
 // Folk: ordinary people, drawn from a description of what they look like. They're as tall as you are and walk the same way.
 //  - Folk.make({ skin, hair, shirt, trim, pants, hat, robe, apron, beard, long, big, small, load, jar }) gives a person
 //  - Folk.draw(g, who, x, y, dir, frame, pose): feet at (x, y). dir 0 down, 1 left, 2 right, 3 up; frame 0-3; every picture is
-//    painted once. pose: 'none', 'carry' (something over the head), 'sack', 'basket', 'talk' (one hand up), 'hold' (arms forward), 'wide' (arms out to both sides, seen from the front)
+//    painted once. shut: eyes closed. pose: 'none', 'carry' (something over the head), 'sack', 'basket', 'talk' (one hand up), 'hold' (arms forward), 'wide' (arms out to both sides, seen from the front)
 const Folk = (() => {
   const INK = '#33181c', W = 26, H = 40, OX = 5, OY = 18;
   const SKIN = ['#f4c79a', '#d99a68', '#a86a42', '#7a4a30', '#eab58a'], HAIR = ['#2a1a18', '#5a3420', '#8a5a2a', '#c9c2b8', '#a8432a'];
   const CLOTH = ['#c8433a', '#2f8f9d', '#e0a030', '#3a6fb0', '#7a4a86', '#f3ead6', '#d9703a', '#5a6a80', '#d46a8a', '#4f8a5a'];
   const mix = (a, b, k) => { const n = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), p = n(a), q = n(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
 
-  function paint(o, dir, f, pose) {
+  function paint(o, dir, f, pose, shut) {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'); g.translate(OX, OY);
-    const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    let dy = 0;                                            // from the hips up: a pixel lower when a foot comes down
+    const dip = f % 2 && pose !== 'talk' && pose !== 'wide' ? 1 : 0;
+    const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y + dy, w, h); };
     const k = o.small ? 3 : 0, b = o.big ? 1 : 0, dk = mix(o.shirt, INK, 0.28), front = dir === 0 || dir === 3;
     const liftL = f === 1 ? 1 : 0, liftR = f === 3 ? 1 : 0, sw = f === 1 ? -1 : f === 3 ? 1 : 0, shoe = '#3a2622';
     const up = pose === 'carry', wide = pose === 'wide', fwd = pose === 'hold', wave = pose === 'talk' && f % 2 === 1;
     if (front) {
       if (o.robe) {
-        R(5, 16 - liftL, 2, 2, shoe); R(9, 16 - liftR, 2, 2, shoe);
+        R(5, 16 - liftL, 2, 2, shoe); R(9, 16 - liftR, 2, 2, shoe); dy = dip;
         R(4 - b, 9 + k, 8 + b * 2, 7 - k, o.shirt); R(3 - b, 15, 10 + b * 2, 1, o.trim); R(10 + b, 9 + k, 2, 6 - k, dk); R(4 - b, 12 + (k >> 1), 8 + b * 2, 1, o.trim);
       } else {
-        R(5, 14, 3, 3 - liftL, o.pants); R(5, 16 - liftL, 3, 2, shoe); R(8, 14, 3, 3 - liftR, o.pants); R(8, 16 - liftR, 3, 2, shoe);
+        R(5, 14, 3, 3 - liftL, o.pants); R(5, 16 - liftL, 3, 2, shoe); R(8, 14, 3, 3 - liftR, o.pants); R(8, 16 - liftR, 3, 2, shoe); dy = dip;
         R(4 - b, 9 + k, 8 + b * 2, 5 - k, o.shirt); R(10 + b, 9 + k, 2, 5 - k, dk); R(4 - b, 13, 8 + b * 2, 1, o.trim);
       }
       if (o.apron && dir === 0) { R(5, 10 + k, 6, 6 - k, '#fff4dc'); R(5, 15, 6, 1, '#d9c4a0'); }
@@ -37,20 +39,22 @@ const Folk = (() => {
         else { R(4, 1 + k, 8, 8, o.hair); R(6, 8 + k, 4, 1, o.skin); }
         if (o.long) { R(3, 4 + k, 2, 6, o.hair); R(11, 4 + k, 2, 6, o.hair); }
       }
-      if (dir === 0) { R(6, 5 + k, 1, 2, INK); R(9, 5 + k, 1, 2, INK); if (o.beard) { R(5, 7 + k, 6, 2, o.hair); R(6, 9 + k, 4, 1, o.hair); } }
+      if (dir === 0) { if (shut) { R(6, 6 + k, 1, 1, mix(o.skin, INK, 0.5)); R(9, 6 + k, 1, 1, mix(o.skin, INK, 0.5)); } else { R(6, 5 + k, 1, 2, INK); R(9, 5 + k, 1, 2, INK); } if (o.beard) { R(5, 7 + k, 6, 2, o.hair); R(6, 9 + k, 4, 1, o.hair); } }
     } else {
       if (o.robe) {
-        R(5 + sw, 16, 3, 2, shoe); R(8 - sw, 16, 3, 2 - (sw ? 1 : 0), shoe);
+        R(5 + sw, 16, 3, 2, shoe); R(8 - sw, 16, 3, 2 - (sw ? 1 : 0), shoe); dy = dip;
         R(5 - b, 9 + k, 6 + b * 2, 7 - k, o.shirt); R(4 - b, 15, 8 + b * 2, 1, o.trim); R(9 + b, 9 + k, 2, 6 - k, dk); R(5 - b, 12 + (k >> 1), 6 + b * 2, 1, o.trim);
       } else {
         if (f === 0 || f === 2) { R(6, 14, 4, 3, o.pants); R(5, 16, 5, 2, shoe); }
         else { const a = f === 1; R(4, 14, 3, a ? 3 : 2, o.pants); R(3, a ? 16 : 15, 4, 2, shoe); R(9, 14, 3, a ? 2 : 3, o.pants); R(9, a ? 15 : 16, 3, 2, shoe); }
+        dy = dip;
         R(5 - b, 9 + k, 6 + b * 2, 5 - k, o.shirt); R(9 + b, 9 + k, 2, 5 - k, dk); R(5 - b, 13, 6 + b * 2, 1, o.trim);
       }
       if (o.apron) R(4 - b, 10 + k, 3, 6 - k, '#fff4dc');
       R(4, 2 + k, 7, 7, o.skin);
       if (o.hat !== 'bald') { R(4, 1 + k, 7, 3, o.hair); R(8, 3 + k, 3, 5, o.hair); if (o.long) R(8, 7 + k, 3, 4, o.hair); }
-      R(5, 5 + k, 1, 2, INK); if (o.beard) { R(4, 7 + k, 5, 2, o.hair); R(4, 9 + k, 3, 1, o.hair); }
+      if (shut) R(5, 6 + k, 1, 1, mix(o.skin, INK, 0.5)); else R(5, 5 + k, 1, 2, INK);
+      if (o.beard) { R(4, 7 + k, 5, 2, o.hair); R(4, 9 + k, 3, 1, o.hair); }
       if (up) { R(6, 3 + k, 2, 7, dk); R(6, 2 + k, 2, 2, o.skin); }
       else if (fwd || wave) { R(3, 10 + k, 5, 2, dk); R(1, 10 + k, 2, 2, o.skin); }
       else { const a = pose === 'talk' ? 0 : sw; R(6 + a, 9 + k, 3, 4 - (k >> 1), dk); R(6 + a, 13, 3, 1, o.skin); }
@@ -80,9 +84,10 @@ const Folk = (() => {
   }
 
   function make(o) { return Object.assign({ skin: SKIN[0], hair: HAIR[0], shirt: CLOTH[0], trim: CLOTH[2], pants: '#4a3a50', hat: 'none', pics: {} }, o); }
-  function draw(g, who, x, y, dir, frame, pose) {
-    const key = (dir * 4 + frame) + (pose || 'none');
-    const img = who.pics[key] || (who.pics[key] = paint(who, dir, frame, pose || 'none'));
+  function draw(g, who, x, y, dir, frame, pose, shut) {
+    shut = !!shut && dir !== 3;
+    const key = (dir * 4 + frame) + (pose || 'none') + (shut ? '-' : '');
+    const img = who.pics[key] || (who.pics[key] = paint(who, dir, frame, pose || 'none', shut));
     g.fillStyle = 'rgba(70,35,25,0.26)'; g.fillRect(x - 6, y - 1, 12, 2); g.fillRect(x - 5, y - 2, 10, 4);
     g.drawImage(img, dir === 2 ? x - (W - OX - 8) : x - OX - 8, y - OY - 18);
   }

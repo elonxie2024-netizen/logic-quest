@@ -28,21 +28,26 @@ const Sprites = (() => {
   // ---- player: 16x20 frames, feet at (8,18). dir 0=down 1=left 2=right 3=up, frame 0..3 ----
   const P = { skin: '#f5c9a0', hair: '#6b3e1f', shirt: '#3aa0e8', shirtDk: '#2a7ac0', pants: '#4a4a7a', shoe: '#2a2a3a', eye: '#1a1a2e' };
 
-  function playerFrame(dir, f) {
+  // look: standing still, breathing out (low) or with your eyes shut
+  function playerFrame(dir, f, look = {}) {
     const c = mk(16, 20), g = c.getContext('2d');
-    const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    let dy = 0;                                           // from the hips up: a pixel lower when a foot comes down
+    const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y + dy, w, h); };
+    const eyes = (...xs) => { for (const x of xs) { if (look.shut) R(x, 6, 1, 1, '#a8714a'); else R(x, 5, 1, 2, P.eye); } };
     const liftL = f === 1 ? 1 : 0, liftR = f === 3 ? 1 : 0;
     const arm = f === 1 ? -1 : f === 3 ? 1 : 0;
     if (dir === 0 || dir === 3) {
       R(5, 14, 3, 3 - liftL, P.pants); R(5, 17 - liftL, 3, 2, P.shoe);
       R(8, 14, 3, 3 - liftR, P.pants); R(8, 17 - liftR, 3, 2, P.shoe);
+      dy = f % 2;
       R(4, 9, 8, 5, P.shirt); R(4, 13, 8, 1, P.shirtDk);
       R(2, 9 + arm, 2, 4, P.shirt); R(2, 13 + arm, 2, 1, P.skin);
       R(12, 9 - arm, 2, 4, P.shirt); R(12, 13 - arm, 2, 1, P.skin);
+      if (look.low) dy = 1;
       R(4, 2, 8, 7, P.skin);
       if (dir === 0) {
         R(4, 1, 8, 3, P.hair); R(4, 4, 1, 3, P.hair); R(11, 4, 1, 3, P.hair);
-        R(6, 5, 1, 2, P.eye); R(9, 5, 1, 2, P.eye);
+        eyes(6, 9);
       } else {
         R(4, 1, 8, 8, P.hair); R(6, 8, 4, 1, P.skin);
       }
@@ -56,11 +61,13 @@ const Sprites = (() => {
         R(4, 14, 3, 2, P.pants); R(3, 16, 4, 2, P.shoe);
         R(9, 14, 3, 3, P.pants); R(9, 17, 3, 2, P.shoe);
       }
+      dy = f % 2;
       R(5, 9, 6, 5, P.shirt); R(5, 13, 6, 1, P.shirtDk);
+      R(6 + arm, 9, 3, 4, P.shirtDk); R(6 + arm, 13, 3, 1, P.skin);
+      if (look.low) dy = 1;
       R(4, 2, 7, 7, P.skin);
       R(4, 1, 7, 3, P.hair); R(8, 3, 3, 5, P.hair);
-      R(5, 5, 1, 2, P.eye); R(3, 5, 1, 1, P.skin);
-      R(6 + arm, 9, 3, 4, P.shirtDk); R(6 + arm, 13, 3, 1, P.skin);
+      eyes(5); R(3, 5, 1, 1, P.skin);
     }
     let out = outline(c, '#1a1a2e');
     if (dir === 2) {
@@ -201,7 +208,7 @@ const Sprites = (() => {
   }
 
   // ---- X in the world: a 14x14 letter with a face (16x16 with outline), feet at (8,15) ----
-  function xSprite() {
+  function xSprite(shut) {
     const c = mk(20, 20), g = c.getContext('2d'), N = 18;
     const m = XShape.mask(N, { thick: 0.1, thin: 0.05 });
     const on = (x, y) => x >= 0 && y >= 0 && x < N && y < N && m[y * N + x];
@@ -213,7 +220,8 @@ const Sprites = (() => {
       }
     }
     g.fillStyle = '#1a1a2e';
-    g.fillRect(8, 8, 1, 2); g.fillRect(11, 8, 1, 2);          // eyes
+    if (shut) { g.fillStyle = '#a8480f'; g.fillRect(8, 9, 1, 1); g.fillRect(11, 9, 1, 1); g.fillStyle = '#1a1a2e'; }
+    else { g.fillRect(8, 8, 1, 2); g.fillRect(11, 8, 1, 2); }  // eyes
     g.fillRect(9, 11, 2, 1);                                  // mouth
     return outline(c, '#1a1a2e');
   }
@@ -244,6 +252,8 @@ const Sprites = (() => {
   function build() {
     const out = { player: [], palm: [], tree: [], playerShadow: mk(16, 5) };
     out.x = xSprite();
+    out.xShut = xSprite(true);
+    out.idle = [0, 1, 2, 3].map((d) => [0, 1, 2, 3].map((k) => playerFrame(d, 0, { low: k & 1, shut: k & 2 })));
     out.xShadow = mk(16, 5);
     ellipse(out.xShadow.getContext('2d'), SHADOW, 8, 2, 6, 2);
     out.lying = lyingSprite();
