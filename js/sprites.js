@@ -72,6 +72,15 @@ const Sprites = (() => {
   }
 
   // ---- palm: 40x44, feet (20,42) ----
+  // one leaf, from the crown (tx, ty) outwards
+  function frond(g, tx, ty, s, [vx, vy], len) {
+    for (let j = 0; j < len; j++) {
+      const px = Math.round(tx + vx * j + s * j * 0.12), py = Math.round(ty + vy * j + j * j * 0.06);
+      g.fillStyle = j % 2 ? '#5ac25a' : '#2f9e44';
+      g.fillRect(px, py, 2, 2);
+      if (j > 6) { g.fillStyle = '#1f7a35'; g.fillRect(px, py + 2, 2, 1); }
+    }
+  }
   function palmFrame(k) {
     const s = [-1, 0, 1, 0][k];
     const c = mk(40, 44), g = c.getContext('2d');
@@ -86,17 +95,32 @@ const Sprites = (() => {
       tx = x + 1; ty = y;
     }
     const fronds = [[-1, 0], [1, 0], [-0.7, -0.75], [0.7, -0.75], [-0.62, 0.5], [0.62, 0.5], [0, -1]];
-    for (const [vx, vy] of fronds) {
-      for (let j = 0; j < 11; j++) {
-        const px = Math.round(tx + vx * j + s * j * 0.12), py = Math.round(ty + vy * j + j * j * 0.06);
-        g.fillStyle = j % 2 ? '#5ac25a' : '#2f9e44';
-        g.fillRect(px, py, 2, 2);
-        if (j > 6) { g.fillStyle = '#1f7a35'; g.fillRect(px, py + 2, 2, 1); }
-      }
-    }
+    for (const f of fronds) frond(g, tx, ty, s, f, 11);
     g.fillStyle = '#5a3414';
     g.fillRect(tx - 1, ty + 2, 2, 2);
     g.fillRect(tx + 1, ty + 3, 2, 2);
+    return c;
+  }
+
+  // Looking up at a palm: twice the size, with a bunch of 4 coconuts growing between the back leaves and the front ones.
+  // Each hangs from its own stalk, lit from the left like the trunk and shaded on top by the leaves.
+  const BUNCH = [[-13, 14], [15, 14], [-4, 20], [6, 20]];
+  function palmUp() {
+    const c = mk(80, 88), g = c.getContext('2d'), X = 47, Y = 28, R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    g.imageSmoothingEnabled = false;
+    g.drawImage(palmFrame(1), 0, 0, 80, 88);
+    for (const [dx, dy] of BUNCH) for (let i = 0; i <= 12; i++) {
+      const x = Math.round(X + dx * i / 12), y = Math.round(Y + 5 + (dy - 10) * i / 12);
+      R(x, y, 2, 2, '#6e4520'); R(x + 1, y, 1, 2, '#4a2f10');
+    }
+    for (const [dx, dy] of BUNCH) for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) {
+      const d = Math.hypot(x, y);
+      if (d > 5.4) continue;
+      R(X + dx + x, Y + dy + y, 1, 1, d > 4.3 ? '#4a2f10' : y < -1 - (x < 0 ? 1 : 0) ? '#6e4520' : x + y > 3 ? '#7a4d24' : x < -1 && y < 1 ? '#c08a4a' : x > 1 || y > 2 ? '#8a5a2b' : '#9a6530');
+    }
+    g.scale(2, 2);
+    for (const f of [[-1, 0], [1, 0]]) frond(g, 23, 14, 0, f, 9);
+    for (const f of [[-0.7, 0.35], [0.7, 0.35], [0, 0.6]]) frond(g, 23, 14, 0, f, 5);
     return c;
   }
 
@@ -241,5 +265,5 @@ const Sprites = (() => {
     return out;
   }
 
-  return { build, palmFrame };
+  return { build, palmFrame, palmUp };
 })();

@@ -152,8 +152,7 @@ const Problems = (() => {
   } });
   const clearStep = () => ({ t: 0, update(dt) { this.t += dt; tide.foam = Math.max(0, 1 - this.t / 1.1); return this.t >= 1.4; } });
 
-  // looking up at the palms: three trees, each with its own bunch of 4 coconuts hanging clear of the trunk
-  const BUNCH = [[-15, 9], [-5, 15], [6, 15], [16, 9]];
+  // looking up at the palms: three trees, each with its own bunch of 4 coconuts under the crown (drawn with the palm, in sprites.js)
   let palmImg = null;
   function palmCloseup(g) {
     g.imageSmoothingEnabled = false;
@@ -169,12 +168,8 @@ const Problems = (() => {
     g.fillStyle = '#f2d78b'; g.fillRect(44, 84, 232, 14);
     g.fillStyle = '#e6c577';
     for (let i = 0; i < 30; i++) g.fillRect(46 + ((i * 47) % 228), 86 + ((i * 17) % 11), 2, 1);
-    if (!palmImg) palmImg = Sprites.palmFrame(1);
-    for (const x of [84, 160, 236]) {
-      g.drawImage(palmImg, x - 44, 9, 80, 88);
-      const nut = Content.coconut(4);
-      for (const [dx, dy] of BUNCH) g.drawImage(nut, x + dx - 5, 35 + dy - 5);
-    }
+    if (!palmImg) palmImg = Sprites.palmUp();
+    for (const x of [84, 160, 236]) g.drawImage(palmImg, x - 44, 9);
     g.restore();
   }
 
