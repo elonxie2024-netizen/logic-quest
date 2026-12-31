@@ -212,13 +212,15 @@ const World = (() => {
     });
 
     // flowers painted into the ground
+    const COVER = { palm: [16, 44], tree: [12, 33], rock: [10, 13], bush: [10, 12] };
     for (let n = 0, tries = 0; n < 60 && tries < 4000; tries++) {
       const x = 3 + Math.floor(rnd() * (W - 6)), y = 3 + Math.floor(rnd() * (H - 6));
       if (!land[y * W + x] || dWat[y * W + x] < api.sandWidth(x, y) + 10) continue;
       const petal = [rgb('#ffffff'), rgb('#ff7aa8'), rgb('#c9a0ff')][n % 3];
+      n++;
+      if (objects.some((o) => { const [w, h] = COVER[o.type] || [0, 0]; return Math.abs(o.x - x) <= w && y > o.y - h && y < o.y + 4; })) continue;   // half hidden, it only looks like stray dots
       put(y * W + x, rgb('#ffd23f'));
       put(y * W + x - 1, petal); put(y * W + x + 1, petal); put(y * W + x - W, petal); put(y * W + x + W, petal);
-      n++;
     }
 
     // swaying grass tufts
