@@ -91,14 +91,14 @@ const PORT_LINES = {
   462: ["determined", "*huff* These goods aren't heavy at all! Bring it on!", "strain", "Oof."],      // the big one with the big crate. He strains until you press
   463: ["proud", "That was nothing!"],      // and then
   464: ["patient", "These pots are for Jeff, Jake, and their shops!"],      // brings pots to both stalls
-  465: "So that's why they're selling the same thing.",      // your own thought, right after 464
+  465: "So that's why they're selling the same thing.",      // your own thought, right after 464, once you've heard Jeff and Jake
   466: ["determined", "I won't stop! Another haul!"],      // keeps marching while you talk
   467: ["fedup", "Dang, the gate is closed. I can't deliver this."],      // at the gate with a sack
   468: ["doubtful", "Hmm, this one seems to offer exquisite craftsmanship...", "thrilled", "but oh, I see this one compensates in marketing arrangement!", "puzzled", "There seems to be more ease in purchasing, but this one has more styling..."],      // between the two stalls
   469: ["fuming", "I'm only here since Jeff is terrible."],      // at Jake's stall
   470: ["blank", "Just looking."],      // old man
-  471: ["thrilled", "I'm winning the race!"],      // the first child
-  472: ["puzzled", "What race?"],      // the one running after them
+  471: ["thrilled", "I'm winning the race!"],      // the first child. Whichever of the two you ask, you hear both
+  472: ["puzzled", "What race?"],      // the one running right behind
   473: ["hush", "Shh, I'm in the middle of these rumors!", "sly", "Anyways, I heard that -"],      // cut off by the next line
   474: ["unimpressed", "It's not even interesting."],      // her friend
   475: ["proud", "Ah, I remember back in my day, that ferry was lookin' like new. Cause it was new.", "fuming", "And now these young whippersnappers broke it,", "tired", "oh, I remember..."],      // old bald man near the ferry

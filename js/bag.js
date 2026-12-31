@@ -42,7 +42,7 @@ const Bag = (() => {
   }
 
   // m: the open menu or thought. id: whose; list: the choices (none for a plain thought); text: your thought, if any
-  let m = null, sel = 0, rects = [], shown = 0, last = null;
+  let m = null, sel = 0, rects = [];
   function shut() { m = null; }
   function open(id) {
     // looking is always fine; doing something isn't while a scene or a fight is going on
@@ -51,13 +51,20 @@ const Bag = (() => {
     m = { id, list: MENUS[id]() }; sel = 0; rects = [];
     return true;
   }
-  const say = (o) => { m = Object.assign({ id: m.id }, o); sel = 0; rects = []; shown = 0; last = null; };
+  const say = (o) => { m = Object.assign({ id: m.id, shown: 0, last: null }, o); sel = 0; rects = []; };
   const think = (n, text) => say({ n, text: Dialogue.plain(text) });
   const ask = (n, text, list) => say({ n, text, list });
   function leaveFor(scene) { shut(); Options.close(); Cutscene.play(scene); }
   function pick(i) { const it = m.list[i]; if (it) { Sound.select(); it.do(); } }
   // on to the next thing: the rest of the sentence first, then close the thought
-  function next() { if (shown < m.text.length) shown = m.text.length; else { Sound.select(); shut(); } }
+  function next() { if (m.shown < m.text.length) m.shown = m.text.length; else { Sound.select(); shut(); } }
+
+  // the same kind of thought in the middle of a scene, with nothing else open: a step for cutscene.js, drawn by drawMind
+  let mind = null;
+  const wonder = (n, text) => ({ init() { Sound.select(); mind = { n, text: Dialogue.plain(text), shown: 0, last: null }; }, update: () => !mind });
+  const wondering = () => !!mind && Cutscene.isActive() && !Options.isOpen();
+  function onward() { if (mind.shown < mind.text.length) mind.shown = mind.text.length; else { Sound.select(); mind = null; } }
+  function drawMind(g, t) { if (mind) { UI.frame(g, 6, 4, 308, 34); drawThought(g, t, mind); } }
 
   function key(c) {
     if (!m) return false;
@@ -82,15 +89,15 @@ const Bag = (() => {
     if (r) { sel = r.idx; pick(r.idx); } else { Sound.back(); shut(); }
   }
   // your thought, in the bar at the top
-  function drawThought(g, t) {
-    if (last !== null) shown = Math.min(m.text.length, shown + Math.max(0, t - last) * 45);
-    last = t;
-    let n = Math.floor(shown);
+  function drawThought(g, t, q = m) {
+    if (q.last !== null) q.shown = Math.min(q.text.length, q.shown + Math.max(0, t - q.last) * 45);
+    q.last = t;
+    let n = Math.floor(q.shown);
     const lines = [''], sh = { color: '#ffffff', shadow: '#0a0e26', so: 0.75, scale: 0.75 };
-    for (const w of m.text.split(' ')) { const l = lines.length - 1; if ((lines[l] + ' ' + w).trim().length > 62) lines.push(w); else lines[l] = (lines[l] + ' ' + w).trim(); }
+    for (const w of q.text.split(' ')) { const l = lines.length - 1; if ((lines[l] + ' ' + w).trim().length > 62) lines.push(w); else lines[l] = (lines[l] + ' ' + w).trim(); }
     lines.forEach((ln, i) => { PixelFont.draw(g, ln.slice(0, Math.max(0, n)), 16, (lines.length > 1 ? 13 : 18) + i * 9, sh); n -= ln.length + 1; });
-    if (/[?&]lines\b/.test(location.search)) PixelFont.draw(g, String(m.n), 310, 7, { align: 'right', color: '#6f7aa8' });
-    if (!m.list && shown >= m.text.length && Math.floor(t * 2.5) % 2 === 0) { g.fillStyle = '#ffd23f'; g.fillRect(302, 30, 5, 1); g.fillRect(303, 31, 3, 1); g.fillRect(304, 32, 1, 1); }
+    if (/[?&]lines\b/.test(location.search)) PixelFont.draw(g, String(q.n), 310, 7, { align: 'right', color: '#6f7aa8' });
+    if (!q.list && q.shown >= q.text.length && Math.floor(t * 2.5) % 2 === 0) { g.fillStyle = '#ffd23f'; g.fillRect(302, 30, 5, 1); g.fillRect(303, 31, 3, 1); g.fillRect(304, 32, 1, 1); }
   }
   function drawMenu(g, t) {
     rects = [];
@@ -545,6 +552,12 @@ const Bag = (() => {
   }
 
   function init() {
+    // capture, here too: the key that closes the options menu isn't also a press for the thought
+    addEventListener('keydown', (e) => {
+      if (!wondering() || !['Enter', 'NumpadEnter', 'Space', 'KeyZ', 'KeyE'].includes(e.code)) return;
+      if (!e.repeat) onward();
+      e.preventDefault(); e.stopImmediatePropagation();
+    }, true);
     addEventListener('keydown', (e) => {
       if (e.code !== 'Space') return;
       if (L && !Options.isOpen()) { if (!e.repeat) tap(); lastTap = performance.now(); e.preventDefault(); }
@@ -552,21 +565,21 @@ const Bag = (() => {
     });
     // capture: before the options menu reacts, so the click that closes the menu isn't also a tap
     addEventListener('mousedown', (e) => {
-      if (!L || Options.isOpen() || !e.target.getBoundingClientRect) return;
+      if ((!L && !mind) || !Cutscene.isActive() || Options.isOpen() || !e.target.getBoundingClientRect) return;
       const r = e.target.getBoundingClientRect();
-      if (!Options.inButton({ x: (e.clientX - r.left) * 320 / r.width, y: (e.clientY - r.top) * 180 / r.height })) tap();
+      if (!Options.inButton({ x: (e.clientX - r.left) * 320 / r.width, y: (e.clientY - r.top) * 180 / r.height })) { if (mind) onward(); else tap(); }
     }, true);
   }
 
   return {
-    init, open, key, move, down, shut, drawThought, drawMenu, things, drawPlayer, nutAt, pickUp, layOut, find, clear,
+    init, open, key, move, down, shut, drawThought, wonder, drawMind, forget() { mind = null; }, drawMenu, things, drawPlayer, nutAt, pickUp, layOut, find, clear,
     isOpen: () => !!m, thinking: () => !!(m && m.text),
     lifting: () => !!L,
     // the sixth starfish: back in the pool, once it has landed
     starBack: () => !!F().starBack && !(fly && fly.id === 'starfish'),
     name: (id) => (id === 'coconut' && F().bitten ? 'Coconut with teeth marks' : Content.items[id].name),
     sprite: (id) => Content.sprite(id === 'coconut' && F().bitten ? 'bitten' : id),
-    reset() { m = null; clear(); L = null; },
-    _test: { menu: () => m, weights: () => L, setLuck(f) { luck = f; }, throwNut, throwStar, bonk, lift, rate },
+    reset() { m = mind = null; clear(); L = null; },
+    _test: { menu: () => m, mind: () => mind, weights: () => L, setLuck(f) { luck = f; }, throwNut, throwStar, bonk, lift, rate },
   };
 })();

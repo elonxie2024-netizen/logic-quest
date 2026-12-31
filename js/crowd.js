@@ -6,7 +6,7 @@
 //  - Nobody is in the way: you can walk through people, and the ones walking go round you.
 const Crowd = (() => {
   const REACH = 23, BESIDE = 15, LEAVE = 76;                        // where E works, what counts as right beside you, and how far off you've left them
-  const FERRY = 401, CUT = [423, 473], SIGN = 434, FALL = 0.95;              // the pair by the ferry, the lines that get cut off, the one that puts up a board, and how long the board takes to fall
+  const FERRY = 401, CUT = [423, 473], SIGN = 434, STALLS = 431, POTS = 465, FALL = 0.95;              // the pair by the ferry, the lines that get cut off, the one that puts up a board, the pair at the stalls, your thought about them, and how long the board takes to fall
   const M = Folk.make, S = Folk.SKIN, HR = Folk.HAIR;
 
   // ---- the pairs, from the boat to the gate. n: their first number. top: how far up the bubble hangs; foot: where the E goes ----
@@ -59,8 +59,14 @@ const Crowd = (() => {
       },
     };
   }
-  // your own thought: just the words, no name and no picture
-  const thought = (n) => ({ init() { Dialogue.speaker('', 'normal'); Dialogue.say({ n, stage: true, text: PORT_LINES[n] }); }, update: () => Dialogue.consumed() });
+  // your own thought: the box goes away and it's in the bar at the top, like your other thoughts (bag.js)
+  function* thought(D, n) {
+    yield D.hide();
+    Game.tiltView(0); D.setHints(0);
+    yield D.overlay(Bag.drawMind);
+    yield Bag.wonder(n, PORT_LINES[n]);
+    yield D.overlay(null); D.setHints(1);
+  }
   // the view moves down until both of them stand clear of the box. By the ferry it goes on until the whole ferry does too
   function settle(q) {
     const p = q.pair, low = p ? Math.max(p.a.y, p.b.y) + (q.o.foot ? 9 : 0) : Math.max(q.o.y, Game.p.y);
@@ -68,7 +74,7 @@ const Crowd = (() => {
     else Game.tiltView(Math.max(0, low - 94 - (Game.p.y - 90 + World.lift)));
     Game.p.dir = Game.dirToward(Game.p.x, Game.p.y, q.o.x, q.o.y);
   }
-  const over = () => { talking = null; held = []; Game.tiltView(0); Game.lookDown(null); };
+  const over = () => { talking = null; Bag.forget(); held = []; Game.tiltView(0); Game.lookDown(null); };
   // the two of them, back and forth until it's over
   function conversation(q) {
     const p = q.pair;
@@ -87,15 +93,19 @@ const Crowd = (() => {
     if (q.k === 'b') p.again = n !== last;
     return { finalState: over, run: function* (D) { settle(q); yield say(D, p, q.k, n, true); yield D.hide(); } };
   }
-  // a passer-by stops for you, says it, and goes on. The two friends are one conversation, whichever you ask
+  // a passer-by stops for you, says it, and goes on. The two friends are one conversation, whichever you ask, and so are the two children.
+  // The thought about the pots only comes to you once you've heard what goes on at the stalls
   function chat(q) {
-    const lead = q.o.side ? folk[q.o.follow] : q.o, all = [lead, ...folk.filter((f) => f.side && folk[f.follow] === lead)];
-    held = [q.o, ...(q.o === lead ? [] : [lead])];
+    const lead = q.o.follow !== undefined ? folk[q.o.follow] : q.o, all = [lead, ...folk.filter((f) => folk[f.follow] === lead)];
+    held = lead.kid ? all : [q.o, ...(q.o === lead ? [] : [lead])];
     return {
       finalState: over,
       run: function* (D) {
         settle(q);
-        for (const f of all) for (const n of f.says) yield typeof PORT_LINES[n] === 'string' ? thought(n) : speak(D, f.says[0] + 'f', PORT_NAMES[f.says[0]][0], n, { o: f, n, t: 0, part: 0, you: true });
+        for (const f of all) for (const n of f.says) {
+          if (n === POTS) { if (Game.progress.seen.stalls) yield* thought(D, n); continue; }
+          yield speak(D, f.says[0] + 'f', PORT_NAMES[f.says[0]][0], n, { o: f, n, t: 0, part: 0, you: true, both: lead.kid && all });
+        }
         yield D.hide();
       },
     };
@@ -132,7 +142,7 @@ const Crowd = (() => {
     { says: [468], who: M({ skin: S[4], hair: HR[1], shirt: '#2f8f9d', trim: '#fff4dc', robe: true, hat: 'scarf', fem: true }), v: 24, stops: [at(409, 147, 3.5, 1), at(421, 147, 3.5, 2)], pose: 'basket' },
     { says: [469], who: M({ skin: S[1], hair: HR[0], shirt: '#d46a8a', trim: '#7a4a86', robe: true, hat: 'wrap', fem: true }), v: 22, stops: [at(468, 147, 9, 1), at(482, 152, 3, 1)], pose: 'basket' },
     { says: [470], who: M({ skin: S[3], hair: HR[3], shirt: '#fff4dc', trim: '#3a6fb0', robe: true, hat: 'wide', beard: true }), v: 17, stops: [at(230, 160, 3, 0), at(390, 147, 4, 3), at(520, 168, 5, 0), at(470, 144, 2, 3)] },
-    // children, running, one after the other
+    // children, running, one right behind the other: the first never gets away
     { says: [471], who: M({ skin: S[4], hair: HR[4], shirt: '#e0a030', trim: '#c8433a', small: true }), v: 58, kid: true, stops: [at(70, 160, 0.4, 2), at(250, 152, 0.3, 1), at(150, 146, 0.8, 0), at(330, 160, 0.4, 2), at(480, 152, 0.6, 1), at(210, 150, 0.3, 1)] },
     { says: [472], who: M({ skin: S[2], hair: HR[0], shirt: '#3a6fb0', trim: '#fff4dc', small: true, long: true }), v: 57, follow: 7 },
     // two friends taking a walk
@@ -168,16 +178,16 @@ const Crowd = (() => {
       if (held.includes(f)) { f.moving = false; f.frame = 0; if (f.busy) { f.step += dt * 5.3; f.frame = Math.floor(f.step) % 4; } continue; }
       let to = null, v = f.v;
       if (f.follow !== undefined) {
-        const l = folk[f.follow], gap = f.side ? 13 : 17;
+        const l = folk[f.follow], gap = f.side ? 13 : 15;
         to = { x: l.x - (f.side ? (l.dir === 1 ? -5 : l.dir === 2 ? 5 : gap) : l.dir === 1 ? -gap : l.dir === 2 ? gap : 6), y: Math.max(138, l.y + (f.side ? (l.dir === 1 || l.dir === 2 ? -9 : 1) : 4)) };
         if (!Game.canStandAt(to.x, to.y)) to = { x: l.x, y: l.y + 1 };
         const d = Math.hypot(to.x - f.x, to.y - f.y);
-        if (d < (f.moving ? 1.5 : 5)) { to = null; if (f.side) f.dir = l.moving ? l.dir : f.x < l.x ? 2 : 1; else f.dir = Game.dirToward(f.x, f.y, l.x, l.y); } else v = Math.min(f.v * 1.35, 12 + d * 2.4);
+        if (d < (f.moving ? 1.5 : 5)) { to = null; if (f.side) f.dir = l.moving ? l.dir : f.x < l.x ? 2 : 1; else f.dir = Game.dirToward(f.x, f.y, l.x, l.y); } else v = Math.min(f.v * 1.35, 12 + d * (l.kid ? 6 : 2.4));
       } else if (f.wait > 0) {
         f.wait -= dt; f.moving = false; f.frame = 0;
         if (f.wait <= 0) setOff(f);
         continue;
-      } else to = f.path[0];
+      } else { to = f.path[0]; if (f.kid) for (const o of folk) if (folk[o.follow] === f) v *= Math.max(0.35, Math.min(1, 2.2 - Math.hypot(o.x - f.x, o.y - f.y) / 22)); }
       if (!to) { f.moving = false; f.frame = 0; continue; }
       let dx = to.x - f.x, dy = to.y - f.y; const d = Math.hypot(dx, dy) || 1;
       dx /= d; dy /= d;
@@ -200,7 +210,7 @@ const Crowd = (() => {
 
   function update(dt, locked) {
     clock += dt;
-    if (talking) { talking.t += dt; if (!locked) over(); }
+    if (talking) { talking.t += dt; if (talking.pair && talking.pair.n === STALLS && Dialogue.shown() >= 1) Game.progress.seen.stalls = true; if (!locked) over(); }
     signs(dt);
     stroll(dt);
   }
@@ -208,7 +218,7 @@ const Crowd = (() => {
 
   // ---- drawing ----
   // while someone answers you they look at you; -1: they aren't
-  const facing = (o) => (talking && talking.you && talking.o === o ? Game.dirToward(o.x, o.y, Game.p.x, Game.p.y) : -1);
+  const facing = (o) => (talking && talking.you && (talking.o === o || (talking.both && talking.both.includes(o))) ? Game.dirToward(o.x, o.y, Game.p.x, Game.p.y) : -1);
   function things(t) {
     const out = [], now = talking;
     for (const [i, p] of PAIRS.entries()) for (const k of ['a', 'b']) {

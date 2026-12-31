@@ -21,6 +21,7 @@ const Dev = (() => {
     { id: 'perfect', label: 'Beat Puff, no mistakes', needs: ['beat'], is: () => Game.progress.best.puff === 2 },
     { id: 'port', label: 'At the mainland dock', needs: ['beat'], is: () => World.place === 'port' },
     { id: 'crab', label: 'Crab left its rock', needs: ['intro'], is: () => !!Game.progress.seen.crab },
+    { id: 'stalls', label: 'Heard Jeff and Jake', needs: ['beat'], is: () => !!Game.progress.seen.stalls },
   ];
   const X = 194, W = 122, TOP = 18, ROW = Math.min(11, Math.floor((176 - TOP - 16) / FLAGS.length)), Y = Math.min(22, 178 - TOP - 16 - FLAGS.length * ROW);
 
@@ -52,6 +53,7 @@ const Dev = (() => {
     if (mul) P.notes.multiplication = mul;
     if (on.beat) P.items.push('sign');
     if (on.crab) P.seen.crab = true; else delete P.seen.crab;
+    if (on.stalls) P.seen.stalls = true; else delete P.seen.stalls;
     P.money = (on.beat ? 10 : 0) + (on.perfect ? 10 : 0);
     P.best = on.beat ? { puff: on.perfect ? 2 : 1 } : {};
     F.introDone = on.intro; F.scroll = F.menuUnlocked = on.shells;
