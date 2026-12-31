@@ -230,6 +230,8 @@ const Options = (() => {
     g.fillStyle = lit ? '#141b4a' : hover || highlight ? '#ffd23f' : '#ffffff';
     for (let i = 0; i < 3; i++) g.fillRect(3, 3 + i * 3, 10, 1);
     g.restore();
+    // which key it is, while you walk about: a scene has its own line for it, and the arrow stands here when there is one
+    if (!highlight && !Cutscene.isActive()) { g.globalAlpha = 0.7; PixelFont.draw(g, 'Esc', BTN.x + BTN.w + 4, BTN.y + 4, { color: '#ffffff', outline: '#0a0e26' }); g.globalAlpha = 1; }
     if (highlight) UI.arrow(g, Math.round(BTN.x + BTN.w * btnSize) + 9, Math.round(BTN.y + BTN.h * btnSize / 2), 'left', Math.round(Math.sin(t * 4) * 2));
   }
 

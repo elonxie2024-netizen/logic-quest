@@ -5,7 +5,7 @@
 //  - The passers-by answer E too: they stop, look at you, say their line and go on.
 //  - Nobody is in the way: you can walk through people, and the ones walking go round you.
 const Crowd = (() => {
-  const REACH = 23, LEAVE = 76;                          // where E works, and how far off you've left them
+  const REACH = 23, BESIDE = 15, LEAVE = 76;                        // where E works, what counts as right beside you, and how far off you've left them
   const FERRY = 401, CUT = [423, 473], SIGN = 434, FALL = 0.95;              // the pair by the ferry, the lines that get cut off, the one that puts up a board, and how long the board takes to fall
   const M = Folk.make, S = Folk.SKIN, HR = Folk.HAIR;
 
@@ -28,12 +28,14 @@ const Crowd = (() => {
   const dist = (o) => Math.hypot(o.x - Game.p.x, (o.y - Game.p.y) * 1.15);
   const far = (p) => Math.min(dist(p.a), dist(p.b));
   const person = (key) => { const n = +key.slice(0, 3); return key[3] === 'f' ? ROUNDS.find((r) => r.says[0] === n).who : PAIRS.find((p) => p.n === n)[key[3]].who; };        // for the portrait: '401a' is the first person of 401, '461f' a passer-by
-  // who E would get an answer from: whoever is nearest. Behind a stall, it is the counter that counts
+  // who E would get an answer from: the nearest of the ten who are busy talking, then the nearest passer-by. Behind a stall, it is the counter that counts.
+  // A passer-by comes first only when you stand right beside them and look at them, and not at the one who's talking
   function target() {
-    let best = null, bd = 99;
+    let best = null, bd = 99, by = null, fd = REACH;
     for (const p of PAIRS) for (const k of ['a', 'b']) { const o = p[k]; if (dist(o) - (o.foot ? 4 : 0) >= REACH) continue; const d = o.foot ? dist({ x: o.x, y: o.y + 14 }) : dist(o); if (d < bd) { bd = d; best = { pair: p, k, o: p[k] }; } }
-    for (const f of folk) { if (f.inside || f.y < 126) continue; const d = dist(f); if (d < REACH && d < bd) { bd = d; best = { o: f }; } }
-    return best;
+    const look = (o) => Game.dirToward(Game.p.x, Game.p.y, o.x, o.y) === Game.p.dir;
+    for (const f of folk) { if (f.inside || f.y < 126) continue; const d = dist(f); if (d < fd && (!best || (d < BESIDE && look(f)))) { fd = d; by = { o: f }; } }
+    return by && !(best && look(best.o)) ? by : best;
   }
   function press() {
     const q = target(); if (!q) return false;
@@ -112,7 +114,7 @@ const Crowd = (() => {
   function chatter(p, i) {
     if (talking && talking.pair === p) return null;
     const u = clock / 2.3 + i * 0.37, turn = Math.floor(u), t = (u - turn) * 2.3;
-    return { k: turn % 2 ? 'b' : 'a', t, kind: (turn * 5 + i) % 3, on: t < 1.85 };
+    return { k: turn % 2 ? 'b' : 'a', t, on: t < 1.85 };
   }
 
   // ---- the passers-by. Each has a round of errands: go somewhere, stand there a while looking at something, go on ----
@@ -243,12 +245,10 @@ const Crowd = (() => {
     PAIRS.forEach((p, i) => {
       const c = chatter(p, i); if (!c || !c.on) return;
       const o = p[c.k], x = o.x - cx, y = o.y - cy - (o.top || 20) - 13 + (c.t < 0.08 ? 1 : 0), b = { x: x - 9, y, w: 18, h: 10 };
-      if (x < -12 || x > 332 || hits(b, you) || hits(b, { x: 0, y: 0, w: 22, h: 20 })) return;
+      if (x < -12 || x > 332 || hits(b, you) || hits(b, { x: 0, y: 0, w: 44, h: 20 })) return;
       const R = (a, d, w, h, k) => { g.fillStyle = k; g.fillRect(x + a, y + d, w, h); };
       R(-8, 0, 16, 10, ink); R(-9, 1, 18, 8, ink); R(-2, 10, 4, 1, ink); R(-1, 11, 2, 1, ink); R(-8, 1, 16, 8, '#fffaf0'); R(-1, 9, 2, 2, '#fffaf0');
-      const n = 1 + Math.floor(c.t * 7);                                                         // it comes out bit by bit, like talking
-      if (c.kind === 0) for (let q = 0; q < Math.min(3, n); q++) R(-5 + q * 4, 5, 2, 2, ink);
-      else for (let q = 0; q < Math.min(12, n * 2); q++) { const w = c.kind === 1 ? [0, 1, 2, 1][q % 4] : [2, 0, 1, 3, 1, 0][q % 6]; if (c.kind === 1 || q % 7 !== 6) R(-6 + q, 3 + w, 1, 2, ink); }
+      for (let q = 0; q < Math.min(3, 1 + Math.floor(c.t * 4)); q++) R(-5 + q * 4, 5, 2, 2, ink);      // three dots, one after the other
     });
     badge = null;
     const q = Cutscene.isActive() ? null : target();
