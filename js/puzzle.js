@@ -284,7 +284,8 @@ const Problems = (() => {
 
   // A right answer counts from the moment you give it, but X hands things over a few lines later. owed: solved, not handed
   // over yet; unseen: the options button still has to glow about it. settle() catches up when a scene is cut short.
-  let owed = null, unseen = false;
+  let owed = null, unseen = false, right = -9;      // right: when the last right answer was, on Fx's clock
+  const cheer = (g) => Fx.sparkle(g, 42, 6, 235, 93, Fx.now() - right);      // the frame round the picture glints
   function nudge() { unseen = false; Options.setHighlight(true); }
   function settle() { if (owed) complete(owed); }
 
@@ -322,6 +323,7 @@ const Problems = (() => {
       }
       phase = 'reward';
       Game.progress.solved[id] = true; owed = id; unseen = true;
+      right = Fx.now(); { const o = World.objects.find((q) => q.special === id); if (o && id === 'shells') Fx.glints(o.x, o.y - 5, 11); }      // the picture goes at once, so the rock itself glints
       yield* d.reward(D);
     }
     return {
@@ -380,5 +382,5 @@ const Problems = (() => {
     return false;
   }
 
-  return { defs: DEFS, available, player, settle, reset() { owed = null; unseen = false; }, drawObject };
+  return { defs: DEFS, available, player, settle, cheer, reset() { owed = null; unseen = false; }, drawObject };
 })();

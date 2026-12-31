@@ -97,6 +97,7 @@ const Reactions = (() => {
     act = { kind: 'splash', t: 0, dur: 0.95 };
     const l = Math.hypot(o.x - p.x, o.y - p.y) || 1, x = o.x + (o.x - p.x) / l * 3, y = o.y + (o.y - p.y) / l * 3;
     for (let i = 0; i < 14; i++) bit({ x: x + rnd(-4, 4), y: y + rnd(-1, 2), vx: rnd(-26, 26), h: 1, vh: rnd(34, 66), fall: 170, life: 0.7, s: i % 3 ? 1 : 2, c: any(['#e8f6ff', '#bfe3ff', '#7fd8f7']) });
+    Fx.ring(x, y, 1); Fx.ring(x, y, 1.5, 0.16); Fx.ring(x + rnd(-6, 6), y + 2, 0.5, 0.45);
     Sound.splash();
   }
 
@@ -125,7 +126,7 @@ const Reactions = (() => {
       }
       [n.dx, n.dy] = best;
       n.x += n.dx * n.v * dt; n.y += n.dy * n.v * dt; n.turn += n.v * dt / 4;
-      if (World.isWater(Math.round(n.x), Math.round(n.y))) { n.stage = 'float'; n.t = 0; for (let i = 0; i < 5; i++) bit({ x: n.x, y: n.y, vx: rnd(-14, 14), h: 1, vh: rnd(18, 34), fall: 150, life: 0.45, c: '#e8f6ff' }); Sound.splash(0.6); }
+      if (World.isWater(Math.round(n.x), Math.round(n.y))) { n.stage = 'float'; n.t = 0; for (let i = 0; i < 5; i++) bit({ x: n.x, y: n.y, vx: rnd(-14, 14), h: 1, vh: rnd(18, 34), fall: 150, life: 0.45, c: '#e8f6ff' }); Fx.ring(n.x, n.y, 1); Fx.ring(n.x + n.dx * 3, n.y + n.dy * 3, 1.5, 0.2); Sound.splash(0.6); }
       else if (n.t > 6) n.stage = 'gone';
     } else if (n.stage === 'float') {
       n.x += n.dx * 7 * dt; n.y += n.dy * 7 * dt;
@@ -172,7 +173,7 @@ const Reactions = (() => {
       if (c.way.length) { if (toward(c, c.way[0], 32 * dt)) c.way.shift(); }
       else {                                              // off the sand and under
         const w = c.sea || (c.sea = nearWater(c));
-        if (!w || toward(c, w, 32 * dt)) { for (let i = 0; i < 4; i++) bit({ x: c.x, y: c.y, vx: rnd(-10, 10), h: 1, vh: rnd(14, 26), fall: 150, life: 0.4, c: '#e8f6ff' }); crab = null; }
+        if (!w || toward(c, w, 32 * dt)) { for (let i = 0; i < 4; i++) bit({ x: c.x, y: c.y, vx: rnd(-10, 10), h: 1, vh: rnd(14, 26), fall: 150, life: 0.4, c: '#e8f6ff' }); Fx.ring(c.x, c.y, 1); crab = null; }
       }
     }
   }
@@ -190,7 +191,9 @@ const Reactions = (() => {
     for (const [o, s] of shakes) { s.t += dt; if (s.t >= s.dur) shakes.delete(o); }
     for (const b of bits) {
       b.age += dt;
-      if (b.h > 0) { b.vh -= b.fall * dt; b.h = Math.max(0, b.h + b.vh * dt); b.x += (b.vx + (b.sway ? Math.sin(b.age * 5 + b.phase) * b.sway : 0)) * dt; }
+      const up = b.h > 0;
+      if (up) { b.vh -= b.fall * dt; b.h = Math.max(0, b.h + b.vh * dt); b.x += (b.vx + (b.sway ? Math.sin(b.age * 5 + b.phase) * b.sway : 0)) * dt; }
+      if (up && b.h <= 0 && b.fall) b.age = Math.max(b.age, b.life - 0.1);            // a drop is gone where it lands
     }
     bits = bits.filter((b) => b.age < b.life);
     for (const n of nuts) updateNut(n, dt);
@@ -290,7 +293,7 @@ const Reactions = (() => {
   }
   function drawBits(g, cx, cy) {
     for (const b of bits) {
-      g.globalAlpha = Math.min(1, (b.life - b.age) / 0.3);
+      g.globalAlpha = b.fall || b.sway ? Math.min(1, Math.ceil((b.life - b.age) / 0.1) / 3) : Math.min(1, (b.life - b.age) / 0.3);
       g.fillStyle = b.c;
       const flat = b.sway && Math.sin(b.age * 5 + b.phase) > 0.3;            // leaves turn over as they fall
       g.fillRect(Math.round(b.x) - cx, Math.round(b.y - b.h) - cy, b.s, flat ? 1 : b.s);

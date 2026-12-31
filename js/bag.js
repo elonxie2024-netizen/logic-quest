@@ -123,7 +123,7 @@ const Bag = (() => {
   const ease = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
   const AHEAD = [[0, 1], [-1, 0], [1, 0], [0, -1]];        // by p.dir
   function burst(x, y, up, col, n, force) {
-    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; bits.push({ x: x + Math.cos(a) * 2, y, up, vx: Math.cos(a) * force, vu: force * (0.9 + (i % 3) * 0.35), col, t: 0 }); }
+    for (let i = 0; i < n; i++) { const a = (i + (i * 7 % 5) * 0.12) / n * Math.PI * 2, f = force * (0.75 + (i * 5 % 4) * 0.15); bits.push({ x: x + Math.cos(a) * 2, y, up, vx: Math.cos(a) * f, vu: f * (0.9 + (i % 3) * 0.35), col, t: 0 }); }
   }
   function tick(dt) {
     for (const b of bits) { b.t += dt; b.x += b.vx * dt; b.up += b.vu * dt; b.vu -= 130 * dt; }
@@ -207,7 +207,7 @@ const Bag = (() => {
         D.facePlayer(Game.dirToward(p.x, p.y, o.x, o.y));
         yield* windUp(D, 'starfish');
         yield toss({ x: o.x, y: o.y - 1 });
-        fly = null; Sound.plop(); burst(o.x, o.y - 1, 2, '#ffffff', 12, 34); burst(o.x, o.y - 1, 2, '#7fd8f7', 8, 20);
+        fly = null; Sound.plop(); burst(o.x, o.y - 1, 2, '#ffffff', 12, 34); burst(o.x, o.y - 1, 2, '#7fd8f7', 8, 20); Fx.ring(o.x, o.y - 2, 1); Fx.ring(o.x, o.y - 2, 1.5, 0.18);
         yield linger(1.1);
         yield back();
       },
@@ -424,7 +424,7 @@ const Bag = (() => {
       yield { update(dt) {
         u = Math.min(1, u + dt / 1.2); tick(dt); const k = 1 - (1 - u) * (1 - u);
         g.x = sea.x + (end.x - sea.x) * k; g.y = sea.y + (end.y - sea.y) * k; g.foam = 1 - u; g.spin = (1 - k) * -5;
-        if (u > n * 0.2) { n++; burst(g.x, g.y, 1, '#ffffff', 5, 14); }
+        if (u > n * 0.2) { n++; burst(g.x, g.y, 1, '#ffffff', 5, 14); if (World.isWater(Math.round(g.x), Math.round(g.y))) Fx.ring(g.x, g.y, 1); }
         return u >= 1;
       } };
       g.wet = false; g.foam = 0; g.spin = 0;
@@ -589,7 +589,7 @@ const Bag = (() => {
         if (f.foam) { g.fillStyle = '#ffffff'; g.fillRect(x - 8, y, 17, 1); g.fillRect(x - 6, y + 1, 13, 1); g.fillStyle = '#bfe3ff'; g.fillRect(x - 5, y + 2, 11, 1); }
       } });
     }
-    for (const b of bits) out.push({ type: 'react', x: b.x, y: b.y + 3, draw(g, x, y) { g.fillStyle = b.col; g.fillRect(x, y - 3 - Math.round(b.up), 2, 2); } });
+    for (const b of bits) out.push({ type: 'react', x: b.x, y: b.y + 3, draw(g, x, y) { const s = b.t < 0.32 ? 2 : 1; g.fillStyle = b.col; g.fillRect(x, y - 3 - Math.round(b.up), s, s); } });
     return out;
   }
   // You, with one arm up. Returns false when both arms hang down, and Game draws you as usual. (x, y): the frame's top left corner.

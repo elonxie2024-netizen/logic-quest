@@ -127,7 +127,7 @@ const Cutscene = (() => {
     draw(g, t) {
       if (fade > 0) { g.fillStyle = 'rgba(0,0,0,' + fade.toFixed(3) + ')'; g.fillRect(0, 0, 320, 180); }
       if (!active) return;
-      if (overlay) overlay(g, t);
+      if (overlay) { overlay(g, t); Problems.cheer(g); }
       Dialogue.draw(g, t);
       if (Options.isOpen() || hints <= 0) return;        // the menu has its own hints
       g.globalAlpha = hints;

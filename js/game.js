@@ -57,7 +57,7 @@ const Game = (() => {
     p.y = y === undefined ? World.spawn.y : y;
     p.dir = 3; p.frame = 0; p.walk = 0; p.moving = false; p.pose = null;
     for (const k of Object.keys(actors)) delete actors[k];
-    keys = {}; dust = []; prints = []; lastFrame = 0;
+    keys = {}; dust = []; prints = []; Fx.clear(); lastFrame = 0;
     xWay = null;
     progress.solved = {}; progress.entries = []; progress.items = []; progress.money = 0; progress.best = {}; progress.notes = {}; progress.seen = {}; progress.nut = null;
     flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false; flags.foe = 0; flags.fought = false; flags.starBack = false; flags.bitten = false; flags.landed = false;
@@ -75,7 +75,7 @@ const Game = (() => {
   function go(place, x, y) {
     World.go(place);
     for (const k of Object.keys(actors)) delete actors[k];
-    xWay = null; dust = []; prints = []; watching = null; tilt = tiltTo = 0; undip(); p.pose = null;
+    xWay = null; dust = []; prints = []; Fx.clear(); watching = null; tilt = tiltTo = 0; undip(); p.pose = null;
     Reactions.reset(); Bag.clear(); Talk.reset();
     const d = Voyage.dock();
     let at = x === undefined ? findStand(d.x, d.shoreY - 4) : findStand(x, y);
@@ -374,6 +374,7 @@ const Game = (() => {
 
     for (const d of dust) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; }
     dust = dust.filter((d) => d.age < 0.45);
+    Fx.update(dt);
     for (const f of prints) f.age += dt;
     prints = prints.filter((f) => f.age < 4);
 
@@ -426,6 +427,7 @@ const Game = (() => {
     }
     g.globalAlpha = 1;
     drawTufts(g, t, cx, cy);
+    Fx.under(g, cx, cy);
 
     // everything standing on the ground is sorted by its feet so walking behind trees works
     const list = [];
@@ -485,6 +487,7 @@ const Game = (() => {
 
     if (World.over) World.over(g, t, cx, cy);
     Reactions.drawBits(g, cx, cy);
+    Fx.over(g, cx, cy);
     for (const d of dust) {
       g.globalAlpha = 1 - d.age / 0.45;
       g.fillStyle = '#f7ecc4';

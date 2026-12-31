@@ -304,7 +304,9 @@ const Port = (() => {
     BOATS.forEach(([x, y, p], i) => out.push({ x, y, draw: (g, sx, sy) => drawSmall(g, pics[p], sx, sy, t, i) }));
     [['d', 9, 248, 0], ['c', -7, 243, 330]].forEach(([p, v, y, at], i) => {
       const span = W + 120, x = ((at + v * t) % span + span) % span - 60;
-      out.push({ x, y, draw(g, sx, sy) { g.save(); g.beginPath(); g.rect(0, 0, 320, sy - 8); g.clip(); Folk.draw(g, rowers[i], sx + (v > 0 ? 4 : -4), sy - 2, v > 0 ? 1 : 2, Math.floor(t * 2.2) % 2 ? 1 : 0, 'hold'); g.restore(); drawSmall(g, pics[p], sx, sy, t, i + 7); g.fillStyle = '#8a5a30'; const o = Math.round(Math.sin(t * 4 + i) * 5); for (let q = 0; q < 14; q++) g.fillRect(sx + Math.round(o * q / 14), sy - 10 + q, 2, 1); } });
+      out.push({ x, y, draw(g, sx, sy) { g.save(); g.beginPath(); g.rect(0, 0, 320, sy - 8); g.clip(); Folk.draw(g, rowers[i], sx + (v > 0 ? 4 : -4), sy - 2, v > 0 ? 1 : 2, Math.floor(t * 2.2) % 2 ? 1 : 0, 'hold'); g.restore(); drawSmall(g, pics[p], sx, sy, t, i + 7);
+        const way = v > 0 ? -1 : 1, on = Math.floor(t * 3); [6, 4, 2].forEach((w, q) => { g.fillStyle = ['#e8f6ff', '#bfe3ff', '#8fd6f4'][q]; g.fillRect(sx + way * (23 + q * 9 + on % 3) - (way < 0 ? w : 0), sy + 1 + (q + on) % 2, w, 1); });      // the wake
+        g.fillStyle = '#8a5a30'; const o = Math.round(Math.sin(t * 4 + i) * 5); for (let q = 0; q < 14; q++) g.fillRect(sx + Math.round(o * q / 14), sy - 10 + q, 2, 1); } });
     });
     // little sails far out on the inlet
     [[INLET.x0 + 20, 4, 96, '#fff4dc'], [INLET.x0 + 100, -3, 102, '#e07a4a']].forEach(([at, v, y, c]) => { const n = INLET.x1 - INLET.x0 - 26, u = (((at - INLET.x0) + v * t) % (2 * n) + 2 * n) % (2 * n), x = INLET.x0 + 13 + (u < n ? u : 2 * n - u); out.push({ x, y, draw(g, sx, sy) { const R = F(g, sx, sy); R(-6, -3, 13, 3, '#6a3a34'); R(-5, 0, 11, 1, 'rgba(232,246,255,0.8)'); R(0, -12, 1, 10, '#5a2c30'); for (let i = 0; i < 8; i++) R(1, -11 + i, 1 + (i >> 1), 1, c); } }); });
