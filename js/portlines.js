@@ -45,7 +45,7 @@ const PORT_LINES = {
   // A. By the ferry with 3 of its 8 planks missing
   401: ["proud", "The ferry is completely fine. I don't know what you're talking about, but that giant crack is just styling."],      // captain
   402: ["doubtful", "Not that, those missing planks. Aren't there supposed to be a few there?"],      // tourist
-  403: ["caught", "Well, a few missing planks, 2 guys fall into the ocean, who cares?", "shrug", "They weren't popular anyways."],      // captain
+  403: ["caught", "Well, a few missing planks, 2 guys fall into the ocean, who cares?", "shrug", "No one even liked them."],      // captain
   405: ["caught", "Don't mind them, the boat is completely fine."],      // captain, to you
   406: ["hush", "Shh, I saw it myself. It's almost gone already."],      // tourist, to you
 
