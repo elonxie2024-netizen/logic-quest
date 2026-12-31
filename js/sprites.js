@@ -159,6 +159,7 @@ const Sprites = (() => {
     const c = mk(16, 12), g = c.getContext('2d');
     ellipse(g, SHADOW, 8, 10, 7, 2);
     ellipse(g, '#8d92a0', 8, 6, 6, 4);
+    g.fillRect(2, 5, 13, 3); g.fillRect(6, 2, 5, 1); g.fillRect(6, 10, 5, 1);      // no single pixels sticking out at the ends
     ellipse(g, '#c4c8d2', 6, 4, 3, 1);
     g.fillStyle = '#5f6575'; g.fillRect(4, 8, 8, 1);
     return outline(c, '#2a2f3d');
@@ -168,7 +169,7 @@ const Sprites = (() => {
     ellipse(g, SHADOW, 8, 10, 7, 2);
     ellipse(g, '#2f9e44', 5, 6, 4, 3);
     ellipse(g, '#2f9e44', 11, 6, 4, 3);
-    ellipse(g, '#3dae4f', 8, 4, 4, 3);
+    ellipse(g, '#3dae4f', 8, 4, 4, 3); g.fillRect(6, 1, 5, 1);
     ellipse(g, '#5ac25a', 7, 3, 2, 1);
     g.fillStyle = '#e84a5f';
     for (const [x, y] of [[5, 6], [10, 5], [8, 7], [12, 7]]) g.fillRect(x, y, 1, 1);

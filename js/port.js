@@ -232,8 +232,15 @@ const Port = (() => {
         const w = Math.floor(t * 9 + o.phase) % 2, R = F(g, x2, y2); R(-2, -4, 5, 2, INK); R(-1, -4, 3, 1, '#ffffff'); if (w) { R(-6, -7, 4, 2, '#ffffff'); R(3, -7, 4, 2, '#ffffff'); R(-6, -7, 1, 2, INK); R(6, -7, 1, 2, INK); } else { R(-6, -3, 4, 2, '#dfe6f0'); R(3, -3, 4, 2, '#dfe6f0'); } return;
       }
       const s = o.phase % 2 ? 1 : -1, peck = (t * 0.7 + o.phase * 0.37) % 1 < 0.16 ? 2 : 0, R = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(s > 0 ? sx + a : sx - a - w + 1, sy + b, w, h); };
-      R(-4, -6, 7, 5, INK); R(1, -9 + peck, 4, 5, INK); R(5, -7 + peck, 2, 2, INK); R(-3, -5, 5, 3, '#ffffff'); R(-4, -5, 4, 2, '#a8b4c8'); R(2, -8 + peck, 2, 3, '#ffffff'); R(5, -7 + peck, 1, 1, '#ffa030'); R(3, -7 + peck, 1, 1, INK); R(-1, -1, 1, 2, '#e08a30'); R(1, -1, 1, 2, '#e08a30');
+      R(-3, 0, 6, 1, 'rgba(10,20,40,0.22)'); R(-4, -6, 7, 5, INK); R(1, -9 + peck, 4, 5, INK); R(5, -7 + peck, 2, 2, INK); R(-3, -5, 5, 3, '#ffffff'); R(-4, -5, 4, 2, '#a8b4c8'); R(2, -8 + peck, 2, 3, '#ffffff'); R(5, -7 + peck, 1, 1, '#ffa030'); R(3, -7 + peck, 1, 1, INK); R(-1, -1, 1, 2, '#e08a30'); R(1, -1, 1, 2, '#e08a30');
     }, { soft: true });
+  }
+
+  // the shadow at the foot of everything that stands still, a little to the right like the light. The palms and people have their own
+  const FOOT = { crate: [[-7, 14]], barrel: [[-5, 11]], sacks: [[-8, 18]], pots: [[-10, 21]], post: [[-3, 8]], bell: [[-6, 4], [4, 4]], laundry: [[-1, 4]], stall: [[-20, 42]] };
+  function shade(objs) {
+    const g = ground.getContext('2d'); g.fillStyle = 'rgba(10,20,40,0.22)';
+    for (const o of objs) for (const [a, w] of (FOOT[o.type] || []).concat(o.span ? [[o.span - 1, 4]] : [])) { const x = o.x + a, h = o.type === 'post' ? 0 : 1; g.fillRect(x, o.y - 1, w + 2, 2); if (h) g.fillRect(x + 1, o.y + 1, w, 1); }
   }
 
   function objects() {
@@ -351,6 +358,7 @@ const Port = (() => {
     const quay = land.slice(); for (let y = QUAY + 2; y < H; y++) for (let x = PIER.x0; x < PIER.x1; x++) quay[y * W + x] = 0;
     paintGround(land, dL, T().chamfer(quay, 1, [W, H]));
     const objs = objects();
+    shade(objs);
     const foam = [0, 1, 2, 1].map((k) => {                              // the water moving along the wall and round the pier
       const c = mk(W, H), g = c.getContext('2d'); g.fillStyle = 'rgba(232,246,255,0.8)';
       const { hash } = T();
