@@ -8,7 +8,7 @@ const Problems = (() => {
   function ell(g, col, cx, cy, rx, ry) {
     g.fillStyle = col;
     for (let y = -ry; y <= ry; y++) {
-      const w = Math.round(rx * Math.sqrt(1 - (y * y) / (ry * ry + 0.0001)));
+      const h = Math.min(Math.abs(y), ry - 0.5), w = Math.round(rx * Math.sqrt(1 - (h * h) / (ry * ry)));      // the ends are short rows, not one pixel sticking out
       g.fillRect(cx - w, cy + y, w * 2 + 1, 1);
     }
   }
