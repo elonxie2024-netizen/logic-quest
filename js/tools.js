@@ -1,6 +1,6 @@
 // Tools: what the scroll keeps for looking things up. Each one is a row in Content.tools; its `kind` says which of these
-// draws it. Opening one in the middle of a fight is options.js's business: a table you should know by heart (memory)
-// does open, but every square in it says the same thing.
+// draws it. Opening one in the middle of a fight is options.js's business: the sign is only for your pages, a tool
+// does open, but every number in it is the same one (lie).
 const Tools = (() => {
   const S = 0.75;
   const text = (g, s, x, y, color, align) => PixelFont.draw(g, s, x, y, { color, align: align || 'left', shadow: '#0a0e26', so: S, scale: S });
@@ -17,7 +17,7 @@ const Tools = (() => {
   const table = (() => {
     const X = 24, Y = 2, W = 272, H = 168, CW = 20, CH = 11, GX = X + 6, GY = Y + 21;
     let a = 1, b = 1;                                                // the row and the column
-    const value = (r, c, blocked) => (blocked ? 842 : r * c);
+    const value = (r, c, lie) => lie || r * c;
     return {
       key(c, T) { const d = STEP[c]; if (!d) return false; const x = clamp(b + d[0], 1, T.max), y = clamp(a + d[1], 1, T.max); if (x !== b || y !== a) { b = x; a = y; Sound.move(); } return true; },
       move(p, T) {
@@ -28,16 +28,16 @@ const Tools = (() => {
       },
       down(p, T) { this.move(p, T); return inside(p, { x: X, y: Y, w: W, h: H }, 0); },
       up() {},
-      draw(g, t, T, blocked) {
+      draw(g, t, T, lie) {
         UI.frame(g, X, Y, W, H);
         PixelFont.draw(g, T.title, X + 8, Y + 8, { color: '#ffd23f', shadow: '#0a0e26', so: 1 });
-        math(g, a + ' * ' + b + ' = ' + value(a, b, blocked), X + W - 10, Y + 5, '#ffffff', 10, 'right');
+        math(g, a + ' * ' + b + ' = ' + value(a, b, lie), X + W - 10, Y + 5, '#ffffff', 10, 'right');
         for (let r = 0; r <= T.max; r++) for (let c = 0; c <= T.max; c++) {
           const x = GX + c * CW, y = GY + r * CH, head = !r || !c, me = r === a && c === b, lit = (r === a && c <= b) || (c === b && r <= a);
           g.fillStyle = me ? '#ffd23f' : lit ? '#3b4da0' : head ? '#2c3a7a' : (r + c) % 2 ? '#1a2256' : '#1d2760';
           g.fillRect(x, y, CW - 1, CH - 1);
           if (!r && !c) continue;
-          const s = String(head ? r || c : value(r, c, blocked)), w = PixelFont.measure(s, S);
+          const s = String(head ? r || c : value(r, c, lie)), w = PixelFont.measure(s, S);
           PixelFont.draw(g, s, x + Math.round((CW - 1 - w) / 2), y + 2.5, { color: me ? '#141b4a' : lit && head ? '#ffd23f' : head ? '#c9d0f0' : lit ? '#ffffff' : '#a9b2dc', scale: S });
         }
         text(g, 'Esc: back', 160, 172, '#e8f2ff', 'center');
@@ -67,19 +67,19 @@ const Tools = (() => {
         return inside(p, { x: X, y: Y, w: W, h: H }, 0);
       },
       up() { grab = null; },
-      draw(g, t, T) {
+      draw(g, t, T, lie) {
         const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
         UI.frame(g, X, Y, W, H);
         PixelFont.draw(g, T.title, X + 8, Y + 8, { color: '#ffd23f', shadow: '#0a0e26', so: 1 });
         const e = s + n;
-        math(g, s + (n < 0 ? ' - ' : ' + ') + Math.abs(n) + ' = ' + e, X + W - 10, Y + 5, '#ffffff', 10, 'right');
+        math(g, (lie || s) + (n < 0 ? ' - ' : ' + ') + (lie || Math.abs(n)) + ' = ' + (lie || e), X + W - 10, Y + 5, '#ffffff', 10, 'right');
         R(X0 - 8, AX, T.max * U + 17, 1, '#8a93c8');
         for (const [x, d] of [[X0 - 9, 1], [X0 + T.max * U + 9, -1]]) for (let k = 0; k < 3; k++) R(x + k * d, AX - k, 1, 1 + k * 2, '#8a93c8');
         if (n) R(Math.min(px(s), px(e)), AX - 1, Math.abs(n) * U + 1, 3, '#3b4da0');
         for (let v = 0; v <= T.max; v++) {
           const on = v === s || v === e, big = v % 5 === 0;
           R(px(v), AX - (big ? 3 : 2), 1, big ? 7 : 5, '#c9d0f0');
-          text(g, String(v), px(v) + 1, AX + 7, v === e && n ? '#ffd23f' : on ? '#ffffff' : big ? '#c9d0f0' : '#8a93c8', 'center');
+          PixelFont.draw(g, String(lie || v), px(v) + 1, AX + 7, { color: v === e && n ? '#ffd23f' : on ? '#ffffff' : big ? '#c9d0f0' : '#8a93c8', align: 'center', shadow: '#0a0e26', so: lie ? 0.5 : S, scale: lie ? 0.5 : S });     // three digits only fit smaller
         }
         if (n) {                                                     // the jump, as an arch with an arrowhead where it lands
           const hi = Math.min(34, 10 + Math.abs(n) * 2), len = Math.abs(n) * U, seen = new Set(), foot = (k) => AX - 5 - Math.round(4 * hi * k * (1 - k));
@@ -91,8 +91,8 @@ const Tools = (() => {
         // the two numbers, each between its own small arrows
         rects = {};
         const y = Y + 98, tri = (id, x, d) => { rects[id] = { x, y, w: 4, h: 7 }; g.fillStyle = '#ffd23f'; for (let i = 0; i < 4; i++) g.fillRect(d < 0 ? x + 3 - i : x + i, y + i, 1, 7 - i * 2); };
-        text(g, 'Start', 56, y + 1, '#8a93c8'); tri('s-', 84, -1); text(g, String(s), 101, y + 1, '#ffffff', 'center'); tri('s+', 112, 1);
-        text(g, 'Jump', 164, y + 1, '#8a93c8'); tri('j-', 188, -1); text(g, Math.abs(n) + (n ? (n < 0 ? ' left' : ' right') : ''), 219, y + 1, '#ffd23f', 'center'); tri('j+', 244, 1);
+        text(g, 'Start', 56, y + 1, '#8a93c8'); tri('s-', 84, -1); text(g, String(lie || s), 101, y + 1, '#ffffff', 'center'); tri('s+', 112, 1);
+        text(g, 'Jump', 164, y + 1, '#8a93c8'); tri('j-', 188, -1); text(g, (lie || Math.abs(n)) + (n ? (n < 0 ? ' left' : ' right') : ''), 219, y + 1, '#ffd23f', 'center'); tri('j+', 244, 1);
         text(g, 'Left/Right', 90, y + 12, '#5a669c', 'center'); text(g, 'Up/Down', 209, y + 12, '#5a669c', 'center');
         PixelFont.draw(g, 'Esc: back', 160, Y + H + 7, { align: 'center', color: '#e8f2ff', shadow: '#141b4a', so: 1 });
       },
@@ -107,7 +107,7 @@ const Tools = (() => {
     open(i, no) { id = i; blocked = !!no; K().up(); },              // no: you're in a fight
     id: () => id,
     key: (c) => K().key(c, T()), move: (p) => K().move(p, T()), down: (p) => K().down(p, T()), up: () => { if (id) K().up(); },
-    draw: (g, t) => K().draw(g, t, T(), blocked),
+    draw: (g, t) => K().draw(g, t, T(), blocked ? T().lie : 0),
     _test: KINDS,
   };
 })();

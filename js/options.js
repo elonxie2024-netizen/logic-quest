@@ -86,10 +86,10 @@ const Options = (() => {
     const ids = Topics.pages(), to = ids[ids.indexOf(page) + dir];
     if (to) { page = to; Sound.move(); }
   }
-  // a page or a tool picked from the topics. In a fight that would give the answer away, except for what you should know by heart
+  // a page or a tool picked from the topics. In a fight the pages are refused; a tool opens, but lies
   function pick(r) {
     const fight = Encounter.fighting();
-    if (fight && !(r.tool && Content.tools[r.tool].memory)) { refused = 'topics'; Sound.laugh(); screen = 'nope'; return; }
+    if (fight && !r.tool) { refused = 'topics'; Sound.laugh(); screen = 'nope'; return; }
     Sound.select();
     if (r.tool) { Tools.open(r.tool, fight); screen = 'tool'; } else { page = r.page; screen = 'scroll'; }
   }

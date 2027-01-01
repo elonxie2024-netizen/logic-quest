@@ -38,10 +38,10 @@ const Content = (() => {
     },
   };
 
-  // things to look up, in the scroll's Tools tab. needs: the page that brings it. memory: meant to be learned by heart
+  // things to look up, in the scroll's Tools tab. needs: the page that brings it. lie: what every number in it says while you are in a fight
   const tools = {
-    line: { title: 'Number line', kind: 'line', needs: 'subtraction', max: 20 },
-    times: { title: 'Times table', kind: 'table', needs: 'multiplication', max: 12, memory: true },
+    line: { title: 'Number line', kind: 'line', needs: 'subtraction', max: 20, lie: 843 },
+    times: { title: 'Times table', kind: 'table', needs: 'multiplication', max: 12, lie: 842 },
   };
 
   const items = {
