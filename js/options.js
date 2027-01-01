@@ -431,11 +431,9 @@ const Options = (() => {
         g.fillRect(ax + 3, r.y, 1, 7); g.fillRect(ax + 2, r.y + 1, 1, 5); g.fillRect(ax + 1, r.y + 2, 1, 3); g.fillRect(ax, r.y + 3, 1, 1);
       });
     }
-    if (!guided && screen === 'root' && news()) {                                          // a new place is on the map
-      const r = rects.find((q) => items()[q.idx].id === 'map');
-      UI.arrow(g, r.x + r.w + 9, r.y + 3, 'left', Math.round(Math.sin(t * 4) * 2));
-    } else if (!guided && screen === 'root' && unlocked() && Notes.unfinished() >= 0) {        // a page in the scroll still has gaps
-      const r = rects.find((q) => items()[q.idx].id === 'scroll'), ax = r.x + r.w + 5 + (Math.floor(t * 3) % 2);
+    const point = news() ? 'map' : unlocked() && Notes.unfinished() >= 0 ? 'scroll' : null;      // a new place on the map, or a page that still has gaps
+    if (!guided && screen === 'root' && point) {
+      const r = rects.find((q) => items()[q.idx].id === point), ax = r.x + r.w + 5 + (Math.floor(t * 3) % 2);
       g.fillStyle = '#ffd23f';
       for (let i = 0; i < 4; i++) g.fillRect(ax + 3 - i, r.y + i, 1, 7 - i * 2);
     }
