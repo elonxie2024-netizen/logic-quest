@@ -219,7 +219,8 @@ const Options = (() => {
       }
     }
     g.save();
-    g.translate(BTN.x, BTN.y); g.scale(btnSize, btnSize);
+    const dip = Stow.dip(t);                                             // something just went in (while it's calling you it has moves of its own)
+    g.translate(BTN.x, BTN.y + (highlight ? 0 : dip)); g.scale(btnSize, btnSize);
     g.globalAlpha = (hover || highlight ? 1 : 0.85) * Cutscene.hints();
     g.fillStyle = highlight ? '#0a0e26' : 'rgba(10,14,38,0.45)';
     if (highlight) g.fillRect(-1, -1, BTN.w + 2, BTN.h + 2);             // a dark edge, so the yellow stands out on sand
@@ -237,7 +238,7 @@ const Options = (() => {
 
   function draw(g, t) {
     if (!Game.isActive()) return;
-    if (!open) { if (Cutscene.hints() > 0) drawButton(g, t); return; }
+    if (!open) { if (Cutscene.hints() > 0) { drawButton(g, t); Stow.drawBurst(g, t); } Stow.draw(g); return; }
 
     const guided = Guide.active || Guide.armed; // while X narrates: no dimming, panels sit higher so his box stays usable below
     if (!guided) { g.fillStyle = 'rgba(10,14,38,0.6)'; g.fillRect(0, 0, W, H); }

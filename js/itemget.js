@@ -9,7 +9,7 @@ const ItemGet = (() => {
   let art = null, order = null, scrollImg = null, frameImg = null;
   let active = false, t = 0, painted = 0, phase = 'wait', closed = false, item = null;
   let layer = null, lg = null, finalData = null;
-  let wired = false;
+  let wired = false, sprite = null;
 
   // blank: as X hands it over, with nothing written on it yet and a rip in the side
   function scrollSprite(blank) {
@@ -83,7 +83,8 @@ const ItemGet = (() => {
 
   function start(it) {
     if (!frameImg) build();
-    compose(it.sprite || scrollImg);
+    sprite = it.sprite || scrollImg;
+    compose(sprite);
     wire();
     item = it;
     layer = document.createElement('canvas');
@@ -96,7 +97,7 @@ const ItemGet = (() => {
 
   // returns true once the player has dismissed it
   function update(dt) {
-    if (!active) return true;
+    if (!active) return Stow.update(dt);
     t += dt;
     if (phase === 'wait' && t > 0.5) phase = 'paint';
     if (phase === 'paint') {
@@ -110,11 +111,11 @@ const ItemGet = (() => {
       }
       if (painted >= order.length) { phase = 'hold'; t = 0; Sound.select(); }
     }
-    if (closed) { active = false; return true; }
+    if (closed) { active = false; Bag.handOver(); Stow.start(sprite, BX + 24, BY + 24); }      // out of the box and into the menu, where your things are
     return false;
   }
 
-  function cancel() { active = false; }
+  function cancel() { active = false; Stow.cancel(); }
 
   function draw(g, tt) {
     if (!active) return;
@@ -133,4 +134,64 @@ const ItemGet = (() => {
   }
 
   return { start, update, draw, cancel, blankSprite: () => scrollSprite(true), scrollSprite: () => { if (!frameImg) build(); return scrollImg; } };
+})();
+
+// Putting something away: it goes in an arc from where it is into the menu button, smaller and smaller, and the button
+// dips a pixel as it lands. All in steps, like everything else that moves here. Only a picture: it's yours already.
+const Stow = (() => {
+  const SECS = 0.42, STEP = 1 / 24, TO = [11, 10], SMALL = 3;
+  let f = null, landed = null;                              // what's on its way; { cols, at } once it's there
+  // the same picture at another size, from its solid pixels only, so it keeps its edges
+  function shrink(img, w) {
+    const id = img.getContext('2d').getImageData(0, 0, img.width, img.height).data, solid = (x, y) => id[(y * img.width + x) * 4 + 3] > 128;
+    let x0 = img.width, y0 = img.height, x1 = 0, y1 = 0;
+    for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) if (solid(x, y)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+    const k = (x1 - x0) / w, h = Math.max(1, Math.round((y1 - y0) / k)), c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let n = 0, all = 0; const sum = [0, 0, 0];
+      for (let b = Math.floor(y0 + y * k); b < Math.max(Math.floor(y0 + y * k) + 1, y0 + (y + 1) * k) && b < y1; b++) for (let a = Math.floor(x0 + x * k); a < Math.max(Math.floor(x0 + x * k) + 1, x0 + (x + 1) * k) && a < x1; a++) {
+        all++; if (solid(a, b)) { n++; for (let i = 0; i < 3; i++) sum[i] += id[(b * img.width + a) * 4 + i]; }
+      }
+      if (n * 2 > all) { g.fillStyle = 'rgb(' + sum.map((v) => Math.round(v / n)).join(',') + ')'; g.fillRect(x, y, 1, 1); }
+    }
+    return c;
+  }
+  // the item's brightest colours, for the little burst
+  function colours(img) {
+    const d = shrink(img, 6).getContext('2d').getImageData(0, 0, 6, 5).data, out = [];
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) out.push([d[i] + d[i + 1] + d[i + 2], 'rgb(' + d[i] + ',' + d[i + 1] + ',' + d[i + 2] + ')']);
+    out.sort((a, b) => b[0] - a[0]);
+    return out.slice(0, 2).map((c) => c[1]);
+  }
+  function start(img, x, y) {
+    let w = img.width; const d = img.getContext('2d').getImageData(0, 0, img.width, img.height).data, col = (i) => { for (let y2 = 0; y2 < img.height; y2++) if (d[(y2 * img.width + i) * 4 + 3] > 128) return true; return false; };
+    let a = 0; while (a < w && !col(a)) a++; while (w > a && !col(w - 1)) w--;
+    f = { img, x, y, w: w - a, t: 0, pics: {} }; landed = null;
+  }
+  // true once it's in
+  function update(dt) {
+    if (!f) return true;
+    f.t += dt;
+    if (f.t < SECS) return false;
+    landed = { cols: colours(f.img), at: null }; f = null;
+    return true;
+  }
+  function draw(g) {
+    if (!f) return;
+    const u = Math.min(1, Math.floor(f.t / STEP) * STEP / SECS), k = u * u * (1.6 - 0.6 * u);          // slow off the hand, then away
+    const w = Math.max(SMALL, Math.round(f.w + (SMALL - f.w) * Math.pow(u, 0.8))), pic = w === f.w && !f.t ? f.img : f.pics[w] || (f.pics[w] = shrink(f.img, w));
+    const x = Math.round(f.x + (TO[0] - f.x) * k), y = Math.max(4, Math.round(f.y + (TO[1] - f.y) * k - Math.sin(k * Math.PI) * 14));
+    g.drawImage(pic, x - (pic.width >> 1), y - (pic.height >> 1));
+  }
+  // how far the button is pressed in right now, in pixels
+  const dip = (t) => { if (!landed) return 0; if (landed.at === null) landed.at = t; const s = t - landed.at; if (s < 0 || s > 0.4) { landed = null; return 0; } return s < 0.1 ? 1 : 0; };
+  // a few pixels hop off the button's corner
+  function drawBurst(g, t) {
+    if (!landed || landed.at === null) return;
+    const s = Math.floor((t - landed.at) * 16) / 16;
+    if (s > 0.32) return;
+    [[21, 6, 26, -10], [20, 14, 20, 12], [12, 18, 6, 20], [22, 10, 34, 2]].forEach(([x, y, vx, vy], i) => { if (s > 0.2 && i % 2) return; g.fillStyle = i % 2 ? '#ffffff' : landed.cols[0]; const n = s < 0.2 ? 2 : 1; g.fillRect(Math.round(x + vx * s), Math.round(y + vy * s + 40 * s * s), n, n); });
+  }
+  return { start, update, draw, dip, drawBurst, cancel() { f = null; }, busy: () => !!f, _test: { f: () => f, landed: () => landed } };
 })();

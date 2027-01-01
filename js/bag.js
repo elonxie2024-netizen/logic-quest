@@ -335,29 +335,46 @@ const Bag = (() => {
   // ---- picking things up off the ground ----
   const here = () => { const n = P().nut; return n && (n.place || 'island') === World.place ? n : null; };      // it stays in the place where you threw it
   const nutAt = (p) => { const n = here(); return n ? Math.hypot(n.x - p.x, n.y - p.y) : 1e9; };
-  // bend down to what's lying there, take it, look at it, put it away
-  function* scoop(D) {
-    const p = Game.p, dx = fly.x - p.x, dy = fly.y - p.y;
-    D.facePlayer(Game.dirToward(p.x, p.y, fly.x, fly.y));
-    const [vx] = AHEAD[p.dir], side = vx ? -vx * 4 : 6, stay = fly;
-    const down = { x: Math.max(-11, Math.min(11, dx)), up: Math.max(-3, Math.min(9, 3 - dy)), lean: [Math.sign(vx), 0], bow: true };
-    fly = null; hand = { x: side, up: 9, lean: [0, 0] };
-    yield D.call(() => { fly = stay; });
-    yield { t: 0, update(dt) { this.t += dt; const k = ease(this.t / 0.22); hand = { x: side + (down.x - side) * k, up: 9 + (down.up - 9) * k, lean: k > 0.5 ? down.lean : [0, 0], bow: k > 0.3 }; return this.t >= 0.22; } };
-    yield D.wait(0.12);
-    Sound.select();
-    const a = { x: fly.x, y: fly.y, up: fly.up }; let u = 0;
-    fly.inHand = true;
-    yield { update(dt) {                                   // up it comes, from where it lay to over your head
-      u = Math.min(1, u + dt / 0.3); const k = ease(u);
-      hand = { x: down.x + (side - down.x) * k, up: down.up + (20 - down.up) * k, lean: [0, 0], bow: k < 0.4 };
-      fly.x = a.x + (p.x + hand.x - a.x) * k; fly.y = Math.max(p.y + 1, a.y + (p.y + 1 - a.y) * k); fly.up = a.up + (hand.up - a.up) * k + (fly.y - a.y) * (1 - k);
-      return u >= 1;
-    } };
-    yield D.wait(0.35);
-    yield reach({ x: side / 2, up: 7, lean: [0, 0] }, 0.18);
-    fly = null; hand = null;
+  // where to stand so that your hand can get to something: beside it, or just off its corner when it's above or below you
+  function beside(it, from) {
+    const dx = it.x - from.x, dy = it.y - from.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return { x: it.x - (dx < 0 ? -11 : 11), y: it.y - Math.max(-3, Math.min(3, dy)), dir: dx < 0 ? 1 : 2 };
+    return { x: it.x - 7, y: it.y - (dy < 0 ? -6 : 5), dir: dy < 0 ? 3 : 0 };
   }
+  const beat = (s) => Math.floor(s * 20) / 20;              // your arm moves in steps
+  // bend down until your hand is on it, take it, hold it up to look at. keep: and stay like that (the item box is next); otherwise it goes into the menu
+  function* scoop(D, keep) {
+    const p = Game.p, stay = fly;
+    fly = null;
+    yield D.call(() => { fly = stay; });
+    const at = beside(stay, p), way = Math.hypot(at.x - p.x, at.y - p.y);
+    if (way > 1.5 && way < 16 && walkable(p, at, 0) && Game.canStandAt(at.x, at.y)) yield { t: 0, update(dt) { this.t += dt; const there = Game.followPlayer([at], 75, dt); p.dir = at.dir; return there || this.t > 0.4; } };      // half a step
+    D.facePlayer(at.dir);
+    const dx = fly.x - p.x, dy = fly.y - p.y, [vx] = AHEAD[p.dir], side = vx * 7 || 6, rest = vx * 3 || 6;      // held up in front of you, so it never passes over your face
+    const down = { x: Math.max(-11, Math.min(11, dx)), up: Math.max(-3, Math.min(9, 3 - dy)), lean: [Math.sign(vx), 0], bow: true };
+    hand = { x: rest, up: 8, lean: [0, 0] };
+    yield { t: 0, update(dt) { this.t += dt; const k = ease(beat(this.t) / 0.2); hand = { x: rest + (down.x - rest) * k, up: 8 + (down.up - 8) * k, lean: k > 0.5 ? down.lean : [0, 0], bow: k > 0.3 }; return this.t >= 0.25; } };
+    yield D.wait(0.1);
+    Sound.select();
+    const a = { x: fly.x, y: fly.y, up: fly.up };
+    fly.inHand = true;
+    yield { t: 0, update(dt) {                             // up it comes, from where it lay to over your head: a little too far, and back
+      this.t += dt; const s = beat(this.t), k = ease(s / 0.25), high = s >= 0.25 && s < 0.35 ? 2 : 0;
+      hand = { x: down.x + (side - down.x) * k, up: down.up + (20 - down.up) * k + high, lean: [0, 0], bow: k < 0.4 };
+      fly.x = a.x + (p.x + hand.x - a.x) * k; fly.y = Math.max(p.y + 1, a.y + (p.y + 1 - a.y) * k); fly.up = a.up + (hand.up - a.up) * k + (fly.y - a.y) * (1 - k);
+      return this.t >= 0.4;
+    } };
+    yield D.wait(0.26);
+    if (keep) return;
+    yield { t: 0, update(dt) { this.t += dt; hand = { x: side, up: 18, lean: [0, 0] }; carry(); return this.t >= 0.08; } };     // a small dip, and off it goes
+    const img = picture(fly.id), [sx, sy] = Game.onScreen(fly.x, fly.y);
+    Stow.start(img, sx, sy - 4 - Math.round(fly.up));
+    fly = null;
+    yield { t: 0, update(dt) { this.t += dt; hand = this.t < 0.12 ? { x: side - 1, up: 21, lean: [0, 0] } : this.t < 0.2 ? { x: rest, up: 13, lean: [0, 0] } : null; return Stow.update(dt); } };
+    hand = null;
+  }
+  // the box with it in is closing: it goes from there into the menu, so your hand is empty
+  function handOver() { if (fly && fly.inHand) { fly = null; hand = null; } }
   // walk up to the coconut you threw and take it back. It's yours again from the moment you press E.
   function pickUp() {
     const n = P().nut;
@@ -413,10 +430,10 @@ const Bag = (() => {
       g.wet = false; g.foam = 0; g.spin = 0;
     }
     yield linger(0.9);                                     // there it is
-    const d = Math.hypot(g.x - p.x, g.y - p.y) || 1, to = Game.findStand(g.x + (p.x - g.x) / d * 11, g.y + (p.y - g.y) / d * 9), way = Game.route(p, to);
+    const b = beside(g, p), to = Game.findStand(b.x, b.y), way = Game.route(p, to);
     yield { t: 0, update(dt) { this.t += dt; return Game.followPlayer(way, 60, dt) || this.t > 4; } };
     yield D.wait(0.1);
-    yield* scoop(D);
+    yield* scoop(D, true);
   }
 
   // ---- lifting weights ----
@@ -623,7 +640,7 @@ const Bag = (() => {
   }
 
   return {
-    init, open, key, move, down, shut, drawThought, wonder, drawMind, forget() { mind = null; }, drawMenu, things, drawPlayer, nutAt, pickUp, layOut, find, clear,
+    init, open, key, move, down, shut, drawThought, wonder, drawMind, forget() { mind = null; }, drawMenu, things, drawPlayer, nutAt, pickUp, layOut, find, handOver, clear,
     isOpen: () => !!m, thinking: () => !!(m && m.text),
     lifting: () => !!L,
     // the sixth starfish: back in the pool, once it has landed

@@ -532,6 +532,7 @@ const Game = (() => {
     isActive: () => active,
     clearKeys: () => { keys = {}; },
     p, actors, progress, flags, dirToward, findStand, xHome, showActor, moveActor, walkPlayer,
+    onScreen: (x, y) => [Math.round(x) - Math.round(cam.x), Math.round(y) - Math.round(cam.y)],
     WALK, route, followActor, followPlayer, settleX,
     sprites: () => spr,
     tiltView(px) { tiltTo = px; },
