@@ -38,6 +38,12 @@ const Content = (() => {
     },
   };
 
+  // things to look up, in the scroll's Tools tab. needs: the page that brings it. memory: meant to be learned by heart
+  const tools = {
+    line: { title: 'Number line', kind: 'line', needs: 'subtraction', max: 20 },
+    times: { title: 'Times table', kind: 'table', needs: 'multiplication', max: 12, memory: true },
+  };
+
   const items = {
     starfish: { name: 'Starfish', desc: 'A starfish the wave brought back. It looks pleased about it.' },
     coconut: { name: 'Coconut', desc: "It was on the ground, so it doesn't count. The answer is still 12." },
@@ -130,5 +136,5 @@ const Content = (() => {
     return c;
   }
 
-  return { entries, items, sprite, starfish, coconut, outline };
+  return { entries, tools, items, sprite, starfish, coconut, outline };
 })();

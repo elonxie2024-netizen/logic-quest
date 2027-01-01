@@ -10,7 +10,8 @@ const Options = (() => {
   let rects = [];
   let canvas = null;
   let invT = null, invMsg = '', invHover = -1; // inventory: when X's line started typing, what it says, which item you point at
-  let scrollPage = 0, pageRects = null;       // scroll: which entry is showing, and the clickable arrows
+  let page = null, pageRects = null, up = null; // scroll: the entry that is showing, the clickable arrows, and the way back to the topics
+  let refused = 'root', mouse = { x: -1, y: -1 }; // where the 'Nope!' screen came from, and the pointer
   let highlight = false;                       // the corner button calls you until it is next opened: arrow, flashing, and a pop when it starts
   let since = null, btnSize = 1;               // when that started (null: not drawn yet), and how big the button is right now
 
@@ -34,7 +35,7 @@ const Options = (() => {
     ['BACK', 'ESC'],
   ];
 
-  const PANELS = ['controls', 'scroll', 'inventory', 'map', 'nope']; // full-panel screens: any key or click goes back
+  const PANELS = ['controls', 'scroll', 'topics', 'tool', 'inventory', 'map', 'nope']; // full-panel screens: any key or click goes back
   const items = () => (screen === 'root' ? rootItems() : screen === 'settings' ? settingsItems() : []);
 
   function show(which) {
@@ -60,8 +61,11 @@ const Options = (() => {
   function back() {
     Sound.back(); Notes.close();
     if (screen === 'root') close();
+    else if (screen === 'scroll' && topics()) { screen = 'topics'; Topics.enter(page); }
+    else if (screen === 'tool') { screen = 'topics'; Topics.enter(Tools.id()); }
+    else if (screen === 'nope' && refused === 'topics') screen = 'topics';
     else {
-      sel = rootItems().findIndex((it) => it.id === (screen === 'nope' ? 'scroll' : screen));
+      sel = rootItems().findIndex((it) => it.id === (['nope', 'topics'].includes(screen) ? 'scroll' : screen));
       screen = 'root';
       if (Guide.active) Guide.backToRoot();
     }
@@ -69,15 +73,28 @@ const Options = (() => {
 
   function goto(s) {
     screen = s;
-    if (s === 'scroll') { const u = Notes.unfinished(); scrollPage = u >= 0 ? u : Math.max(0, Game.progress.entries.length - 1); }   // a page with gaps, or else the newest
+    if (s === 'scroll') {                                                 // a page with gaps, or else the list of them; with only one page there's nothing to list
+      const u = Notes.unfinished(), ids = Game.progress.entries, fight = Encounter.fighting();
+      page = ids[u >= 0 ? u : ids.length - 1];
+      if (topics() && (fight || u < 0)) { screen = 'topics'; Topics.enter(page); }
+    }
     if (s === 'inventory') { invHover = -1; Bag.shut(); }
     if (Guide.active) Guide.onScreen(s);
   }
+  const topics = () => !Guide.active && Topics.useful();                   // X shows you your first page, and that's all there is then
   function flip(dir) {
-    const n = Game.progress.entries.length;
-    const to = Math.max(0, Math.min(n - 1, scrollPage + dir));
-    if (to !== scrollPage) { scrollPage = to; Sound.move(); }
+    const ids = Topics.pages(), to = ids[ids.indexOf(page) + dir];
+    if (to) { page = to; Sound.move(); }
   }
+  // a page or a tool picked from the topics. In a fight that would give the answer away, except for what you should know by heart
+  function pick(r) {
+    const fight = Encounter.fighting();
+    if (fight && !(r.tool && Content.tools[r.tool].memory)) { refused = 'topics'; Sound.laugh(); screen = 'nope'; return; }
+    Sound.select();
+    if (r.tool) { Tools.open(r.tool, fight); screen = 'tool'; } else { page = r.page; screen = 'scroll'; }
+  }
+  // what the topics or a tool did with a key or a click: nothing, something, or a row was picked
+  const took = (r) => { if (r && r !== true) pick(r); return !!r; };
   const SLOT = (i) => ({ x: 17 + (i % 12) * 24, y: 128 + Math.floor(i / 12) * 23, w: 21, h: 21 });
   // keys in the inventory: an open menu gets them first, then the arrows pick an item and Enter opens its menu
   function bagKey(c) {
@@ -101,7 +118,7 @@ const Options = (() => {
       case 'skip': Sound.select(); close(); Cutscene.skip(); break;
       case 'controls': Sound.select(); goto('controls'); break;
       case 'scroll':
-        if (Encounter.fighting()) { Sound.laugh(); goto('nope'); break; }   // the scroll would give the answer away
+        if (Encounter.fighting() && (Encounter.impossible() || !topics())) { refused = 'root'; Sound.laugh(); goto('nope'); break; }
         Sound.select(); goto('scroll'); break;
       case 'inventory': Sound.select(); goto('inventory'); break;
       case 'map': Sound.select(); goto('map'); break;
@@ -121,6 +138,9 @@ const Options = (() => {
     else if (it.id === 'eq') { Settings.cycleEq(dir); Sound.toggle(); }
   }
 
+  const inR = (p, r) => p.x >= r.x - 2 && p.x < r.x + r.w + 2 && p.y >= r.y - 2 && p.y < r.y + r.h + 2;
+  const overUp = (p) => !!up && inR(p, up);
+  const inPager = (p) => (!pageRects ? 0 : inR(p, pageRects.prev) ? -1 : inR(p, pageRects.next) ? 1 : 0);
   const inButton = (p) => { const b = btnRect(); return p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h; };
 
   function init(cv) {
@@ -138,6 +158,8 @@ const Options = (() => {
         return;
       }
       if (screen === 'scroll' && Notes.key(c)) { e.preventDefault(); return; }
+      if (screen === 'topics' && took(Topics.key(c, e.repeat))) { e.preventDefault(); return; }
+      if (screen === 'tool' && Tools.key(c)) { e.preventDefault(); return; }
       if (screen === 'inventory' && bagKey(c)) { e.preventDefault(); return; }
       if (c === 'ArrowUp' || c === 'KeyW') move(-1);
       else if (c === 'ArrowDown' || c === 'KeyS') move(1);
@@ -170,14 +192,18 @@ const Options = (() => {
         canvas.style.cursor = invHover >= 0 ? 'pointer' : 'default';
         return;
       }
-      if (screen === 'scroll' && !Guide.active) { canvas.style.cursor = Notes.move(p); return; }
+      mouse = p;
+      if (screen === 'topics') { canvas.style.cursor = Topics.move(p); return; }
+      if (screen === 'tool') { canvas.style.cursor = Tools.move(p); return; }
+      if (screen === 'scroll' && !Guide.active) { canvas.style.cursor = overUp(p) || inPager(p) ? 'pointer' : Notes.move(p); return; }
       if (screen === 'settings' && Settings.drag(p.x, e.buttons)) return;
       const r = hit(p);
       if (r && screen === 'root' && Guide.active) Guide.hover(items()[r.idx].id);
       if (r && r.enabled && sel !== r.idx) { sel = r.idx; Sound.move(); }
       canvas.style.cursor = r ? 'pointer' : 'default';
     });
-    addEventListener('mouseup', () => { if (Game.isActive()) Settings.drop(); if (open && screen === 'scroll') Notes.up(); });
+    addEventListener('mouseup', () => { if (Game.isActive()) Settings.drop(); if (open && screen === 'scroll') Notes.up(); if (open && screen === 'tool') Tools.up(); });
+    canvas.addEventListener('wheel', (e) => { if (Game.isActive() && open && screen === 'topics') { Topics.wheel(toCanvas(e), e.deltaY > 0 ? 1 : -1); e.preventDefault(); } }, { passive: false });
     canvas.addEventListener('mousedown', (e) => {
       if (!Game.isActive()) return;
       const p = toCanvas(e);
@@ -186,11 +212,10 @@ const Options = (() => {
         return;
       }
       if (Guide.active && Dialogue.isOpen() && p.y >= 100) return; // clicks in X's box belong to the dialogue
-      if (screen === 'scroll' && pageRects) {
-        const inR = (r) => p.x >= r.x - 2 && p.x < r.x + r.w + 2 && p.y >= r.y - 2 && p.y < r.y + r.h + 2;
-        if (inR(pageRects.prev)) { flip(-1); return; }
-        if (inR(pageRects.next)) { flip(1); return; }
-      }
+      if (screen === 'scroll' && inPager(p)) { flip(inPager(p)); return; }
+      if (screen === 'scroll' && overUp(p)) { back(); return; }
+      if (screen === 'topics' && took(Topics.down(p))) return;
+      if (screen === 'tool' && Tools.down(p)) return;
       if (screen === 'scroll' && (Notes.down(p) || (Notes.working() && p.x >= 24 && p.x < 296 && p.y < 142))) return;   // a near miss doesn't close the page
       if (screen === 'inventory') {
         if (Bag.isOpen()) { Bag.down(p); return; }
@@ -244,7 +269,7 @@ const Options = (() => {
     if (!guided) { g.fillStyle = 'rgba(10,14,38,0.6)'; g.fillRect(0, 0, W, H); }
     rects = [];
     if (screen !== 'inventory') invT = null;
-    if (screen !== 'scroll') pageRects = null;
+    if (screen !== 'scroll') pageRects = up = null;
     const hint = { align: 'center', color: '#e8f2ff', shadow: '#141b4a', so: 1 };
 
 
@@ -347,17 +372,22 @@ const Options = (() => {
       return;
     }
 
+    if (screen === 'topics') { Topics.draw(g, t); return; }
+    if (screen === 'tool') { Tools.draw(g, t); return; }
+
     if (screen === 'scroll') {
       const x = 24, y = 6, w = 272;
-      const cur = Game.progress.entries[Math.max(0, Math.min(Game.progress.entries.length - 1, scrollPage))];
+      const ids = Topics.pages(), n = ids.length;
+      if (!ids.includes(page)) page = ids[n - 1];
+      const cur = page, at = ids.indexOf(page);
       if (cur) Notes.open(cur);
       const gaps = cur && Notes.gapped(cur), h = !gaps ? 94 : Notes.finished(cur) && !Notes.talking() ? 118 : 134;
       UI.frame(g, x, y, w, h);
       g.drawImage(ItemGet.scrollSprite(), x + 8, y + 5);
       PixelFont.draw(g, 'Scroll', x + 40, y + 11, { color: '#8a93c8', scale: 0.75 });
-      const ids = Game.progress.entries, n = ids.length;
-      scrollPage = Math.max(0, Math.min(Math.max(0, n - 1), scrollPage));
-      const en = Content.entries[ids[scrollPage]];
+      up = topics() ? { x: x + 84, y: y + 10, w: 54, h: 7 } : null;
+      if (up) PixelFont.draw(g, 'Esc: topics', up.x, up.y + 1, { color: overUp(mouse) ? '#ffd23f' : '#8a93c8', scale: 0.75 });
+      const en = Content.entries[cur];
       if (!en) { PixelFont.draw(g, 'Nothing is written here yet.', x + 18, y + 47, { color: '#c9d0f0', scale: 0.75 }); return; }
       PixelFont.draw(g, en.topic, x + 12, y + 28, { color: '#ffffff', shadow: '#0a0e26', so: 1.5, scale: 1.5 });
       g.fillStyle = '#ffd23f'; g.fillRect(x + 12, y + 41, w - 24, 1);
@@ -378,8 +408,8 @@ const Options = (() => {
           g.fillStyle = on ? '#ffd23f' : '#4b5390';
           for (let i = 0; i < 4; i++) g.fillRect(dir < 0 ? r.x + 3 - i : r.x + i, r.y + 1 + i, 1, 7 - i * 2);
         };
-        tri(pageRects.prev, -1, scrollPage > 0); tri(pageRects.next, 1, scrollPage < n - 1);
-        PixelFont.draw(g, (scrollPage + 1) + '/' + n, px + 23, py + 1, { align: 'center', color: '#c9d0f0', scale: 0.75 });
+        tri(pageRects.prev, -1, at > 0); tri(pageRects.next, 1, at < n - 1);
+        PixelFont.draw(g, (at + 1) + '/' + n, px + 23, py + 1, { align: 'center', color: '#c9d0f0', scale: 0.75 });
       }
       return;
     }

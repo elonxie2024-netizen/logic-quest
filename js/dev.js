@@ -1,31 +1,36 @@
 // Dev flags: a list of story flags on the right side of the screen. Up/Down and Enter, or
 // click, to flip one; Esc closes it. The game is paused meanwhile.
 // Turning a flag on also turns on what it needs; turning one off also clears what needs it.
-// To add a flag: a row in FLAGS (is: read it from the game), and what it means in apply().
+// Left/Right jump between the groups, and the list scrolls once it is too long for the screen.
+// To add a flag: a row in FLAGS after everything it needs (in: its group, is: read it from the game), and what it
+// means in apply(). A new group is a name in GROUPS.
 const Dev = (() => {
   const CODE = [3859557458, 1596563278, 4186280113, 2705522108, 2876607709, 2718729640, 3820395774, 58224337, 429271705, 1164291546, 4262495149, 3539965965];
   const mix = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
   const full = (id) => { const n = Game.progress.notes[id]; return !!n && n.every(Boolean); };
   const FLAGS = [
-    { id: 'intro', label: 'Opening cutscene', needs: [], is: () => Game.flags.introDone },
-    { id: 'shells', label: 'Shells + menu tour', needs: ['intro'], is: () => !!Game.progress.solved.shells },
-    { id: 'tide', label: 'Starfish', needs: ['shells'], is: () => !!Game.progress.solved.tide },
-    { id: 'subNotes', label: 'Subtraction notes', needs: ['tide'], is: () => full('subtraction') },
-    { id: 'starBack', label: 'Starfish thrown back', needs: ['tide'], is: () => !!Game.flags.starBack },
-    { id: 'palms', label: 'Coconuts', needs: ['tide'], is: () => !!Game.progress.solved.palms },
-    { id: 'mulNotes', label: 'Multiplication notes', needs: ['palms'], is: () => full('multiplication') },
-    { id: 'bitten', label: 'Coconut bitten', needs: ['palms'], is: () => !!Game.flags.bitten },
-    { id: 'nut', label: 'Coconut on the ground', needs: ['palms'], is: () => !!Game.progress.nut },
-    { id: 'met', label: 'Boat scene, met Puff', needs: ['palms'], is: () => Game.flags.foe >= 1 },
-    { id: 'beat', label: 'Beat Puff', needs: ['met'], is: () => Game.flags.foe === 2 },
-    { id: 'perfect', label: 'Beat Puff, no mistakes', needs: ['beat'], is: () => Game.progress.best.puff === 2 },
-    { id: 'port', label: 'At the mainland dock', needs: ['beat'], is: () => World.place === 'port' },
-    { id: 'crab', label: 'Crab left its rock', needs: ['intro'], is: () => !!Game.progress.seen.crab },
-    { id: 'stalls', label: 'Heard Jeff and Jake', needs: ['beat'], is: () => !!Game.progress.seen.stalls },
+    { id: 'intro', in: 'Story', label: 'Opening cutscene', needs: [], is: () => Game.flags.introDone },
+    { id: 'shells', in: 'Story', label: 'Shells + menu tour', needs: ['intro'], is: () => !!Game.progress.solved.shells },
+    { id: 'tide', in: 'Story', label: 'Starfish', needs: ['shells'], is: () => !!Game.progress.solved.tide },
+    { id: 'subNotes', in: 'Notes', label: 'Subtraction notes', needs: ['tide'], is: () => full('subtraction') },
+    { id: 'starBack', in: 'Items', label: 'Starfish thrown back', needs: ['tide'], is: () => !!Game.flags.starBack },
+    { id: 'palms', in: 'Story', label: 'Coconuts', needs: ['tide'], is: () => !!Game.progress.solved.palms },
+    { id: 'mulNotes', in: 'Notes', label: 'Multiplication notes', needs: ['palms'], is: () => full('multiplication') },
+    { id: 'bitten', in: 'Items', label: 'Coconut bitten', needs: ['palms'], is: () => !!Game.flags.bitten },
+    { id: 'nut', in: 'Items', label: 'Coconut on the ground', needs: ['palms'], is: () => !!Game.progress.nut },
+    { id: 'met', in: 'Fights', label: 'Boat scene, met Puff', needs: ['palms'], is: () => Game.flags.foe >= 1 },
+    { id: 'beat', in: 'Fights', label: 'Beat Puff', needs: ['met'], is: () => Game.flags.foe === 2 },
+    { id: 'perfect', in: 'Fights', label: 'Beat Puff, no mistakes', needs: ['beat'], is: () => Game.progress.best.puff === 2 },
+    { id: 'port', in: 'Places and people', label: 'At the mainland dock', needs: ['beat'], is: () => World.place === 'port' },
+    { id: 'crab', in: 'Places and people', label: 'Crab left its rock', needs: ['intro'], is: () => !!Game.progress.seen.crab },
+    { id: 'stalls', in: 'Places and people', label: 'Heard Jeff and Jake', needs: ['beat'], is: () => !!Game.progress.seen.stalls },
   ];
-  const X = 194, W = 122, TOP = 18, ROW = Math.min(11, Math.floor((176 - TOP - 16) / FLAGS.length)), Y = Math.min(22, 178 - TOP - 16 - FLAGS.length * ROW);
+  const GROUPS = ['Story', 'Notes', 'Items', 'Fights', 'Places and people'];
+  // what is listed, top to bottom: a heading (head), then its flags (i: which one in FLAGS)
+  const LINES = GROUPS.flatMap((name) => [{ head: name }, ...FLAGS.map((f, i) => ({ f, i })).filter((l) => l.f.in === name)]);
+  const X = 194, W = 122, TOP = 18, ROW = 9, SHOW = Math.min(15, LINES.length), Y = Math.round((180 - TOP - SHOW * ROW - 16) / 2);
 
-  let open = false, sel = 0, typed = '', last = 0, replay = false;   // replay: the opening was switched off, so it plays on closing
+  let open = false, sel = 1, first = 0, typed = '', last = 0, replay = false;   // sel, first: the chosen and the top line. replay: the opening was switched off, so it plays on closing
 
   function toggle(i) {
     const on = {};
@@ -36,6 +41,16 @@ const Dev = (() => {
     else for (const q of FLAGS) if (!q.needs.every((n) => on[n])) on[q.id] = false;     // FLAGS is in order, so one pass is enough
     apply(on);
     Sound.toggle();
+  }
+
+  function pick(n) {                                                  // and keep it in view, with its heading if it comes first
+    sel = n;
+    first = Math.max(0, Math.min(Math.max(first, n - SHOW + 1), LINES[n - 1].head ? n - 1 : n, LINES.length - SHOW));
+  }
+  function step(d) { let n = sel; do n = (n + d + LINES.length) % LINES.length; while (LINES[n].head); pick(n); Sound.move(); }
+  function jump(d) {                                                  // to the top of this group, or of the next one over
+    const tops = LINES.map((l, n) => (l.head ? n + 1 : -1)).filter((n) => n > 0), at = tops.filter((n) => n <= sel).length - 1;
+    pick(tops[d < 0 && sel > tops[at] ? at : (at + d + tops.length) % tops.length]); Sound.move();
   }
 
   // rebuild the whole state from the flags and put everyone where they belong
@@ -95,16 +110,18 @@ const Dev = (() => {
       }
       if (!open) return;
       const c = e.code;
-      if (c === 'ArrowUp' || c === 'KeyW') { sel = (sel + FLAGS.length - 1) % FLAGS.length; Sound.move(); }
-      else if (c === 'ArrowDown' || c === 'KeyS') { sel = (sel + 1) % FLAGS.length; Sound.move(); }
-      else if ((c === 'Enter' || c === 'Space') && !e.repeat) toggle(sel);
+      if (c === 'ArrowUp' || c === 'KeyW') step(-1);
+      else if (c === 'ArrowDown' || c === 'KeyS') step(1);
+      else if (c === 'ArrowLeft' || c === 'KeyA') jump(-1);
+      else if (c === 'ArrowRight' || c === 'KeyD') jump(1);
+      else if ((c === 'Enter' || c === 'Space') && !e.repeat) toggle(LINES[sel].i);
       else if (c === 'Escape') close();
       if (!/^F\d+$/.test(c) && !e.ctrlKey && !e.metaKey) swallow();     // F5, F12 and the browser's shortcuts still work
     }, true);
-    const row = (e) => {
+    const row = (e) => {                                              // the flag's line under the pointer, or -1
       const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) * 320 / r.width, y = (e.clientY - r.top) * 180 / r.height;
       const i = Math.floor((y - Y - TOP) / ROW);
-      return x >= X && x < X + W && i >= 0 && i < FLAGS.length ? i : -1;
+      return x >= X && x < X + W && i >= 0 && i < SHOW && !LINES[first + i].head ? first + i : -1;
     };
     addEventListener('mousemove', (e) => {
       if (!open) return;
@@ -116,7 +133,12 @@ const Dev = (() => {
     addEventListener('mousedown', (e) => {
       if (!open) return;
       const i = row(e);
-      if (i >= 0) { sel = i; toggle(i); }
+      if (i >= 0) { sel = i; toggle(LINES[i].i); }
+      e.stopImmediatePropagation();
+    }, true);
+    addEventListener('wheel', (e) => {
+      if (!open) return;
+      first = Math.max(0, Math.min(LINES.length - SHOW, first + (e.deltaY > 0 ? 1 : -1)));
       e.stopImmediatePropagation();
     }, true);
   }
@@ -124,18 +146,25 @@ const Dev = (() => {
   function draw(g) {
     if (!open) return;
     const s = 0.75, sh = '#0a0e26';
-    UI.frame(g, X, Y, W, TOP + FLAGS.length * ROW + 16);
+    UI.frame(g, X, Y, W, TOP + SHOW * ROW + 16);
     PixelFont.draw(g, 'Dev flags', X + W / 2, Y + 6, { align: 'center', color: '#ffd23f', shadow: sh, so: 1 });
-    FLAGS.forEach((f, i) => {
-      const y = Y + TOP + i * ROW, on = f.is();
-      if (i === sel) { g.fillStyle = '#2b3a80'; g.fillRect(X + 2, y - 1, W - 4, ROW); }
+    LINES.slice(first, first + SHOW).forEach(({ head, f }, k) => {
+      const i = first + k, y = Y + TOP + k * ROW;
+      if (head) { PixelFont.draw(g, head, X + 5, y + 2, { color: '#6fb4ff', shadow: sh, so: s, scale: s }); return; }
+      const on = f.is();
+      if (i === sel) { g.fillStyle = '#2b3a80'; g.fillRect(X + 2, y, W - 4, ROW); }
       g.fillStyle = on ? '#7be07a' : '#5a669c'; g.fillRect(X + 5, y + 1, 7, 7);
       g.fillStyle = on ? '#2f8f3a' : '#0a0e26'; g.fillRect(X + 6, y + 2, 5, 5);
       if (on) { g.fillStyle = '#ffffff'; for (const [a, b] of [[7, 4], [8, 5], [9, 4], [10, 3]]) g.fillRect(X + a, y + b, 1, 1); }
       PixelFont.draw(g, f.label, X + 16, y + 2, { color: i === sel ? '#ffd23f' : on ? '#ffffff' : '#8a93c8', shadow: sh, so: s, scale: s });
     });
-    PixelFont.draw(g, 'Esc: close', X + W / 2, Y + TOP + FLAGS.length * ROW + 5, { align: 'center', color: '#8a93c8', scale: s });
+    g.fillStyle = '#ffd23f';                                         // small arrows where it goes on
+    for (let k = 0; k < 3; k++) {
+      if (first > 0) g.fillRect(X + W - 9 - k, Y + TOP - 5 + k, 1 + k * 2, 1);
+      if (first + SHOW < LINES.length) g.fillRect(X + W - 11 + k, Y + TOP + SHOW * ROW + 3 + k, 5 - k * 2, 1);
+    }
+    PixelFont.draw(g, 'Esc: close', X + W / 2, Y + TOP + SHOW * ROW + 6, { align: 'center', color: '#8a93c8', scale: s });
   }
 
-  return { init, draw, isOpen: () => open, FLAGS };
+  return { init, draw, isOpen: () => open, FLAGS, _test: { LINES, toggle, at: () => [sel, first] } };
 })();

@@ -374,6 +374,7 @@ const Encounter = (() => {
 
   return {
     init: wire, fight, again, visit, leap, drawWorld, INTRO,
+    impossible: () => !!F && !!F.mad,
     fighting: () => !!F && !F.won && F.n < FULL && !['lost', 'deflate', 'out'].includes(F.mode),    // still undecided, so there is something to run from
     end() { F = null; },
     MAD, hurt, rise, calm,

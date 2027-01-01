@@ -59,6 +59,8 @@ js/bag.js         what you can do with the items you carry
 js/monster.js     encounter art
 js/content.js     scroll entries, items and their pictures
 js/notes.js       filling in the gaps on a scroll page, the check mark and the badge
+js/topics.js      the scroll's contents, by topic
+js/tools.js       things to look up in the scroll
 js/save.js        automatic saving and loading
 js/guide.js       the walk through the options menu
 js/mapart.js      the map picture and compass rose

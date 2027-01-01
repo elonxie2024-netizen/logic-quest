@@ -18,6 +18,7 @@ const Notes = (() => {
   const filled = (i) => Game.progress.notes[i] || (Game.progress.notes[i] = parse(Content.entries[i]).map(() => false));
   const finished = (i) => !gapped(i) || filled(i).every(Boolean);
   const unfinished = () => Game.progress.entries.findIndex((i) => !finished(i));
+  const level = (i) => (finished(i) ? 1 : 0);        // the page's badge: 0 none yet, 1 white; green, blue, red and gold come with practice, later
   const speak = (l) => { line = l; lineT = now; };
 
   function open(i) {
@@ -214,7 +215,7 @@ const Notes = (() => {
   }
 
   return {
-    open, close, key, down, move, up, draw, drawX, drawMarks, gapped, finished, unfinished,
+    open, close, key, down, move, up, draw, drawX, drawMarks, gapped, finished, unfinished, level,
     talking: () => !!line, working: () => !!id && (!finished(id) || !!line),
     _test: { chips: () => chips, gaps: () => gaps, bad: () => bad, line: () => line, words: () => parse(Content.entries[id]) },
   };
