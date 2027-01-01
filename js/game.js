@@ -17,7 +17,7 @@ const Game = (() => {
   const progress = { solved: {}, entries: [], items: [], money: 0, best: {}, notes: {}, seen: {}, nut: null }; // what you've solved, the scroll's pages (by id) and your items (by id)
   const flags = { scroll: false, menuUnlocked: false, introDone: false, boatShown: false, foe: 0, fought: false, starBack: false, bitten: false, landed: false }; // landed: you have been to the mainland, so later trips are short. fought: a fight with Puff has begun at least once. boatShown: X has brought his boat in. menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
   let nearSpot = null, nearX = null, nearBoat = false, nearFoe = false, nearNut = false, wantLook = false, auto = false; // auto: a scene is walking the player
-  let stepped = false;                                     // you just got off the boat at the dock: no prompt to get back in until you have walked away from it
+  let stepped = false;                                     // you just got off the boat at the dock: no prompts until you have walked away from it
   let tilt = 0, tiltTo = 0; // a scene can slide the view down toward the water, clear of the dialogue box
   // or down to a fixed height, even past the edge of the map (it's all water there). from, to: how far below the usual view; k: 0 to 1 on the way
   const DIP = 1.3, dip = { from: 0, to: 0, k: 1 }, dipNow = () => dip.from + (dip.to - dip.from) * dip.k * dip.k * (3 - 2 * dip.k);
@@ -319,6 +319,7 @@ const Game = (() => {
     else if (wantLook && nearSpot) Cutscene.play(Problems.player(nearSpot.special));
     else if (wantLook && nearX) Cutscene.play(progress.solved.palms && !flags.foe ? Voyage.show() : Talk.chat());
     else if (wantLook && nearBoat) Cutscene.play(Voyage.board());
+    else if (stepped) { /* nothing to press yet */ }
     else if (wantLook && !locked && World.press && World.press()) { /* someone answered */ }
     else if (wantLook && !locked) Reactions.look();                  // an ordinary tree, rock, bush or the water
     wantLook = false;
@@ -527,7 +528,7 @@ const Game = (() => {
   return {
     init, enter, leave, load, update, draw, go,
     curtain(v) { curtain = v; },                           // above 1: a moment of black first
-    busyPrompt: () => nearNut || nearBoat,                 // something more important is already asking for E
+    busyPrompt: () => nearNut || nearBoat || stepped,                 // something more important is already asking for E
     isActive: () => active,
     clearKeys: () => { keys = {}; },
     p, actors, progress, flags, dirToward, findStand, xHome, showActor, moveActor, walkPlayer,
