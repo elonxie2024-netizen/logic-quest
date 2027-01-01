@@ -17,6 +17,7 @@ const Game = (() => {
   const progress = { solved: {}, entries: [], items: [], money: 0, best: {}, notes: {}, seen: {}, nut: null }; // what you've solved, the scroll's pages (by id) and your items (by id)
   const flags = { scroll: false, menuUnlocked: false, introDone: false, boatShown: false, foe: 0, fought: false, starBack: false, bitten: false, landed: false }; // landed: you have been to the mainland, so later trips are short. fought: a fight with Puff has begun at least once. boatShown: X has brought his boat in. menuUnlocked: Scroll, Inventory and Map stay "?" until X's tour starts
   let nearSpot = null, nearX = null, nearBoat = false, nearFoe = false, nearNut = false, wantLook = false, auto = false; // auto: a scene is walking the player
+  let stepped = false;                                     // you just got off the boat at the dock: no prompt to get back in until you have walked away from it
   let tilt = 0, tiltTo = 0; // a scene can slide the view down toward the water, clear of the dialogue box
   // or down to a fixed height, even past the edge of the map (it's all water there). from, to: how far below the usual view; k: 0 to 1 on the way
   const DIP = 1.3, dip = { from: 0, to: 0, k: 1 }, dipNow = () => dip.from + (dip.to - dip.from) * dip.k * dip.k * (3 - 2 * dip.k);
@@ -79,6 +80,7 @@ const Game = (() => {
     const d = Voyage.dock();
     let at = x === undefined ? findStand(d.x, d.shoreY - 4) : findStand(x, y);
     if (!canStand(at.x, at.y)) at = findStand(d.x, d.shoreY - 4);
+    stepped = place === 'port' && x === undefined;
     p.x = at.x; p.y = at.y; p.dir = place === 'port' ? 3 : 0; p.walk = 0; p.frame = 0;
     if (place === 'island' && flags.introDone) { const s = xHome(); showActor('x', s.x, s.y, dirToward(s.x, s.y, p.x, p.y)); }
     Voyage.restore(); Encounter.stand();
@@ -306,7 +308,8 @@ const Game = (() => {
         // while the arrow is on him he comes before a puzzle spot that happens to be nearer
         if (dist < 22 && (dist < best || xCalls())) { nearX = actors.x; nearSpot = null; best = dist; }
       }
-      if (Voyage.distance(p) < Math.min(28, best)) { nearBoat = true; nearSpot = null; nearX = null; best = Voyage.distance(p); }
+      if (Voyage.distance(p) >= 40) stepped = false;
+      if (!stepped && Voyage.distance(p) < Math.min(28, best)) { nearBoat = true; nearSpot = null; nearX = null; best = Voyage.distance(p); }
       if (Encounter.distance(p) < Math.min(20, best)) { nearFoe = true; nearBoat = false; nearSpot = null; nearX = null; }
       if (Bag.nutAt(p) < 16) { nearNut = true; nearFoe = nearBoat = false; nearSpot = nearX = null; }
     }
