@@ -154,12 +154,18 @@ const MapArt = (() => {
   const WW = 400, WH = 300, IW = 30, IH = 22.5;          // IW, IH: the whole island picture at this scale
   const coast = (x) => 223 + Math.round(3 * (vnoise(x, 7, 13, 31) - 0.5) + (x - 155) * 0.06);
   const SPOTS = {
-    port: {
-      x: 155, y: 220, rx: 27, ry: 15, me: [155.5, 231],
-      land: (x, y) => (y >= coast(x) ? '' : y > coast(x) - 4 ? 'sand' : 'desert'),
+    port: {                                                // the real street, squeezed: DK map pixels to one of its own
+      x: 155, y: 220, rx: 34, ry: 15, get me() { const P = Port.PIER; return [this.at(P.x0) + 1.5, coast(155) + 4]; },
+      at: (v) => Math.round(155 + (v - 320) * 0.085),
+      land: (x, y) => (y >= coast(x) ? '' : y > coast(x) - 5 ? 'sand' : 'desert'),
       marks(R) {
-        for (const [x, col] of [[138, '#e8b98a'], [145, '#f0d9b0'], [159, '#d98a5e'], [167, '#e8c46a']]) { const y = coast(x) - 10; R(x, y, 6, 6, '#4a3220'); R(x + 1, y + 1, 4, 4, col); }
-        R(153, coast(155) - 1, 5, 9, '#4a3220'); R(154, coast(155) - 1, 3, 8, '#b98448');
+        const X = this.at, y = coast(155), ink = '#4a3220', P = Port.PIER, F = Port.FERRY;
+        const box = (a, b, top, h, col) => { R(X(a), top, X(b) - X(a), h, ink); R(X(a) + 1, top + 1, X(b) - X(a) - 2, h - 2, col); };
+        for (const o of Port.HOUSES) box(o.x - 4, o.x + o.w + 4, y - 10, 6, o.col);
+        R(X(346), y - 9, X(538) - X(346), 4, '#a8dcef'); R(X(346), y - 5, X(538) - X(346), 1, ink); for (const x of [380, 460]) R(X(x), y - 7, 3, 1, '#7dbcd9');
+        R(X(538), y - 11, X(640) - X(538), 7, ink); R(X(538) + 1, y - 10, X(640) - X(538) - 2, 5, '#c8623c'); R(X(Port.GATE.x) - 1, y - 8, 3, 4, '#f0d9b0'); R(X(Port.GATE.x), y - 7, 1, 3, '#7a4a28');
+        R(X(P.x0), y - 1, 3, 7, ink); R(X(P.x0) + 1, y - 1, 1, 6, '#b98448');
+        R(X(F.x - F.w / 2), y + 1, 7, 3, ink); R(X(F.x - F.w / 2) + 1, y + 2, 5, 1, '#d9a566');
       },
     },
     island: {
@@ -168,9 +174,12 @@ const MapArt = (() => {
         const D = World.of('island'), wx = (x + 0.5 - this.x + IW / 2) / IW * D.W | 0, wy = (y + 0.5 - this.y + IH / 2) / IH * D.H | 0;
         return D.isWater(wx, wy) ? '' : D.distToWater(wx, wy) < 30 ? 'sand' : 'grass';
       },
-      marks(R) {
-        R(165, 276, 5, 3, '#efd998'); R(166, 275, 3, 1, '#efd998'); for (const [x, y] of [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]]) R(166 + x, 276 + y, 1, 1, '#f0641e');
-        R(160, 278, 1, 1, '#6a3fa0'); R(162, 278, 1, 1, '#6a3fa0');
+      marks(R) {                                           // who is on the beach, where they really stand
+        const D = World.of('island'), at = (wx) => Math.floor(this.x - IW / 2 + wx / D.W * IW);
+        const low = (x) => { let y = Math.round(this.y); while (this.land(x, y + 2)) y++; return y; };      // the last row before the outline
+        const x = at(D.spawn.x + 65), y = Math.min(low(x - 1), low(x), low(x + 1)) - 2;
+        for (const [a, b] of [[-1, 0], [1, 0], [0, 1], [-1, 2], [1, 2]]) R(x + a, y + b, 1, 1, '#f0641e');
+        const p = at(D.spawn.x - 50); R(p, low(p), 1, 1, '#6a3fa0');
       },
     },
   };
@@ -201,7 +210,7 @@ const MapArt = (() => {
     return (cache[key] = c);
   }
   // all in game pixels from here. label(): its name, a word to a line, ending at x. spot(): which place a point is on (its name counts)
-  const label = (id) => { const p = SPOTS[id]; return { x: (p.x - p.rx) / 2 - 9, y: p.y / 2 - 7, me: { x: p.me[0] / 2, y: p.me[1] / 2 }, words: Content.places[id].name.split(' ') }; };
+  const label = (id) => { const p = SPOTS[id]; return { x: (p.x - p.rx) / 2 - 11, y: p.y / 2 - 7, me: { x: p.me[0] / 2, y: p.me[1] / 2 }, words: Content.places[id].name.split(' ') }; };
   const spot = (x, y) => known().find((id) => { const l = label(id); return inside(SPOTS[id], x * S, y * S) || (x > l.x - 34 && x < l.x + 2 && y > l.y - 2 && y < l.y + l.words.length * 8); }) || null;
   // the nearest known place from that one, going left, right, up or down
   function find(from, dx, dy) {
