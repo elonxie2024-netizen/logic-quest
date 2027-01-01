@@ -1,5 +1,5 @@
 // The map screen's pictures: the island seen from above with a little ocean around it, grey fog beyond that,
-// and a compass rose. Both are painted pixel by pixel (map pixels are half a game pixel) and cached.
+// a compass rose, and the whole world with only the places you know clear of the fog. All are painted pixel by pixel (map pixels are half a game pixel) and cached.
 const MapArt = (() => {
   const S = 2; // map pixels per game pixel
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16);
@@ -12,10 +12,11 @@ const MapArt = (() => {
     return (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy;
   }
 
-  const cache = {};
-  // iw x ih game pixels of map: the whole world, fogged outside a ring of ocean around the island
-  function map(iw, ih) {
-    if (World.place === 'port') return port(iw, ih);
+  const cache = {}, worldOf = (place) => World.of(place), here = () => World.place;
+  // iw x ih game pixels of map: one place (the one you're in, or `place`), fogged outside a ring of ocean around the island
+  function map(iw, ih, place) {
+    if ((place || here()) === 'port') return port(iw, ih);
+    const World = worldOf('island');
     const key = iw + 'x' + ih;
     if (cache[key]) return cache[key];
     const w = iw * S, h = ih * S;
@@ -69,12 +70,13 @@ const MapArt = (() => {
   }
   // The dock: only the stretch of street you can reach, everything around it still in the fog.
   // at(): where a spot in the world lies on the map
-  const frame = (iw, ih) => { const k = (iw - 16) / World.W; return { k, x: 8, y: Math.round((ih - World.H * k) / 2) - 4 }; };
+  const frame = (iw, ih) => { const D = World.of('port'), k = (iw - 16) / D.W; return { k, x: 8, y: Math.round((ih - D.H * k) / 2) - 4 }; };
   function at(p, iw, ih) {
     if (World.place !== 'port') return { x: p.x / World.W * iw, y: p.y / World.H * ih };
     const f = frame(iw, ih); return { x: f.x + p.x * f.k, y: f.y + p.y * f.k };
   }
   function port(iw, ih) {
+    const World = worldOf('port');
     const key = 'port' + iw + 'x' + ih;
     if (cache[key]) return cache[key];
     const w = iw * S, h = ih * S, c = document.createElement('canvas'), f = frame(iw, ih); c.width = w; c.height = h;
@@ -146,5 +148,67 @@ const MapArt = (() => {
     return c;
   }
 
-  return { S, map, at, compass };
+  // ---- the whole world: solid fog, clear only round the places you know ----
+  // x, y: the middle of it, in map pixels (the map is 400 x 300 of them). rx, ry: how far the clear part reaches.
+  // me: where the red marker goes. land(x, y): what lies there, '' for water. marks: what is drawn on top.
+  const WW = 400, WH = 300, IW = 30, IH = 22.5;          // IW, IH: the whole island picture at this scale
+  const coast = (x) => 223 + Math.round(3 * (vnoise(x, 7, 13, 31) - 0.5) + (x - 155) * 0.06);
+  const SPOTS = {
+    port: {
+      x: 155, y: 220, rx: 27, ry: 15, me: [155.5, 231],
+      land: (x, y) => (y >= coast(x) ? '' : y > coast(x) - 4 ? 'sand' : 'desert'),
+      marks(R) {
+        for (const [x, col] of [[138, '#e8b98a'], [145, '#f0d9b0'], [159, '#d98a5e'], [167, '#e8c46a']]) { const y = coast(x) - 10; R(x, y, 6, 6, '#4a3220'); R(x + 1, y + 1, 4, 4, col); }
+        R(153, coast(155) - 1, 5, 9, '#4a3220'); R(154, coast(155) - 1, 3, 8, '#b98448');
+      },
+    },
+    island: {
+      x: 165, y: 274, rx: 20, ry: 14, me: [165, 272],
+      land(x, y) {
+        const D = World.of('island'), wx = (x + 0.5 - this.x + IW / 2) / IW * D.W | 0, wy = (y + 0.5 - this.y + IH / 2) / IH * D.H | 0;
+        return D.isWater(wx, wy) ? '' : D.distToWater(wx, wy) < 30 ? 'sand' : 'grass';
+      },
+      marks(R) {
+        R(165, 276, 5, 3, '#efd998'); R(166, 275, 3, 1, '#efd998'); for (const [x, y] of [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]]) R(166 + x, 276 + y, 1, 1, '#f0641e');
+        R(160, 278, 1, 1, '#6a3fa0'); R(162, 278, 1, 1, '#6a3fa0');
+      },
+    },
+  };
+  const known = () => Object.keys(Content.places).filter((id) => { const f = Content.places[id].flag; return SPOTS[id] && (!f || Game.flags[f]); });
+  const reach = (p, x, y) => (Math.hypot((x + 0.5 - p.x) / p.rx, (y + 0.5 - p.y) / p.ry) - 1) * p.ry + 7 * (vnoise(x, y, 14, 4) - 0.5) + 4 * (vnoise(x, y, 5, 8) - 0.5);   // below 0: clear
+  const inside = (p, x, y) => reach(p, x, y) < 5;
+  const sheet = () => { const c = document.createElement('canvas'); c.width = WW; c.height = WH; const g = c.getContext('2d'); return [c, (x, y, a, b, col) => { g.fillStyle = col; g.fillRect(x, y, a, b); }]; };
+  function world() {
+    const ids = known(), key = 'world ' + ids;
+    if (cache[key]) return cache[key];
+    const [c, R] = sheet(), P = ids.map((id) => SPOTS[id]);
+    for (let y = 0; y < WH; y++) for (let x = 0; x < WW; x++) {
+      const p = P.find((q) => reach(q, x, y) / 5 + (vnoise(x, y, 3, 2) - 0.5) * 0.25 <= BAYER[(y & 3) * 4 + (x & 3)]);
+      if (!p) { const n = vnoise(x, y, 9, 21) * 0.6 + vnoise(x, y, 3, 22) * 0.4; R(x, y, 1, 1, n < 0.38 ? '#a0a5ae' : n > 0.64 ? '#c8ccd2' : '#b4b8c0'); continue; }
+      const k = p.land(x, y), n = hash(x, y, 3), edge = k && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !p.land(x + a, y + b));
+      R(x, y, 1, 1, edge ? '#4a3220' : k === 'sand' ? (n < 0.12 ? '#dcc17a' : '#efd998') : k === 'desert' ? (n < 0.1 ? '#c9925a' : '#dca868') : k === 'grass' ? (n < 0.2 ? '#6fb25b' : '#86c46b')
+        : y % 5 === 1 && (x + y * 3) % 13 < 4 ? '#7dbcd9' : '#a8dcef');
+    }
+    for (const p of P) p.marks(R);
+    return (cache[key] = c);
+  }
+  // the thin line round one of them
+  function border(id) {
+    const key = 'border ' + id, p = SPOTS[id];
+    if (cache[key]) return cache[key];
+    const [c, R] = sheet();
+    for (let y = 1; y < WH - 1; y++) for (let x = 1; x < WW - 1; x++) if (!inside(p, x, y) && (inside(p, x + 1, y) || inside(p, x - 1, y) || inside(p, x, y + 1) || inside(p, x, y - 1))) R(x, y, 1, 1, '#ffd23f');
+    return (cache[key] = c);
+  }
+  // all in game pixels from here. label(): its name, a word to a line, ending at x. spot(): which place a point is on (its name counts)
+  const label = (id) => { const p = SPOTS[id]; return { x: (p.x - p.rx) / 2 - 9, y: p.y / 2 - 7, me: { x: p.me[0] / 2, y: p.me[1] / 2 }, words: Content.places[id].name.split(' ') }; };
+  const spot = (x, y) => known().find((id) => { const l = label(id); return inside(SPOTS[id], x * S, y * S) || (x > l.x - 34 && x < l.x + 2 && y > l.y - 2 && y < l.y + l.words.length * 8); }) || null;
+  // the nearest known place from that one, going left, right, up or down
+  function find(from, dx, dy) {
+    const a = SPOTS[from], way = (id) => { const b = SPOTS[id], x = b.x - a.x, y = b.y - a.y, along = x * dx + y * dy, off = Math.abs(x * dy) + Math.abs(y * dx); return along > off ? along + off : 1e9; };
+    const best = known().filter((id) => id !== from).sort((p, q) => way(p) - way(q))[0];
+    return best && way(best) < 1e9 ? best : null;
+  }
+
+  return { S, map, at, compass, world, border, find, spot, label, known };
 })();

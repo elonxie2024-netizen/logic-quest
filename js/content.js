@@ -38,6 +38,12 @@ const Content = (() => {
     },
   };
 
+  // places on the map. flag: what has to have happened before it's on there (none: it always is)
+  const places = {
+    port: { name: 'Unknown Dock', flag: 'landed' },
+    island: { name: 'Tutorial island' },
+  };
+
   // things to look up, in the scroll's Tools tab. needs: the page that brings it. lie: what every number in it says while you are in a fight
   const tools = {
     line: { title: 'Number line', kind: 'line', needs: 'subtraction', max: 20, lie: 843 },
@@ -136,5 +142,5 @@ const Content = (() => {
     return c;
   }
 
-  return { entries, tools, items, sprite, starfish, coconut, outline };
+  return { entries, places, tools, items, sprite, starfish, coconut, outline };
 })();

@@ -17,6 +17,9 @@ const Options = (() => {
 
   // you have come ashore somewhere new and not looked at the map yet: the button calls you, and then so does the map, until you do
   const news = () => World.place === 'port' && !Game.progress.seen.map;
+  const zooms = () => Game.flags.landed && !Guide.active;                  // until you have left the island it is all there is
+  let wide = false, view = null, mark = null, under = null;   // map: the whole world or one place, which place, which one has the border, and which one the pointer is on
+
   const unlocked = () => !!Game.flags.menuUnlocked;
   const rootItems = () => [
     { id: 'resume', label: 'RESUME', enabled: true },
@@ -37,6 +40,7 @@ const Options = (() => {
     ['BACK', 'ESC'],
   ];
 
+  const MAP = { x: 60, y: 14 };                // where the map lies inside its frame, when X isn't under it
   const PANELS = ['controls', 'scroll', 'topics', 'tool', 'inventory', 'map', 'nope']; // full-panel screens: any key or click goes back
   const items = () => (screen === 'root' ? rootItems() : screen === 'settings' ? settingsItems() : []);
 
@@ -44,6 +48,7 @@ const Options = (() => {
     open = true;
     highlight = false; since = null; btnSize = 1;
     screen = which || 'root';
+    wide = false; view = World.place;
     sel = 0;
     Game.clearKeys();
   }
@@ -75,7 +80,7 @@ const Options = (() => {
 
   function goto(s) {
     screen = s;
-    if (s === 'map' && news()) Game.progress.seen.map = true;
+    if (s === 'map') { wide = news(); view = World.place; mark = under = null; if (wide) Game.progress.seen.map = true; }   // the first look is at how far you've come
     if (s === 'scroll') {                                                 // a page with gaps, or else the list of them; with only one page there's nothing to list
       const u = Notes.unfinished(), ids = Game.progress.entries, fight = Encounter.fighting();
       page = ids[u >= 0 ? u : ids.length - 1];
@@ -84,6 +89,13 @@ const Options = (() => {
     if (s === 'inventory') { invHover = -1; Bag.shut(); }
     if (Guide.active) Guide.onScreen(s);
   }
+  // out to the whole world, or in to the place with the border (or else the one you're in)
+  function zoom() {
+    Sound.select();
+    if (wide) view = mark || World.place;
+    wide = !wide; mark = under = null; canvas.style.cursor = 'default';
+  }
+  function toward(dx, dy) { const to = MapArt.find(mark || World.place, dx, dy) || mark || World.place; if (to !== mark) { mark = to; Sound.move(); } }
   const topics = () => !Guide.active && Topics.useful();                   // X shows you your first page, and that's all there is then
   function flip(dir) {
     const ids = Topics.pages(), to = ids[ids.indexOf(page) + dir];
@@ -164,6 +176,12 @@ const Options = (() => {
       if (screen === 'topics' && took(Topics.key(c, e.repeat))) { e.preventDefault(); return; }
       if (screen === 'tool' && Tools.key(c)) { e.preventDefault(); return; }
       if (screen === 'inventory' && bagKey(c)) { e.preventDefault(); return; }
+      if (screen === 'map' && zooms()) {
+        const d = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }[c];
+        if (d && wide) toward(...d);
+        else if (!d && ['Enter', 'Space', 'KeyZ'].includes(c) && !e.repeat) zoom();
+        if (d || ['Enter', 'Space', 'KeyZ'].includes(c)) { e.preventDefault(); return; }
+      }
       if (c === 'ArrowUp' || c === 'KeyW') move(-1);
       else if (c === 'ArrowDown' || c === 'KeyS') move(1);
       else if (c === 'ArrowLeft' || c === 'KeyA') { if (screen === 'scroll') flip(-1); else adjust(-1); }
@@ -198,6 +216,12 @@ const Options = (() => {
       mouse = p;
       if (screen === 'topics') { canvas.style.cursor = Topics.move(p); return; }
       if (screen === 'tool') { canvas.style.cursor = Tools.move(p); return; }
+      if (screen === 'map' && wide) {
+        const on = MapArt.spot(p.x - MAP.x, p.y - MAP.y);
+        if (on !== under) { under = mark = on; if (on) Sound.move(); }
+        canvas.style.cursor = on ? 'pointer' : 'default';
+        return;
+      }
       if (screen === 'scroll' && !Guide.active) { canvas.style.cursor = overUp(p) || inPager(p) ? 'pointer' : Notes.move(p); return; }
       if (screen === 'settings' && Settings.drag(p.x, e.buttons)) return;
       const r = hit(p);
@@ -225,6 +249,7 @@ const Options = (() => {
         const i = Game.progress.items.findIndex((_, k) => { const r = SLOT(k); return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h; });
         if (i >= 0 && !Guide.active) { invHover = i; Bag.open(Game.progress.items[i]); return; }
       }
+      if (screen === 'map' && zooms()) { if (wide && !(mark = MapArt.spot(p.x - MAP.x, p.y - MAP.y))) return; zoom(); return; }   // in the fog there is nothing to click
       if (PANELS.includes(screen)) { back(); return; }
       const r = hit(p);
       if (Guide.active && Guide.pending && !r) { Guide.cancel(); return; } // clicking away says no
@@ -347,19 +372,26 @@ const Options = (() => {
       g.fillStyle = '#8a5a2b'; g.fillRect(fx + 3, fy + 3, fw - 6, fh - 6);
       g.fillStyle = '#2a1608'; g.fillRect(fx + 4, fy + 4, fw - 8, fh - 8);
       const mx = fx + 6, my = fy + 6;
-      g.drawImage(MapArt.map(iw, ih), mx, my, iw, ih);
+      g.drawImage(wide ? MapArt.world() : MapArt.map(iw, ih, view), mx, my, iw, ih);
+      if (wide && mark) g.drawImage(MapArt.border(mark), mx, my, iw, ih);
       [[fx + 2, fy + 2], [fx + fw - 4, fy + 2], [fx + 2, fy + fh - 4], [fx + fw - 4, fy + fh - 4]].forEach(([px, py]) => { g.fillStyle = '#f6e8b8'; g.fillRect(px, py, 2, 2); });
-      // where you are: a blinking red marker
-      const me = MapArt.at(Game.p, iw, ih), px = mx + me.x, py = my + me.y;
-      g.fillStyle = '#ffffff'; g.fillRect(Math.round(px) - 2, Math.round(py) - 2, 5, 5);
-      g.fillStyle = Math.floor(t * 2) % 2 ? '#ff5a4a' : '#c0281c'; g.fillRect(Math.round(px) - 1, Math.round(py) - 1, 3, 3);
+      const name = (s, x, y, o) => PixelFont.draw(g, s, x, y, { color: '#3b2614', ...o });
+      if (wide) for (const id of MapArt.known()) { const l = MapArt.label(id); l.words.forEach((s, i) => name(s, mx + l.x, my + l.y + i * 8, { align: 'right', scale: 0.75 })); }
+      if (zooms()) name(wide ? 'World Map' : Content.places[view].name, W / 2, my + 10, { align: 'center' });
+      // where you are: a blinking red marker, smaller when the map is
+      if (wide || view === World.place) {
+        const me = wide ? MapArt.label(World.place).me : MapArt.at(Game.p, iw, ih), d = wide ? 1.5 : 2.5;
+        const x = wide ? mx + me.x : Math.round(mx + me.x) + 0.5, y = wide ? my + me.y : Math.round(my + me.y) + 0.5;
+        g.fillStyle = '#ffffff'; g.fillRect(x - d, y - d, d * 2, d * 2);
+        g.fillStyle = Math.floor(t * 2) % 2 ? '#ff5a4a' : '#c0281c'; g.fillRect(x - d * 0.6, y - d * 0.6, d * 1.2, d * 1.2);
+      }
       // compass rose in the bottom right corner
       const cr = guided ? 15 : 18;
       g.drawImage(MapArt.compass(cr), mx + iw - cr * 2 - 8, my + ih - cr * 2 - 8, cr * 2 + 1, cr * 2 + 1);
       const ccx = mx + iw - cr - 8 + 0.5, ccy = my + ih - cr - 8 + 0.5, lr = cr + 4;
       const lab = (s, lx, ly) => PixelFont.draw(g, s, Math.round(lx), Math.round(ly), { align: 'center', color: '#3b2614', scale: 0.75 });
       if (!guided) { lab('N', ccx, ccy - lr - 3); lab('S', ccx, ccy + lr - 3); lab('W', ccx - lr, ccy - 3); lab('E', ccx + lr, ccy - 3); }
-      if (!guided) PixelFont.draw(g, 'Esc: back', W / 2, fy + fh + 2, hint);
+      if (!guided) PixelFont.draw(g, (zooms() ? (wide ? 'Enter: zoom in   ' : 'Enter: zoom out   ') : '') + 'Esc: back', W / 2, fy + fh + 2, hint);
       return;
     }
 

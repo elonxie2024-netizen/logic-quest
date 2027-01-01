@@ -279,5 +279,7 @@ const World = (() => {
     Object.assign(api, EXTRA, place === 'port' ? Port.world() : island);
     api.place = place;
   };
+  // the same description of a place you may not be in: World itself stays where it is
+  api.of = (place) => (place === api.place ? api : place === 'port' ? Port.world() : island);
   return api;
 })();
