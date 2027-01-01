@@ -2,6 +2,7 @@
 //  - Nobody waits for you: they chat away in small bubbles with nothing to read in them. Press E next to either one and you hear
 //    the conversation from its first line, in the dialogue box like any other (cutscene.js, dialogue.js). The words are in portlines.js.
 //  - After that, E on one of them gets a line for you: they turn and face you for it. Walk away and you can hear it all again.
+//  - The pair by the ferry is heard once and for all: then the captain wants something from you, and the arrow points at him until he has asked.
 //  - The passers-by answer E too: they stop, look at you, say their line and go on.
 //  - Nobody is in the way: you can walk through people, and the ones walking go round you.
 const Crowd = (() => {
@@ -28,9 +29,14 @@ const Crowd = (() => {
   const dist = (o) => Math.hypot(o.x - Game.p.x, (o.y - Game.p.y) * 1.15);
   const far = (p) => Math.min(dist(p.a), dist(p.b));
   const person = (key) => { const n = +key.slice(0, 3); return key[3] === 'f' ? ROUNDS.find((r) => r.says[0] === n).who : PAIRS.find((p) => p.n === n)[key[3]].who; };        // for the portrait: '401a' is the first person of 401, '461f' a passer-by
+  // the ferry pair: 1 once you have heard them, 2 once the captain has asked you. caller: who the arrow points at
+  const asked = () => Game.progress.seen.ferry || 0, hear = (v) => { Game.progress.seen.ferry = Math.max(asked(), v); };
+  const heard = (p) => (p.n === FERRY ? asked() > 0 : p.done);
+  const caller = () => (asked() === 1 ? PAIRS[0].a : null);
   // who E would get an answer from: the nearest of the ten who are busy talking, then the nearest passer-by. Behind a stall, it is the counter that counts.
   // A passer-by comes first only when you stand right beside them and look at them, and not at the one who's talking
   function target() {
+    const c = caller(); if (c && dist(c) < REACH) return { pair: PAIRS[0], k: 'a', o: c };        // while the arrow is on him he comes first
     let best = null, bd = 99, by = null, fd = REACH;
     for (const p of PAIRS) for (const k of ['a', 'b']) { const o = p[k]; if (dist(o) - (o.foot ? 4 : 0) >= REACH) continue; const d = o.foot ? dist({ x: o.x, y: o.y + 14 }) : dist(o); if (d < bd) { bd = d; best = { pair: p, k, o: p[k] }; } }
     const look = (o) => Game.dirToward(Game.p.x, Game.p.y, o.x, o.y) === Game.p.dir;
@@ -39,11 +45,11 @@ const Crowd = (() => {
   }
   function press() {
     const q = target(); if (!q) return false;
-    Cutscene.play(!q.pair ? chat(q) : q.pair.done ? answer(q) : conversation(q));
+    Cutscene.play(!q.pair ? chat(q) : q.pair.n === FERRY && q.k === 'a' && asked() === 1 ? request(q) : heard(q.pair) ? answer(q) : conversation(q));
     return true;
   }
   // one line in the dialogue box. A face can change on the way, and the ones in CUT don't wait for you: the next one talks over them
-  const say = (D, p, k, n, you) => speak(D, p.n + k, PORT_NAMES[p.n][k === 'a' ? 0 : 1], n, { pair: p, o: p[k], n, t: 0, you });
+  const say = (D, p, k, n, you, dir) => speak(D, p.n + k, PORT_NAMES[p.n][k === 'a' ? 0 : 1], n, { pair: p, o: p[k], n, t: 0, you, dir });
   function speak(D, id, name, n, now) {
     const L = PORT_LINES[n], parts = [], cut = CUT.includes(n);
     for (let i = 0; i < L.length; i += 2) parts.push({ face: id + ':' + L[i], text: L[i + 1] });
@@ -79,7 +85,7 @@ const Crowd = (() => {
   function conversation(q) {
     const p = q.pair;
     return {
-      finalState() { p.done = true; over(); },
+      finalState() { p.done = true; if (p.n === FERRY) hear(1); over(); },
       run: function* (D) {
         settle(q);
         for (let i = 0; i < 4; i++) if (PORT_LINES[p.n + i]) yield say(D, p, i % 2 ? 'b' : 'a', p.n + i, false);
@@ -89,9 +95,28 @@ const Crowd = (() => {
   }
   // after that, each of them has something to say to you
   function answer(q) {
-    const p = q.pair, last = p.n + 6, n = q.k === 'a' ? p.n + 4 : p.again && PORT_LINES[last] ? last : p.n + 5;
+    const p = q.pair, last = p.n + 6, n = q.k === 'a' ? p.n + (p.n === FERRY ? 9 : 4) : p.again && PORT_LINES[last] ? last : p.n + 5;
     if (q.k === 'b') p.again = n !== last;
     return { finalState: over, run: function* (D) { settle(q); yield say(D, p, q.k, n, true); yield D.hide(); } };
+  }
+  // the captain, once you know what it is about: the two of them in short, then he turns round to you and asks
+  function request(q) {
+    const p = q.pair, o = p.a;
+    return {
+      finalState() { hear(2); over(); },
+      run: function* (D) {
+        settle(q);
+        yield say(D, p, 'b', p.n + 7, false);
+        yield say(D, p, 'a', p.n + 8, false);
+        yield D.hide();
+        const to = Game.dirToward(o.x, o.y, Game.p.x, Game.p.y), you = { pair: p, o, n: 0, t: 0, you: true, dir: o.dir };
+        talking = you; yield D.wait(0.4);
+        you.dir = 0; yield D.wait(0.14);                       // by way of the front. If you stand on the tourist's side, that is as far as he turns
+        you.dir = to === o.dir ? 0 : to; yield D.wait(0.5);
+        yield say(D, p, 'a', p.n + 9, true, you.dir);
+        yield D.hide();
+      },
+    };
   }
   // a passer-by stops for you, says it, and goes on. The two friends are one conversation, whichever you ask, and so are the two children.
   // The thought about the pots only comes to you once you've heard what goes on at the stalls
@@ -218,7 +243,7 @@ const Crowd = (() => {
 
   // ---- drawing ----
   // while someone answers you they look at you; -1: they aren't
-  const facing = (o) => (talking && talking.you && (talking.o === o || (talking.both && talking.both.includes(o))) ? Game.dirToward(o.x, o.y, Game.p.x, Game.p.y) : -1);
+  const facing = (o) => (talking && talking.you && (talking.o === o || (talking.both && talking.both.includes(o))) ? talking.dir !== undefined ? talking.dir : Game.dirToward(o.x, o.y, Game.p.x, Game.p.y) : -1);
   function things(t) {
     const out = [], now = talking;
     for (const [i, p] of PAIRS.entries()) for (const k of ['a', 'b']) {
@@ -253,7 +278,7 @@ const Crowd = (() => {
   function draw(g, t, cx, cy) {
     const px = Math.round(Game.p.x) - cx, py = Math.round(Game.p.y) - cy, you = { x: px - 6, y: py - 17, w: 12, h: 17 }, ink = Folk.INK;
     PAIRS.forEach((p, i) => {
-      const c = chatter(p, i); if (!c || !c.on) return;
+      const c = chatter(p, i); if (!c || !c.on || p[c.k] === caller()) return;
       const o = p[c.k], x = o.x - cx, y = o.y - cy - (o.top || 20) - 13 + (c.t < 0.08 ? 1 : 0), b = { x: x - 9, y, w: 18, h: 10 };
       if (x < -12 || x > 332 || hits(b, you) || hits(b, { x: 0, y: 0, w: 44, h: 20 })) return;
       const R = (a, d, w, h, k) => { g.fillStyle = k; g.fillRect(x + a, y + d, w, h); };
@@ -269,5 +294,5 @@ const Crowd = (() => {
   }
   let badge = null;
 
-  return { enter, update, things, draw, press, nearness, target, sign, person, _test: { PAIRS, facing, folk: () => folk, talking: () => talking, chatter, badge: () => badge, stroll } };
+  return { enter, update, things, draw, press, nearness, target, caller, sign, person, _test: { PAIRS, facing, folk: () => folk, talking: () => talking, chatter, badge: () => badge, stroll } };
 })();

@@ -267,8 +267,8 @@ const World = (() => {
   // ---- places ----
   // World describes the place you are in. The island is built above; the dock on the mainland hands over the same things
   // (port.js) and World.go swaps them, so walking, throwing and so on never need to know where they are.
-  // Extra things a place can have: update(dt, locked), things(t), over(), front(), press(), enter(), dock(), lift (camera, px).
-  const EXTRA = { update: null, things: null, over: null, front: null, press: null, enter: null, dock: null, lift: 0 };
+  // Extra things a place can have: update(dt, locked), things(t), over(), front(), press(), caller(), enter(), dock(), lift (camera, px).
+  const EXTRA = { update: null, things: null, over: null, front: null, press: null, caller: null, enter: null, dock: null, lift: 0 };
   let island = null;
   Object.assign(api, EXTRA);
   api.place = 'island';

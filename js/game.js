@@ -506,6 +506,7 @@ const Game = (() => {
       const targets = World.objects.filter((o) => o.special && o !== nearSpot && Problems.available(o.special)).map((o) => ({ x: o.x, y: o.y, lift: o.type === 'palm' ? 45 : 24 }));
       if (flags.foe === 1 && Encounter.at() && !nearFoe) targets.push({ x: Encounter.at().x, y: Encounter.at().y, lift: 36 });   // Puff is still in front of the boat
       if (xCalls() && !nearX) targets.push({ x: actors.x.x, y: actors.x.y, lift: 30 });           // everything is solved: X has something to show you
+      const who = World.caller && World.caller(); if (who) targets.push({ x: who.x, y: who.y, lift: 30 });      // someone at the dock wants a word
       for (const o of targets) {
         const x = Math.round(o.x) - cx, y = Math.round(o.y) - cy - o.lift;
         const ax = Math.max(12, Math.min(VW - 12, x)), below = o.y - cy < 44;   // below: too high up for the arrow to fit over it

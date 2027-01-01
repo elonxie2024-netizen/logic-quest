@@ -8,6 +8,8 @@
 //          A conversation can be shorter: take a line out and it ends earlier.
 //  5 and 6: what each of them says to you once they're done. 5 is the first person, 6 is the second.
 //  7:       what the second person says if you ask again. After that they start over at 6.
+//  8 to 10: only by the ferry, once the pair has been heard: 8 and 9 are the short version of it, 10 is the captain turning to you.
+//           After that he goes straight to 10, so he has no 5.
 //  The people walking around, from 461 on, only have something to say when you press E.
 //  To underline a word, put _ on both sides of it: "_like_ this". The _ never shows.
 //  Keep the double quotes around a line. Inside it, use ' and never ".
@@ -46,8 +48,10 @@ const PORT_LINES = {
   401: ["proud", "The ferry is completely fine. I don't know what you're talking about, but that giant crack is just styling."],      // captain
   402: ["doubtful", "Not that, those missing planks. Aren't there supposed to be a few there?"],      // tourist
   403: ["caught", "Well, a few missing planks, 2 guys fall into the ocean, who cares?", "shrug", "No one even liked them."],      // captain
-  405: ["caught", "Don't mind them, the boat is completely fine."],      // captain, to you
   406: ["hush", "Shh, I saw it myself. It's almost gone already."],      // tourist, to you
+  408: ["stubborn", "I'm telling you, it's broken."],      // tourist, when you come back to the captain
+  409: ["proud", "The boat is completely okay, but it could use some upgrades."],      // captain
+  410: ["caught", "Do you mind making some improvements on a totally functional ferry?"],      // captain, to you
 
   // B. At the edge of the water
   411: ["thrilled", "Today is the day! I will catch a fish this big! And I'll tell everyone!"],      // fisherman

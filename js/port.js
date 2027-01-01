@@ -356,7 +356,7 @@ const Port = (() => {
       distToWater: (x, y) => (inb(x, y) ? dW[y * W + x] : 0), distToLand: (x, y) => (inb(x, y) ? dL[y * W + x] : 99), sandWidth: () => 0,
       surfaceAt: (x, y) => (y > QUAY - 2 ? 'wood' : 'stone'),
       colliders: objs.flatMap((o) => { const b = o.box, c = b ? { x: o.x + b[0], y: o.y + b[1], w: b[2], h: b[3] } : { x: o.x - 3, y: o.y - 3, w: 6, h: 3, soft: true }; return [c]; }).concat(objs.filter((o) => o.span).map((o) => ({ x: o.x + o.span - 1, y: o.y - 2, w: 2, h: 2 }))),
-      update, things: (t) => things(t).concat(Crowd.things(t)), over: drawOver, front: (g, t, cx, cy) => Crowd.draw(g, t, cx, cy), press: () => Crowd.press(), enter() { Crowd.enter(); },
+      update, things: (t) => things(t).concat(Crowd.things(t)), over: drawOver, front: (g, t, cx, cy) => Crowd.draw(g, t, cx, cy), press: () => Crowd.press(), caller: () => { const q = Crowd.target(), c = Crowd.caller(); return q && q.o === c ? null : c; }, enter() { Crowd.enter(); },
       dock: () => ({ x: 110, shoreY: PIER.y1 - 3, y: PIER.y1 + 15 }),
     });
   }
