@@ -108,6 +108,7 @@ const Voyage = (() => {
       const f = ((r / 14) + 1 - (clock * 0.09) % 1) % 1, y = HZ + 3 + f * f * 112;
       for (let q = 0; q < 5; q++) g.fillRect(i(((q * 71 + r * 43) % 340) - 10), i(y), i(3 + f * 12), 1);
     }
+    Fish.ride(g, clock);
     // the island with X on the shore
     const w = i(150 * s);
     for (let y = 0; y < i(26 * s); y++) { const h = Math.sqrt(1 - Math.pow(1 - (y + 1) / (26 * s + 1), 2)); g.fillStyle = y < 2 ? '#86e07a' : '#4fb450'; g.fillRect(i(160 - w * 0.86 * h), HZ - i(26 * s) + y - 1, i(w * 1.72 * h), 1); }

@@ -61,7 +61,7 @@ const Game = (() => {
     xWay = null;
     progress.solved = {}; progress.entries = []; progress.items = []; progress.money = 0; progress.best = {}; progress.notes = {}; progress.seen = {}; progress.nut = null;
     flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false; flags.foe = 0; flags.fought = false; flags.starBack = false; flags.bitten = false; flags.landed = false;
-    Birds.settle();
+    Birds.settle(); Fish.reset();
     Voyage.reset(); Talk.reset(); Encounter.reset(); Problems.reset(); Reactions.reset(); Bag.reset(); watching = null; Options.setHighlight(false);
     tilt = tiltTo = 0; undip();
     snapCamera();
@@ -88,7 +88,7 @@ const Game = (() => {
     Sound.setPlace(place); Sound.hush(1);
     if (place === 'port') { flags.landed = true; Sound.startHarbor(true); } else Sound.stopHarbor();
     if (World.enter) World.enter();
-    Birds.settle();
+    Birds.settle(); Fish.reset();
     snapCamera();
   }
 
@@ -327,7 +327,7 @@ const Game = (() => {
     wantLook = false;
     Reactions.update(dt, Cutscene.isActive());
     if (World.update) World.update(dt, Cutscene.isActive());
-    Birds.update(dt, Cutscene.isActive());
+    Birds.update(dt, Cutscene.isActive()); Fish.update(dt, Cutscene.isActive(), cam);
     updateX(dt, Cutscene.isActive());
     for (const id in actors) {
       const a = actors[id];
@@ -420,6 +420,7 @@ const Game = (() => {
     const cx = Math.round(cam.x), cy = Math.round(cam.y);
     if (cy > World.H - VH) { g.fillStyle = '#3189cc'; g.fillRect(0, World.H - cy, VW, VH); }      // open water below the map
     g.drawImage(World.ground, cx, cy, VW, VH, 0, 0, VW, VH);
+    Fish.draw(g, cx, cy);                                  // under the foam, the ripples and the boats
     g.drawImage(World.foam[Math.floor(t * 4.5) % World.foam.length], cx, cy, VW, VH, 0, 0, VW, VH);
     drawWaterDashes(g, t, cx, cy);
 
