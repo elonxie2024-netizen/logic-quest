@@ -61,6 +61,7 @@ const Game = (() => {
     xWay = null;
     progress.solved = {}; progress.entries = []; progress.items = []; progress.money = 0; progress.best = {}; progress.notes = {}; progress.seen = {}; progress.nut = null;
     flags.scroll = false; flags.menuUnlocked = false; flags.introDone = false; flags.boatShown = false; flags.foe = 0; flags.fought = false; flags.starBack = false; flags.bitten = false; flags.landed = false;
+    Birds.settle();
     Voyage.reset(); Talk.reset(); Encounter.reset(); Problems.reset(); Reactions.reset(); Bag.reset(); watching = null; Options.setHighlight(false);
     tilt = tiltTo = 0; undip();
     snapCamera();
@@ -87,6 +88,7 @@ const Game = (() => {
     Sound.setPlace(place); Sound.hush(1);
     if (place === 'port') { flags.landed = true; Sound.startHarbor(true); } else Sound.stopHarbor();
     if (World.enter) World.enter();
+    Birds.settle();
     snapCamera();
   }
 
@@ -325,6 +327,7 @@ const Game = (() => {
     wantLook = false;
     Reactions.update(dt, Cutscene.isActive());
     if (World.update) World.update(dt, Cutscene.isActive());
+    Birds.update(dt, Cutscene.isActive());
     updateX(dt, Cutscene.isActive());
     for (const id in actors) {
       const a = actors[id];

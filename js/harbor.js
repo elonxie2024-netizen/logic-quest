@@ -289,7 +289,7 @@ const Harbor = (() => {
     // [picture, sideways, depth at the end, rower]: the ones with a depth below zero have gone past you by then
     boats = [[pics.d, 262, 3.1], [pics.a, 176, 2.6], [pics.b, 330, 2.3], [big, 163, 1.36], [pics.a, 172, 1.1], [pics.e, -92, 0.9, 1], [pics.c, 128, 0.8, 1], [pics.b, -132, 0.78], [pics.c, -150, 0.1, 1], [pics.d, 150, -0.25], [pics.a, -120, -0.6]]
       .map(([p, x, z, row], i) => ({ p, x, z, i, who: row ? someone(i % 2 ? 'wave' : 'none', { hat: i % 2 ? 'wide' : 'straw' }) : null }));
-    gull = [0, 1].map((f) => { const c = mk(9, 5), g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(3, 2, 3, 1); if (f) { g.fillRect(0, 0, 2, 1); g.fillRect(2, 1, 1, 1); g.fillRect(7, 0, 2, 1); g.fillRect(6, 1, 1, 1); } else { g.fillRect(1, 3, 2, 1); g.fillRect(6, 3, 2, 1); g.fillRect(0, 4, 1, 1); g.fillRect(8, 4, 1, 1); } return c; });
+    gull = [0, 1, 2, 3].map((k) => { const f = k % 2, c = mk(9, 5), g = c.getContext('2d'); g.fillStyle = k > 1 ? '#d5dce6' : '#ffffff'; g.fillRect(3, 2, 3, 1); if (f) { g.fillRect(0, 0, 2, 1); g.fillRect(2, 1, 1, 1); g.fillRect(7, 0, 2, 1); g.fillRect(6, 1, 1, 1); } else { g.fillRect(1, 3, 2, 1); g.fillRect(6, 3, 2, 1); g.fillRect(0, 4, 1, 1); g.fillRect(8, 4, 1, 1); } if (k > 1) { g.fillStyle = '#5a6478'; for (const x of [0, 8]) g.fillRect(x, f ? 0 : 4, 1, 1); } return c; });      // plain white ones, and greyer ones with dark wing tips
   }
 
   // ---- the picture ----
@@ -412,7 +412,7 @@ const Harbor = (() => {
   }
   function bird(g, t, i, day) {
     const v = 7 + (i * 5) % 9, x = ((i * 67 + t * v * (i % 2 ? 1 : -1)) % 350 + 350) % 350 - 15, y = 14 + (i * 23) % 44 + Math.sin(t * 0.8 + i) * 5, s = i < 5 ? 0.75 : 1.25;
-    g.globalAlpha = clamp((day - 0.4) * 2); g.drawImage(gull[Math.floor(t * 5 + i * 1.7) % 6 < 3 ? 0 : 1], Math.round(x * 4) / 4, Math.round(y * 4) / 4, 9 * s, 5 * s); g.globalAlpha = 1;
+    g.globalAlpha = clamp((day - 0.4) * 2); g.drawImage(gull[(Math.floor(t * 5 + i * 1.7) % 6 < 3 ? 0 : 1) + (i % 3 === 1 ? 2 : 0)], Math.round(x * 4) / 4, Math.round(y * 4) / 4, 9 * s, 5 * s); g.globalAlpha = 1;
   }
 
   // it comes up as the fog clears and goes down with the picture at the end

@@ -19,7 +19,7 @@ const Reactions = (() => {
     pots: { act: (o) => { shakes.set(o, { t: 0, dur: 0.4 }); Sound.clink(); } },
     laundry: { act: (o) => { shakes.set(o, { t: 0, dur: 0.9 }); Sound.rustle(); } },
     bell: { act: (o) => { act = { kind: 'shake', t: 0, dur: 0.3 }; shakes.set(o, { t: 0, dur: 1.1 }); Sound.bell(2.2); } },
-    gull: { act: (o) => Port.flee(o), reach: 24 },
+    gull: { act: (o) => Birds.flee(o), reach: 24 },
   };
   const REMARK = [155, 'normal', "That's five times now. I was counting."];
 

@@ -223,18 +223,8 @@ const Port = (() => {
     });
   }
   const bollard = (x) => thing('post', x, QUAY - 2, null, (g, sx, sy) => { const R = F(g, sx, sy); R(-3, -7, 7, 8, INK); R(-2, -6, 5, 6, '#5a4a58'); R(-2, -6, 5, 1, '#a898a8'); R(-2, -3, 5, 1, '#33262e'); });
-  // gulls standing about. Walk right up to them, or press E, and the whole group goes; after a while they're back
-  function gull(x, y) {
-    return thing('gull', x, y, null, function (g, sx, sy, t) {
-      const o = this;
-      if (o.fly) {
-        const u = o.fly.t, k = o.fly.back ? Math.max(0, 1 - u / 1.6) : u, x2 = sx + Math.round(o.fly.vx * k), y2 = sy - Math.round(48 * k + 12 * k * k); if (o.fly.gone) return;
-        const w = Math.floor(t * 9 + o.phase) % 2, R = F(g, x2, y2); R(-2, -4, 5, 2, INK); R(-1, -4, 3, 1, '#ffffff'); if (w) { R(-6, -7, 4, 2, '#ffffff'); R(3, -7, 4, 2, '#ffffff'); R(-6, -7, 1, 2, INK); R(6, -7, 1, 2, INK); } else { R(-6, -3, 4, 2, '#dfe6f0'); R(3, -3, 4, 2, '#dfe6f0'); } return;
-      }
-      const s = o.phase % 2 ? 1 : -1, peck = (t * 0.7 + o.phase * 0.37) % 1 < 0.16 ? 2 : 0, R = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(s > 0 ? sx + a : sx - a - w + 1, sy + b, w, h); };
-      R(-3, 0, 6, 1, 'rgba(10,20,40,0.22)'); R(-4, -6, 7, 5, INK); R(1, -9 + peck, 4, 5, INK); R(5, -7 + peck, 2, 2, INK); R(-3, -5, 5, 3, '#ffffff'); R(-4, -5, 4, 2, '#a8b4c8'); R(2, -8 + peck, 2, 3, '#ffffff'); R(5, -7 + peck, 1, 1, '#ffa030'); R(3, -7 + peck, 1, 1, INK); R(-1, -1, 1, 2, '#e08a30'); R(1, -1, 1, 2, '#e08a30');
-    }, { soft: true });
-  }
+  // birds standing about (birds.js). Walk right up to them, or press E, and the whole group goes; after a while they're back
+  const bird = (kind, x, y, more) => Birds.make(kind, x, y, Math.floor(rnd() * 4), more);
 
   // the shadow at the foot of everything that stands still, a little to the right like the light. The palms and people have their own
   const FOOT = { crate: [[-7, 14]], barrel: [[-5, 11]], sacks: [[-8, 18]], pots: [[-10, 21]], post: [[-3, 8]], bell: [[-6, 4], [4, 4]], laundry: [[-1, 4]], stall: [[-20, 42]] };
@@ -251,7 +241,8 @@ const Port = (() => {
       laundry(248, 126, 44), bell(143, 176), stall(383, 138, 36, '#c8433a', false), stall(448, 138, 36, '#2f8f9d', true),
       thing('palm', 354, 131, [-3, -3, 6, 3]), thing('palm', 512, 130, [-3, -3, 6, 3]), thing('palm', 82, 131, [-3, -3, 6, 3]),
       ...[60, 156, 220, 318, 430, 506, 574].map(bollard),
-      ...[[328, 172], [337, 175], [345, 171], [498, 172], [512, 175], [98, 221], [521, 170]].map(([x, y]) => gull(x, y)),
+      bird('darkgull', 328, 172), bird('gull', 337, 175), bird('younggull', 345, 171), bird('pigeon', 498, 172), bird('pigeon', 512, 175), bird('pelican', 100, 221, { far: [-2, 4] }), bird('pigeon', 521, 170),
+      bird('sparrow', 61, 152, { far: [-9, 9] }), bird('sparrow', 72, 156, { far: [-9, 9] }),
     ];
   }
 
@@ -322,18 +313,7 @@ const Port = (() => {
     for (const [x0, y0, x1, y1] of [[74, 84, 128, 80], [194, 80, 243, 82], [297, 82, 354, 98]]) { const n = x1 - x0; for (let i = 0; i <= n; i++) { const x = x0 + i - cx, y = Math.round(y0 + (y1 - y0) * i / n + Math.sin(i / n * Math.PI) * 6) - cy; if (x < -4 || x > 324) continue; g.fillStyle = '#5b3818'; g.fillRect(x, y, 1, 1); if (i % 7 === 3 && i < n - 3) { const p = Fx.push(x0 + i, y0 + 20), s = p ? p : Fx.wind(x0 + i, y0, t) < 0.3 ? 0 : [0, 1, 1, 0][Math.floor(t * 3 - i * 0.12 + x0) % 4]; g.fillStyle = Folk.CLOTH[(i * 3) % 5]; g.fillRect(x, y + 1, 4, 2); g.fillRect(x + 1, y + 3, 2 + s, 2); } } }
   }
 
-  // ---- gulls ----
-  function flee(o) {
-    if (o.fly) return;
-    Sound.gull(0.8);
-    for (const q of world.objects) if (q.type === 'gull' && !q.fly && Math.hypot(q.x - o.x, q.y - o.y) < 45) q.fly = { t: -rnd() * 0.2, vx: (rnd() - 0.35) * 160 };
-  }
   function update(dt, locked) {
-    for (const o of world.objects) {
-      if (o.type !== 'gull') continue;
-      if (o.fly) { o.fly.t += dt; if (!o.fly.back && o.fly.t > 1.6) o.fly.gone = true; if (o.fly.gone && o.fly.t > 11 && Math.hypot(o.x - Game.p.x, o.y - Game.p.y) > 60) o.fly = { t: 0, vx: o.fly.vx, back: true }; if (o.fly.back && o.fly.t >= 1.6) o.fly = null; }
-      else if (!locked && Math.hypot(o.x - Game.p.x, o.y - Game.p.y) < 9) flee(o);
-    }
     Crowd.update(dt, locked);
     noise(dt);
   }
@@ -376,9 +356,9 @@ const Port = (() => {
       distToWater: (x, y) => (inb(x, y) ? dW[y * W + x] : 0), distToLand: (x, y) => (inb(x, y) ? dL[y * W + x] : 99), sandWidth: () => 0,
       surfaceAt: (x, y) => (y > QUAY - 2 ? 'wood' : 'stone'),
       colliders: objs.flatMap((o) => { const b = o.box, c = b ? { x: o.x + b[0], y: o.y + b[1], w: b[2], h: b[3] } : { x: o.x - 3, y: o.y - 3, w: 6, h: 3, soft: true }; return [c]; }).concat(objs.filter((o) => o.span).map((o) => ({ x: o.x + o.span - 1, y: o.y - 2, w: 2, h: 2 }))),
-      update, things: (t) => things(t).concat(Crowd.things(t)), over: drawOver, front: (g, t, cx, cy) => Crowd.draw(g, t, cx, cy), press: () => Crowd.press(), enter() { Crowd.enter(); for (const o of objs) o.fly = null; },
+      update, things: (t) => things(t).concat(Crowd.things(t)), over: drawOver, front: (g, t, cx, cy) => Crowd.draw(g, t, cx, cy), press: () => Crowd.press(), enter() { Crowd.enter(); },
       dock: () => ({ x: 110, shoreY: PIER.y1 - 3, y: PIER.y1 + 15 }),
     });
   }
-  return { world: build, DOORS, GATE, FERRY, QUAY, BASE, HOUSES, PIER, flee, _test: { bounds: { INLET } } };
+  return { world: build, DOORS, GATE, FERRY, QUAY, BASE, HOUSES, PIER, _test: { bounds: { INLET } } };
 })();

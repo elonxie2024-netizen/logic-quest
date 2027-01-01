@@ -61,6 +61,7 @@ const World = (() => {
     return d;
   }
 
+  const BIRDS = [['sandpiper', 466, 236, 1, { way: [0.5, 1], far: [-14, 8] }], ['sandpiper', 473, 226, 2, { way: [0.4, 1], far: [-10, 12] }], ['tern', 234, 80, 0], ['gull', 250, 77, 3]];
   const api = { W, H };
   let land, walkMask, dWat, dLand;
   const inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
@@ -210,6 +211,9 @@ const World = (() => {
       const c = COL[o.type];
       return { x: o.x + c[0], y: o.y + c[1], w: c[2], h: c[3] };
     });
+
+    // a few birds by the water, well away from the puzzles
+    for (const [kind, x, y, phase, more] of BIRDS) { objects.push(Birds.make(kind, x, y, phase, more)); api.colliders.push({ x: x - 3, y: y - 3, w: 6, h: 3, soft: true }); }
 
     // flowers painted into the ground
     const COVER = { palm: [16, 44], tree: [12, 33], rock: [10, 13], bush: [10, 12] };
