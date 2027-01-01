@@ -538,6 +538,7 @@ const Game = (() => {
   return {
     init, enter, leave, load, update, draw, go,
     curtain(v) { curtain = v; },                           // above 1: a moment of black first
+    dark: () => curtain > 0,
     busyPrompt: () => nearNut || nearBoat || stepped,                 // something more important is already asking for E
     isActive: () => active,
     clearKeys: () => { keys = {}; },

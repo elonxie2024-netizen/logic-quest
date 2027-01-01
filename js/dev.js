@@ -24,6 +24,7 @@ const Dev = (() => {
     { id: 'port', in: 'Places and people', label: 'At the mainland dock', needs: ['beat'], is: () => World.place === 'port' },
     { id: 'crab', in: 'Places and people', label: 'Crab left its rock', needs: ['intro'], is: () => !!Game.progress.seen.crab },
     { id: 'stalls', in: 'Places and people', label: 'Heard Jeff and Jake', needs: ['beat'], is: () => !!Game.progress.seen.stalls },
+    { id: 'map', in: 'Places and people', label: 'Looked at the dock map', needs: ['beat'], is: () => !!Game.progress.seen.map },
   ];
   const GROUPS = ['Story', 'Notes', 'Items', 'Fights', 'Places and people'];
   // what is listed, top to bottom: a heading (head), then its flags (i: which one in FLAGS)
@@ -69,6 +70,7 @@ const Dev = (() => {
     if (on.beat) P.items.push('sign');
     if (on.crab) P.seen.crab = true; else delete P.seen.crab;
     if (on.stalls) P.seen.stalls = true; else delete P.seen.stalls;
+    if (on.map) P.seen.map = true; else delete P.seen.map;
     P.money = (on.beat ? 10 : 0) + (on.perfect ? 10 : 0);
     P.best = on.beat ? { puff: on.perfect ? 2 : 1 } : {};
     F.introDone = on.intro; F.scroll = F.menuUnlocked = on.shells;
